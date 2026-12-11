@@ -7,7 +7,7 @@ import aio_pika
 from aio_pika.abc import AbstractRobustConnection
 from redis.asyncio import Redis
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
 
@@ -21,6 +21,7 @@ class Infrastructure:
         self.database = create_async_engine(
             settings.database_url.get_secret_value(), pool_pre_ping=True
         )
+        self.sessions = async_sessionmaker(self.database, expire_on_commit=False)
         self.redis = Redis.from_url(settings.redis_url.get_secret_value())
         self._rabbitmq_url = settings.rabbitmq_url.get_secret_value()
         self._rabbitmq: AbstractRobustConnection | None = None

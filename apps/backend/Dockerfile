@@ -9,6 +9,8 @@ ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /srv
 RUN useradd --system --no-create-home --uid 10001 paperpilot
 COPY --from=dependencies /venv /venv
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY app ./app
 USER paperpilot
 EXPOSE 8000

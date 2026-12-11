@@ -1,6 +1,6 @@
 # FEAT-001 — Sign-in, organizations and prompts (backend)
 
-**Status:** planned · **Priority:** P1 · **Owner:** human · **Opened:** 2026-12-11
+**Status:** in-review · **Priority:** P1 · **Owner:** human · **Opened:** 2026-12-11
 
 ## Problem / Why
 

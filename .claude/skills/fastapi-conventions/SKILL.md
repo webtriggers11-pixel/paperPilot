@@ -12,4 +12,7 @@ description: Backend conventions for PaperPilot. Use when writing or reviewing a
 - **Connections:** use the shared `Infrastructure` object. It is created in the app lifespan and connects lazily.
 - **Configuration:** add a field to `Settings`, plus `compose.yaml` and `.env.example`.
 - **Tests:** use the `client` fixture, which runs the lifespan (https://fastapi.tiangolo.com/advanced/testing-lifespan/). Warnings fail the run. Tests must pass in random order.
+- **Test services:** tests use real PostgreSQL and Redis from `compose.test.yaml`, started by `tests/conftest.py`; Docker must run.
+- **Caller:** only through `Admin` or `Member` from `app/modules/auth/access.py`. Client queries always filter by `member.organization.id`; another organization's record is a 404.
+- **Audit:** every change calls `audit.log.record(...)` before the commit. No passwords, prompt text or invoice contents.
 - **Dependencies:** ask the human, edit `pyproject.toml`, re-lock with the command in STACK.md. Never edit `requirements*.txt` by hand.

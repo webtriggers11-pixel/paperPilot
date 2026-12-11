@@ -1,0 +1,7 @@
+"""Every table, imported in one place so migrations and foreign keys see them all."""
+
+from app.core.database import Base
+from app.modules.audit.models import AuditEvent
+from app.modules.organizations.models import Organization, Prompt, User
+
+__all__ = ["AuditEvent", "Base", "Organization", "Prompt", "User"]

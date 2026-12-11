@@ -3,6 +3,9 @@ import asyncio
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.main import create_app
+from tests.conftest import settings
+
 
 async def passes() -> None:
     return None
@@ -56,8 +59,10 @@ def test_a_hanging_service_counts_as_unavailable(app: FastAPI, client: TestClien
     assert response.json()["services"] == {"redis": "unavailable"}
 
 
-def test_the_real_checks_report_unreachable_services(client: TestClient) -> None:
-    response = client.get("/api/v1/health/ready")
+def test_the_real_checks_report_unreachable_services() -> None:
+    nowhere = settings("postgresql+psycopg://test:test@127.0.0.1:1/test", "redis://127.0.0.1:1/0")
+    with TestClient(create_app(nowhere)) as client:
+        response = client.get("/api/v1/health/ready")
 
     assert response.status_code == 503
     assert response.json()["services"] == {

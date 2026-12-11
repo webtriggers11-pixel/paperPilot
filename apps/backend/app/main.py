@@ -1,13 +1,18 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
 from app.core import problems
 from app.core.config import Settings
+from app.core.http import refuse_other_sites
 from app.core.infrastructure import Infrastructure
 from app.core.request_id import RequestIdMiddleware
+from app.modules.audit.router import router as audit
+from app.modules.auth.router import admin_router as admin_auth
+from app.modules.auth.router import client_router as client_auth
 from app.modules.health.router import router as health
+from app.modules.organizations.router import router as organizations
 
 API_PREFIX = "/api/v1"
 
@@ -19,6 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         infrastructure = Infrastructure(settings)
+        app.state.infrastructure = infrastructure
         app.state.checks = infrastructure.checks()
         try:
             yield
@@ -34,11 +40,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.check_timeout = settings.health_check_timeout_seconds
+    app.state.allowed_origins = settings.allowed_origins
+    app.state.cookie_secure = settings.cookie_secure
     app.add_middleware(RequestIdMiddleware)
     problems.install(app)
 
-    api = APIRouter(prefix=API_PREFIX, responses=problems.OPENAPI_RESPONSES)
+    api = APIRouter(
+        prefix=API_PREFIX,
+        responses=problems.OPENAPI_RESPONSES,
+        dependencies=[Depends(refuse_other_sites)],
+    )
     # One line per module in app/modules/.
-    api.include_router(health)
+    for router in (health, admin_auth, client_auth, organizations, audit):
+        api.include_router(router)
     app.include_router(api)
     return app

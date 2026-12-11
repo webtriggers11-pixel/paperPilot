@@ -1,0 +1,28 @@
+# Throwaway services for the backend tests, started by apps/backend/tests/conftest.py.
+# Nothing is stored on disk, so the fixed passwords protect nothing.
+name: paperpilot-test
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    ports: ["127.0.0.1:5437:5432"]
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+    command: ["postgres", "-c", "fsync=off", "-c", "max_connections=200"]
+    tmpfs: ["/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.8-alpine
+    ports: ["127.0.0.1:6382:6379"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30

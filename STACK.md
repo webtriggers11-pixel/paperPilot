@@ -20,6 +20,8 @@
 | Worktree setup | same as Install |
 | First run     | `cp .env.example .env`, then set real values in it |
 | Run everything | `docker compose up -d --build --wait` |
+| First sign-ins | admin: `admin@paperpilot.test`, client: `demo@northwind.test`; passwords are `SEED_*` in `.env` |
+| New migration | change the models, then in `apps/backend`: `.venv/bin/alembic revision --autogenerate --rev-id <next number> -m "<what>"` with `PAPERPILOT_*` set, and read the result |
 | Stop          | `docker compose down` (add `-v` only to erase all data) |
 | Dev server (frontend, live reload) | `npm --prefix apps/frontend run dev` (uses the API on port 8100) |
 | Build         | `docker compose build`      |
@@ -43,7 +45,8 @@
 - `compose.yaml` — all services; `.env` holds the local passwords (never committed)
 - `apps/backend/app/core/` — shared by every module: config, connections, error format, request IDs
 - `apps/backend/app/modules/<name>/` — one folder per module, its `router.py` included in `app/main.py`
-- `apps/backend/tests/` — mirrors `app/`
+- `apps/backend/migrations/` — database changes, applied by the `migrate` container
+- `apps/backend/tests/` — mirrors `app/`; uses the throwaway PostgreSQL and Redis from `compose.test.yaml`, which the tests start themselves
 - `apps/frontend/src/` — tests sit next to the file they test; `api/client.ts` is the only place that calls `fetch`
 
 ## Researched on

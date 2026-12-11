@@ -14,4 +14,8 @@ class Settings(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
     rabbitmq_url: SecretStr
+    # Sites whose pages may send changes to the API, e.g. ["https://app.example.com"].
+    allowed_origins: list[str]
+    # Off only for local use over plain HTTP.
+    cookie_secure: bool = True
     health_check_timeout_seconds: float = 2.0

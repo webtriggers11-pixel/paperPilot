@@ -110,3 +110,10 @@ shows any removed or edited line in this file.
 - Evidence: n/a
 - Decisions: ADR-0012 accepted (confidence: Medium, depth: Quick check), replaces ADR-0010
 - By: human-approved
+
+## 2026-12-11 — FEAT-001 — built, waiting for review
+- What: T1 to T4: tables and migrations, both sign-ins with Redis sessions, sign-in limit, organizations, users, versioned prompts, audit log, seed and migrate container. Tests run on throwaway PostgreSQL and Redis from compose.test.yaml, also in CI, instead of CI service containers. Done in one commit
+- Evidence: verify.sh PASS steps=9 (46 backend tests, 5 frontend); super admin signed in through the running stack. V2 not run: reviewer agents are off
+- Decisions: none
+- Tags: V1:pass attempts=3
+- By: agent
