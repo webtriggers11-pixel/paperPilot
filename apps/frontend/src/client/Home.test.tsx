@@ -156,5 +156,6 @@ test('an expired session on any request returns to the client sign-in and forget
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   expect(await screen.findByRole('heading', { name: 'Invoices' })).toBeInTheDocument()
-  expect(await screen.findByText(/You have no invoices yet/)).toBeInTheDocument()
+  expect(await screen.findByText('Every invoice so far could be read.')).toBeInTheDocument()
+  expect(app.address()).toBe('/invoices?status=failed')
 })

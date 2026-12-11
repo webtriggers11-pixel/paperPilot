@@ -7,18 +7,17 @@ type Tab = { value: string; label: string; content: ReactNode }
 type Props = {
   label: string
   tabs: Tab[]
-  /** Leave both out to let the tabs keep their own state. */
-  value?: string
-  onChange?: (value: string) => void
+  value: string
+  onChange: (value: string) => void
 }
 
-/** Tabs with one underline that glides. All panels stay mounted, so nothing typed or played in one is lost. */
+/** Tabs with one underline that glides. An opened panel stays mounted, so nothing typed or played in it is lost. */
 export function Tabs({ label, tabs, value, onChange }: Props) {
-  const [own, setOwn] = useState(tabs[0].value)
   const line = useId()
-  const open = value ?? own
+  const [opened, setOpened] = useState([value])
+  if (!opened.includes(value)) setOpened([...opened, value])
   return (
-    <Radix.Root value={open} onValueChange={onChange ?? setOwn}>
+    <Radix.Root value={value} onValueChange={onChange}>
       <Radix.List aria-label={label} className="flex gap-6 overflow-x-auto border-b border-line">
         {tabs.map((tab) => (
           <Radix.Trigger
@@ -27,7 +26,7 @@ export function Tabs({ label, tabs, value, onChange }: Props) {
             className="relative min-h-11 rounded-t-lg font-semibold whitespace-nowrap text-slate transition-colors hover:text-ink focus-visible:-outline-offset-2 data-[state=active]:text-ink"
           >
             {tab.label}
-            {tab.value === open && (
+            {tab.value === value && (
               <motion.span
                 layoutId={line}
                 transition={{ type: 'spring', duration: 0.3, bounce: 0.1 }}
@@ -44,7 +43,7 @@ export function Tabs({ label, tabs, value, onChange }: Props) {
           forceMount
           className="rounded-lg data-[state=active]:animate-fade data-[state=inactive]:hidden"
         >
-          {tab.content}
+          {opened.includes(tab.value) && tab.content}
         </Radix.Content>
       ))}
     </Radix.Root>
