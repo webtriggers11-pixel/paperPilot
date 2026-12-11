@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { AlertDialog, Dialog as Radix } from 'radix-ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { messageFor } from '../api/messages'
 import { Button } from './Button'
 import { Problem } from './states'
@@ -10,14 +10,29 @@ const SHEET =
   'fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[calc(100dvh-1.5rem)] max-w-lg -translate-y-1/2 overflow-y-auto ' +
   'rounded-2xl bg-white p-6 shadow-2xl animate-fade sm:p-8'
 
+/** Radix gives the focus back only to its own trigger. These dialogs are opened from state, so they remember the opener. */
+function useReturnFocus() {
+  const opener = useRef<Element | null>(null)
+  return {
+    onOpenAutoFocus: () => {
+      opener.current = document.activeElement
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault()
+      if (opener.current instanceof HTMLElement) opener.current.focus()
+    },
+  }
+}
+
 type DialogProps = { title: string; open: boolean; onClose: () => void; children: ReactNode }
 
 export function Dialog({ title, open, onClose, children }: DialogProps) {
+  const focus = useReturnFocus()
   return (
     <Radix.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Radix.Portal>
         <Radix.Overlay className={OVERLAY} />
-        <Radix.Content aria-describedby={undefined} className={SHEET}>
+        <Radix.Content aria-describedby={undefined} className={SHEET} {...focus}>
           <div className="mb-6 flex items-start justify-between gap-4">
             <Radix.Title className="headline text-3xl">{title}</Radix.Title>
             <Radix.Close
@@ -48,11 +63,12 @@ type ConfirmProps = {
 
 /** For actions that take something away from someone. The focus starts on the way out. */
 export function ConfirmDialog({ title, text, open, confirm, cancel, busy, error, onConfirm, onCancel }: ConfirmProps) {
+  const focus = useReturnFocus()
   return (
     <AlertDialog.Root open={open} onOpenChange={(next) => !next && onCancel()}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={OVERLAY} />
-        <AlertDialog.Content className={SHEET}>
+        <AlertDialog.Content className={SHEET} {...focus}>
           <AlertDialog.Title className="headline text-3xl wrap-anywhere">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-3 text-slate">{text}</AlertDialog.Description>
           {!!error && (

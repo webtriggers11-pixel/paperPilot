@@ -161,7 +161,13 @@ test('disables a user after asking', async () => {
   )
   openApp('/admin/organizations/o-1?tab=users')
 
-  await click('Disable Priya Raman')
+  const opener = await screen.findByRole('button', { name: 'Disable Priya Raman' })
+  opener.focus()
+  fireEvent.click(opener)
+  await click('Keep')
+  await waitFor(() => expect(opener).toHaveFocus())
+
+  fireEvent.click(opener)
   expect(api.to('PATCH', '/admin/users/u-1')).toHaveLength(0)
   await click('Disable')
   expect(await screen.findByRole('button', { name: 'Enable Priya Raman' })).toBeInTheDocument()

@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, ScrollRestoration, useLocation } from 'react-router'
 import { LoadError } from '../ui/states'
 import { createPortalClient, type Ended, type PortalConfig, PortalContext, useMe, usePortal } from './session'
 
@@ -12,6 +12,7 @@ export function Portal({ config, children }: { config: PortalConfig; children: R
   return (
     <QueryClientProvider client={client}>
       <PortalContext value={{ ...config, ended, setEnded }}>{children}</PortalContext>
+      <ScrollRestoration />
     </QueryClientProvider>
   )
 }

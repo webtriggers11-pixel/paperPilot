@@ -105,7 +105,7 @@ function OneOrganization({ id }: { id: string }) {
         <Tabs
           label="Organization"
           value={tab}
-          onChange={(next) => setSearch({ tab: next }, { replace: true })}
+          onChange={(next) => setSearch({ tab: next }, { replace: true, preventScrollReset: true })}
           tabs={[
             { value: 'prompt', label: 'Prompt', content: <PromptEditor organizationId={id} /> },
             { value: 'users', label: `Users (${organization.user_count})`, content: <UserTable organizationId={id} /> },
