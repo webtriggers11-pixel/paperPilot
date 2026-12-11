@@ -1,0 +1,74 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+from uuid import UUID
+
+from sqlalchemy import CheckConstraint, ForeignKey, Index, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.database import Record
+
+type InvoiceStatus = Literal["queued", "checking", "extracting", "done", "failed"]
+
+FINISHED = ("done", "failed")
+# After this long without progress the job is lost, e.g. the API stopped before sending it.
+LOST_IN_QUEUE = timedelta(minutes=2)
+# Longer than all retries of one step together.
+LOST_IN_WORK = timedelta(minutes=20)
+
+
+class Invoice(Record):
+    __tablename__ = "invoices"
+
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"))
+    uploaded_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    file_name: Mapped[str]
+    file_size: Mapped[int]
+    page_count: Mapped[int | None]
+    status: Mapped[str] = mapped_column(server_default="queued")
+    # Grows with every retry. A job carries the number it was made for, so an old job that
+    # arrives late cannot touch a newer run.
+    attempt: Mapped[int] = mapped_column(server_default="1")
+    failure_reason: Mapped[str | None]
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    prompt_id: Mapped[UUID | None] = mapped_column(ForeignKey("prompts.id"))
+    model: Mapped[str | None]
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    queued_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    checking_at: Mapped[datetime | None]
+    extracting_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('queued', 'checking', 'extracting', 'done', 'failed')", name="status"
+        ),
+        CheckConstraint("(status = 'done') = (result IS NOT NULL)", name="done_has_result"),
+        CheckConstraint(
+            "(status = 'failed') = (failure_reason IS NOT NULL)", name="failed_has_reason"
+        ),
+        Index("ix_invoices_organization_id_id", "organization_id", "id"),
+    )
+
+    @property
+    def can_retry(self) -> bool:
+        if self.status in FINISHED:
+            return self.status == "failed"
+        if self.status == "queued":
+            return datetime.now(UTC) - self.queued_at > LOST_IN_QUEUE
+        last_step = self.extracting_at or self.checking_at or self.queued_at
+        return datetime.now(UTC) - last_step > LOST_IN_WORK
+
+    def restart(self) -> None:
+        self.attempt += 1
+        self.status = "queued"
+        self.queued_at = datetime.now(UTC)
+        self.failure_reason = self.page_count = self.result = None
+        self.prompt_id = self.model = self.input_tokens = self.output_tokens = None
+        self.checking_at = self.extracting_at = self.finished_at = None
+
+    def fail(self, reason: str) -> None:
+        self.status = "failed"
+        self.failure_reason = reason
+        self.finished_at = datetime.now(UTC)

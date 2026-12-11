@@ -7,11 +7,15 @@ from app.core import problems
 from app.core.config import Settings
 from app.core.http import refuse_other_sites
 from app.core.infrastructure import Infrastructure
+from app.core.queue import create_queue
 from app.core.request_id import RequestIdMiddleware
+from app.core.storage import FileStorage
 from app.modules.audit.router import router as audit
 from app.modules.auth.router import admin_router as admin_auth
 from app.modules.auth.router import client_router as client_auth
 from app.modules.health.router import router as health
+from app.modules.invoices.router import admin_router as admin_invoices
+from app.modules.invoices.router import client_router as client_invoices
 from app.modules.organizations.router import router as organizations
 
 API_PREFIX = "/api/v1"
@@ -42,6 +46,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.check_timeout = settings.health_check_timeout_seconds
     app.state.allowed_origins = settings.allowed_origins
     app.state.cookie_secure = settings.cookie_secure
+    app.state.queue = create_queue(settings)
+    app.state.storage = FileStorage(settings.storage_dir)
     app.add_middleware(RequestIdMiddleware)
     problems.install(app)
 
@@ -51,7 +57,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(refuse_other_sites)],
     )
     # One line per module in app/modules/.
-    for router in (health, admin_auth, client_auth, organizations, audit):
+    for router in (
+        health,
+        admin_auth,
+        client_auth,
+        organizations,
+        audit,
+        client_invoices,
+        admin_invoices,
+    ):
         api.include_router(router)
     app.include_router(api)
     return app

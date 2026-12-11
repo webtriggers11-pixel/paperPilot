@@ -1,0 +1,302 @@
+import asyncio
+import logging
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
+from kombu.exceptions import OperationalError as QueueError
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import ColumnElement, extract, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.http import Database, Page, Paging
+from app.core.queue import CHECK_INVOICE
+from app.core.storage import FileStorage
+from app.modules.audit import log
+from app.modules.auth.access import Admin, Member, Membership
+from app.modules.invoices.extraction import Extraction
+from app.modules.invoices.models import FINISHED, Invoice, InvoiceStatus
+from app.modules.organizations.models import Organization, Prompt, User
+
+logger = logging.getLogger(__name__)
+
+MAX_FILE_SIZE = 10 * 1024 * 1024
+
+
+class InvoiceSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    file_name: str
+    file_size: int
+    page_count: int | None
+    status: InvoiceStatus
+    failure_reason: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class InvoiceOut(InvoiceSummary):
+    checking_at: datetime | None
+    extracting_at: datetime | None
+    can_retry: bool
+    result: Extraction | None
+    prompt_version: int | None = None
+    model: str | None
+
+
+class OrganizationRef(BaseModel):
+    id: UUID
+    name: str
+
+
+class AdminInvoice(InvoiceSummary):
+    organization: OrganizationRef
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+class ClientSummary(BaseModel):
+    total: int
+    done: int
+    failed: int
+    in_progress: int
+    average_seconds: float | None
+
+
+class AdminSummary(BaseModel):
+    organizations: int
+    users: int
+    invoices: int
+    done: int
+    failed: int
+    in_progress: int
+
+
+def _storage(request: Request) -> FileStorage:
+    return request.app.state.storage
+
+
+Storage = Annotated[FileStorage, Depends(_storage)]
+
+client_router = APIRouter(prefix="/client", tags=["client invoices"])
+admin_router = APIRouter(prefix="/admin", tags=["invoices"])
+
+
+@client_router.post("/invoices", status_code=202)
+async def upload_invoice(
+    file: UploadFile, member: Member, request: Request, db: Database, storage: Storage
+) -> InvoiceOut:
+    if file.size is None or file.size > MAX_FILE_SIZE:
+        raise HTTPException(413, "The file is larger than 10 MB.")
+    # The content decides, not the name or type the browser claims.
+    if b"%PDF-" not in await file.read(1024):
+        raise HTTPException(415, "Only PDF files can be uploaded.")
+    await file.seek(0)
+
+    invoice = Invoice(
+        organization_id=member.organization.id,
+        uploaded_by=member.user.id,
+        file_name=_clean_name(file.filename),
+        file_size=file.size,
+    )
+    db.add(invoice)
+    await db.flush()
+    try:
+        await asyncio.to_thread(storage.save, invoice.id, file.file)
+        _audit(db, request, member, invoice, "invoice.uploaded")
+        await db.commit()
+    except BaseException:
+        await asyncio.to_thread(storage.delete, invoice.id)
+        raise
+    await _start(db, request, member, invoice)
+    return await _invoice_out(db, invoice)
+
+
+@client_router.get("/invoices")
+async def list_invoices(
+    member: Member, db: Database, paging: Paging, status: InvoiceStatus | None = None
+) -> Page[InvoiceSummary]:
+    matches = [Invoice.organization_id == member.organization.id]
+    if status:
+        matches.append(Invoice.status == status)
+    invoices = await db.scalars(
+        select(Invoice)
+        .where(*matches)
+        .order_by(Invoice.id.desc())
+        .limit(paging.limit)
+        .offset(paging.offset)
+    )
+    total = await db.scalar(select(func.count()).select_from(Invoice).where(*matches))
+    return Page(items=[InvoiceSummary.model_validate(i) for i in invoices], total=total or 0)
+
+
+@client_router.get("/invoices/{invoice_id}")
+async def get_invoice(invoice_id: UUID, member: Member, db: Database) -> InvoiceOut:
+    return await _invoice_out(db, await _find(db, member, invoice_id))
+
+
+@client_router.get("/invoices/{invoice_id}/file", response_class=FileResponse)
+async def get_invoice_file(
+    invoice_id: UUID, member: Member, db: Database, storage: Storage
+) -> FileResponse:
+    invoice = await _find(db, member, invoice_id)
+    path = storage.path(invoice.id)
+    if not await asyncio.to_thread(path.is_file):
+        logger.error("the file of invoice %s is missing", invoice.id)
+        raise HTTPException(404, "The file of this invoice is missing.")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=invoice.file_name,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-cache"},
+    )
+
+
+@client_router.post("/invoices/{invoice_id}/retry", status_code=202)
+async def retry_invoice(
+    invoice_id: UUID, member: Member, request: Request, db: Database
+) -> InvoiceOut:
+    invoice = await _find(db, member, invoice_id, lock=True)
+    if not invoice.can_retry:
+        raise HTTPException(409, "Only a failed invoice can be retried.")
+    invoice.restart()
+    _audit(db, request, member, invoice, "invoice.retried")
+    await db.commit()
+    await _start(db, request, member, invoice)
+    return await _invoice_out(db, invoice)
+
+
+@client_router.get("/summary")
+async def client_summary(member: Member, db: Database) -> ClientSummary:
+    mine = Invoice.organization_id == member.organization.id
+    average = await db.scalar(
+        select(func.avg(extract("epoch", Invoice.finished_at - Invoice.queued_at))).where(
+            mine, Invoice.status == "done"
+        )
+    )
+    counts = await _counts(db, mine)
+    return ClientSummary(
+        total=counts.pop("invoices"),
+        average_seconds=None if average is None else round(float(average), 1),
+        **counts,
+    )
+
+
+@admin_router.get("/invoices")
+async def list_all_invoices(
+    _: Admin,
+    db: Database,
+    paging: Paging,
+    organization_id: UUID | None = None,
+    status: InvoiceStatus | None = None,
+) -> Page[AdminInvoice]:
+    matches = []
+    if organization_id:
+        matches.append(Invoice.organization_id == organization_id)
+    if status:
+        matches.append(Invoice.status == status)
+    rows = await db.execute(
+        select(Invoice, Organization.name)
+        .join(Organization, Organization.id == Invoice.organization_id)
+        .where(*matches)
+        .order_by(Invoice.id.desc())
+        .limit(paging.limit)
+        .offset(paging.offset)
+    )
+    total = await db.scalar(select(func.count()).select_from(Invoice).where(*matches))
+    items = [
+        AdminInvoice(
+            **InvoiceSummary.model_validate(invoice).model_dump(),
+            organization=OrganizationRef(id=invoice.organization_id, name=name),
+            input_tokens=invoice.input_tokens,
+            output_tokens=invoice.output_tokens,
+        )
+        for invoice, name in rows
+    ]
+    return Page(items=items, total=total or 0)
+
+
+@admin_router.get("/summary")
+async def admin_summary(_: Admin, db: Database) -> AdminSummary:
+    organizations = await db.scalar(select(func.count()).select_from(Organization))
+    users = await db.scalar(select(func.count()).select_from(User).where(User.role == "member"))
+    return AdminSummary(organizations=organizations or 0, users=users or 0, **await _counts(db))
+
+
+async def _counts(db: AsyncSession, *where: ColumnElement[bool]) -> dict[str, int]:
+    rows = await db.execute(
+        select(Invoice.status, func.count()).where(*where).group_by(Invoice.status)
+    )
+    by_status = {status: count for status, count in rows}
+    total = sum(by_status.values())
+    finished = {status: by_status.get(status, 0) for status in FINISHED}
+    return {"invoices": total, **finished, "in_progress": total - sum(finished.values())}
+
+
+async def _find(
+    db: AsyncSession, member: Membership, invoice_id: UUID, *, lock: bool = False
+) -> Invoice:
+    query = select(Invoice).where(
+        Invoice.id == invoice_id, Invoice.organization_id == member.organization.id
+    )
+    invoice = await db.scalar(query.with_for_update() if lock else query)
+    if invoice is None:
+        raise HTTPException(404, "This invoice does not exist.")
+    return invoice
+
+
+async def _start(db: AsyncSession, request: Request, member: Membership, invoice: Invoice) -> None:
+    """Queues a saved invoice. The worker must be able to find it, so commit first."""
+    job = (str(invoice.id), invoice.attempt, request.state.request_id)
+    try:
+        # Celery has no async client; the thread keeps other requests moving.
+        await asyncio.to_thread(request.app.state.queue.send_task, CHECK_INVOICE, job)
+    except QueueError as error:
+        logger.error("could not queue invoice %s: %s", invoice.id, type(error).__name__)
+        await db.refresh(invoice, with_for_update=True)
+        if invoice.status != "queued":
+            return  # RabbitMQ had received it; only its confirmation was lost.
+        reason = "The invoice could not be queued. Please try again."
+        invoice.fail(reason)
+        _audit(db, request, member, invoice, "invoice.failed", reason=reason)
+        await db.commit()
+        raise HTTPException(503, reason) from error
+
+
+async def _invoice_out(db: AsyncSession, invoice: Invoice) -> InvoiceOut:
+    await db.refresh(invoice)
+    out = InvoiceOut.model_validate(invoice)
+    if invoice.prompt_id:
+        out.prompt_version = await db.scalar(
+            select(Prompt.version).where(Prompt.id == invoice.prompt_id)
+        )
+    return out
+
+
+def _audit(
+    db: AsyncSession,
+    request: Request,
+    member: Membership,
+    invoice: Invoice,
+    action: str,
+    **details: Any,
+) -> None:
+    log.record(
+        db,
+        request,
+        action,
+        actor_id=member.user.id,
+        organization_id=invoice.organization_id,
+        target_id=invoice.id,
+        **details,
+    )
+
+
+def _clean_name(name: str | None) -> str:
+    """Only for showing: files are stored under the invoice ID."""
+    last_part = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    return "".join(c for c in last_part if c.isprintable()).strip()[:200] or "invoice.pdf"

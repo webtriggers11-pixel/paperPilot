@@ -10,6 +10,18 @@ x-backend-environment: &backend-environment
   # Plain HTTP on this machine only. Leave it out anywhere else.
   PAPERPILOT_COOKIE_SECURE: "false"
 
+# More workers of one kind: docker compose up -d --scale worker-extraction=3
+x-worker: &worker
+  build: apps/backend
+  environment: &worker-environment
+    <<: *backend-environment
+  volumes: ["invoices:/data/invoices"]
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+  restart: unless-stopped
+
 services:
   frontend:
     build: apps/frontend
@@ -27,6 +39,7 @@ services:
     build: apps/backend
     ports: ["127.0.0.1:8100:8000"]
     environment: *backend-environment
+    volumes: ["invoices:/data/invoices"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
@@ -39,6 +52,22 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+
+  # Opens each uploaded PDF and counts its pages.
+  worker-intake:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "invoice.intake", "--concurrency", "2"]
+
+  # Sends each checked PDF to Gemini.
+  worker-extraction:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "invoice.extraction", "--concurrency", "4"]
+    environment:
+      <<: *worker-environment
+      PAPERPILOT_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PAPERPILOT_GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+    # Lets a running extraction finish before the container stops.
+    stop_grace_period: 150s
 
   # Runs once on every start: brings the tables up to date and creates missing first accounts.
   migrate:
@@ -101,3 +130,4 @@ volumes:
   postgres-data:
   redis-data:
   rabbitmq-data:
+  invoices:

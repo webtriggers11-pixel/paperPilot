@@ -8,6 +8,8 @@ FROM python:3.13-slim
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /srv
 RUN useradd --system --no-create-home --uid 10001 paperpilot
+# A new volume mounted here takes over this owner.
+RUN install -d -o paperpilot /data/invoices
 COPY --from=dependencies /venv /venv
 COPY alembic.ini ./
 COPY migrations ./migrations

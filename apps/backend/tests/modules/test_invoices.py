@@ -1,0 +1,528 @@
+"""Upload to result, with a real database. Only RabbitMQ and Google are replaced:
+jobs are recorded and run in the test, and the real Gemini SDK talks to `FakeGemini`."""
+
+import json
+from base64 import b64decode
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import httpx2
+import pytest
+from celery import Celery
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+from pypdf import PdfWriter
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.queue import CHECK_INVOICE, EXTRACT_INVOICE
+from app.core.storage import FileStorage
+from app.models import AuditEvent, Invoice, Prompt
+from app.modules.invoices.extraction import GeminiExtractor
+from app.modules.invoices.processing import Processor
+from app.worker import MAX_RETRIES, create_worker
+from tests.conftest import REDIS, Account, MakeMember, new_browser, settings, sign_in
+
+INVOICES = "/api/v1/client/invoices"
+KEY = "test-gemini-key"
+EXTRACTION = {
+    "fields": [
+        {
+            "key": "invoice_number",
+            "label": "Invoice number",
+            "value": "INV-1",
+            "confidence": 98,
+            "reason": "Printed at the top right.",
+        }
+    ],
+    "line_items": [
+        {"description": "Paper", "quantity": "2", "unit_price": None, "amount": "10.00"}
+    ],
+}
+
+
+def pdf(pages: int = 1, password: str | None = None) -> bytes:
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(200, 200)
+    if password:
+        writer.encrypt(password)
+    content = BytesIO()
+    writer.write(content)
+    return content.getvalue()
+
+
+class FakeGemini:
+    """Answers with each given response in turn, repeating the last one."""
+
+    def __init__(self) -> None:
+        self.requests: list[httpx2.Request] = []
+        self.answers: list[httpx2.Response | Exception] = [self.completed(EXTRACTION)]
+
+    @staticmethod
+    def completed(value: object, status: str = "completed") -> httpx2.Response:
+        text = value if isinstance(value, str) else json.dumps(value)
+        output = {"type": "model_output", "content": [{"type": "text", "text": text}]}
+        usage = {"total_input_tokens": 100, "total_output_tokens": 40, "total_thought_tokens": 2}
+        return httpx2.Response(200, json={"status": status, "steps": [output], "usage": usage})
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+class Queue:
+    """Stands in for RabbitMQ: keeps the jobs until the test runs them."""
+
+    def __init__(self) -> None:
+        self.jobs: list[tuple[str, tuple]] = []
+        self.dead = 0
+        self.worker: Celery
+
+    def send_task(self, name: str, args: tuple) -> None:
+        json.dumps(args)  # RabbitMQ carries JSON
+        self.jobs.append((name, args))
+
+    def run(self, job: tuple[str, tuple]) -> None:
+        name, args = job
+        self.dead += self.worker.tasks[name].apply(args).state == "REJECTED"
+
+    def run_all(self) -> None:
+        while self.jobs:
+            self.run(self.jobs.pop(0))
+
+
+@pytest.fixture
+def gemini() -> FakeGemini:
+    return FakeGemini()
+
+
+@pytest.fixture
+def make_worker(
+    db: Session, database_url: str, tmp_path: Path, gemini: FakeGemini
+) -> Callable[[str | None], Celery]:
+    def make(key: str | None) -> Celery:
+        config = settings(database_url, REDIS, tmp_path).model_copy(
+            update={"gemini_api_key": None if key is None else SecretStr(key)}
+        )
+        processor = Processor(
+            sessionmaker(db.get_bind(), expire_on_commit=False),
+            FileStorage(tmp_path),
+            GeminiExtractor(config, httpx2.Client(transport=httpx2.MockTransport(gemini))),
+        )
+        return create_worker(config, processor)
+
+    return make
+
+
+@pytest.fixture
+def queue(app: FastAPI, make_worker: Callable[[str | None], Celery]) -> Queue:
+    queue = Queue()
+    queue.worker = make_worker(KEY)
+    queue.worker.send_task = queue.send_task
+    app.state.queue = queue
+    return queue
+
+
+@pytest.fixture
+def member(client: TestClient, make_member: MakeMember) -> Account:
+    member = make_member()
+    sign_in(client, "client", member)
+    return member
+
+
+def upload(client: TestClient, content: bytes | None = None, name: str = "a.pdf"):
+    return client.post(INVOICES, files={"file": (name, content or pdf(), "application/pdf")})
+
+
+def uploaded(client: TestClient, content: bytes | None = None) -> dict:
+    response = upload(client, content)
+    assert response.status_code == 202, response.text
+    return response.json()
+
+
+def get(client: TestClient, invoice: dict) -> dict:
+    return client.get(f"{INVOICES}/{invoice['id']}").json()
+
+
+def test_an_invoice_from_upload_to_result(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, db: Session
+) -> None:
+    db.add(
+        Prompt(
+            organization_id=member.organization_id,
+            version=2,
+            body="Only the number.",
+            created_by=member.user_id,
+        )
+    )
+    db.commit()
+
+    invoice = uploaded(client, content := pdf(pages=3))
+    assert (invoice["status"], invoice["can_retry"], invoice["result"]) == ("queued", False, None)
+    assert [name for name, _ in queue.jobs] == [CHECK_INVOICE]
+
+    queue.run(queue.jobs.pop())
+    checked = get(client, invoice)
+    assert (checked["status"], checked["page_count"]) == ("checking", 3)
+    assert [name for name, _ in queue.jobs] == [EXTRACT_INVOICE]
+
+    queue.run_all()
+    done = get(client, invoice)
+    assert (done["status"], done["result"]) == ("done", EXTRACTION)
+    assert (done["prompt_version"], done["model"]) == (2, "gemini-4-hydrogen")
+    times = [done[f] for f in ("created_at", "checking_at", "extracting_at", "finished_at")]
+    assert times == sorted(times)
+
+    [request] = gemini.requests
+    body = json.loads(request.content)
+    assert body["store"] is False
+    document, prompt = body["input"][0]["content"]
+    assert prompt["text"] == "Only the number."
+
+    assert b64decode(document["data"]) == content
+    row = db.get(Invoice, UUID(invoice["id"]))
+    assert (row.input_tokens, row.output_tokens) == (100, 42)
+
+
+def test_only_small_pdfs_are_accepted(client: TestClient, member: Account, queue: Queue) -> None:
+    too_large = upload(client, b"%PDF-1.7" + b"x" * 10 * 1024 * 1024)
+    image = upload(client, b"\x89PNG not a pdf")
+    nothing = client.post(INVOICES)
+
+    assert [r.status_code for r in (too_large, image, nothing)] == [413, 415, 422]
+    assert client.get(INVOICES).json()["total"] == 0 and queue.jobs == []
+
+
+def test_the_uploaded_name_is_only_shown(
+    client: TestClient, member: Account, queue: Queue, tmp_path: Path
+) -> None:
+    invoice = upload(client, name="../../etc/passwd.pdf").json()
+
+    assert invoice["file_name"] == "passwd.pdf"
+    assert [f.name for f in tmp_path.iterdir()] == [f"{invoice['id']}.pdf"]
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (b"%PDF-1.7 but then nonsense", "damaged"),
+        (pdf(password="secret"), "password"),
+        (pdf(pages=31), "31 pages"),
+    ],
+)
+def test_unusable_pdfs_fail_with_a_reason(
+    client: TestClient,
+    member: Account,
+    queue: Queue,
+    gemini: FakeGemini,
+    content: bytes,
+    reason: str,
+) -> None:
+    invoice = uploaded(client, content)
+    queue.run_all()
+
+    failed = get(client, invoice)
+    assert failed["status"] == "failed" and reason in failed["failure_reason"]
+    assert failed["can_retry"] is True
+    assert gemini.requests == [] and queue.dead == 0
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx2.Response(429, json={"error": {"message": "slow down"}}),
+        httpx2.Response(503, json={"error": {"message": "overloaded"}}),
+        httpx2.ReadTimeout("too slow"),
+        FakeGemini.completed("not json"),
+        FakeGemini.completed({"fields": [{"key": "only"}], "line_items": []}),
+    ],
+)
+def test_temporary_failures_are_retried(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, answer: object
+) -> None:
+    gemini.answers = [answer, answer, FakeGemini.completed(EXTRACTION)]
+
+    invoice = uploaded(client)
+    queue.run_all()
+
+    assert get(client, invoice)["status"] == "done"
+    assert len(gemini.requests) == 3 and queue.dead == 0
+
+
+def test_after_the_last_retry_the_job_goes_to_the_dead_letter_queue(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    gemini.answers = [httpx2.Response(503, json={"error": {"message": "overloaded"}})]
+
+    invoice = uploaded(client)
+    queue.run_all()
+
+    failed = get(client, invoice)
+    assert (failed["status"], failed["failure_reason"]) == ("failed", "The AI service is busy.")
+    assert len(gemini.requests) == 1 + MAX_RETRIES and queue.dead == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (
+            httpx2.Response(400, json={"error": {"details": [{"reason": "API_KEY_INVALID"}]}}),
+            "AI extraction is not set up correctly.",
+        ),
+        (httpx2.Response(400, json={"error": {}}), "The AI service could not use this PDF."),
+        (FakeGemini.completed("{", status="incomplete"), "too much content"),
+        (FakeGemini.completed("", status="failed"), "could not process"),
+        (FakeGemini.completed({"fields": [], "line_items": []}), "No invoice data"),
+    ],
+)
+def test_refusals_fail_at_once(
+    client: TestClient,
+    member: Account,
+    queue: Queue,
+    gemini: FakeGemini,
+    answer: httpx2.Response,
+    reason: str,
+) -> None:
+    gemini.answers = [answer]
+
+    invoice = uploaded(client)
+    queue.run_all()
+
+    failed = get(client, invoice)
+    assert failed["status"] == "failed" and reason in failed["failure_reason"]
+    assert failed["result"] is None
+    assert len(gemini.requests) == 1
+
+
+@pytest.mark.parametrize("key", [None, ""])
+def test_without_a_key_nothing_is_invented(
+    client: TestClient,
+    member: Account,
+    queue: Queue,
+    make_worker: Callable[[str | None], Celery],
+    key: str | None,
+) -> None:
+    worker = make_worker(key)
+    worker.send_task = queue.send_task
+    queue.worker = worker
+
+    invoice = uploaded(client)
+    queue.run_all()
+
+    failed = get(client, invoice)
+    assert failed["failure_reason"] == "AI extraction is not configured."
+    assert failed["result"] is None
+
+
+def test_an_unexpected_error_fails_the_invoice_and_keeps_the_job(
+    client: TestClient, member: Account, queue: Queue, tmp_path: Path
+) -> None:
+    invoice = uploaded(client)
+    (tmp_path / f"{invoice['id']}.pdf").unlink()
+    queue.run_all()
+
+    assert get(client, invoice)["failure_reason"].startswith("Something went wrong")
+    assert queue.dead == 1
+    assert client.get(f"{INVOICES}/{invoice['id']}/file").status_code == 404
+
+
+def test_a_repeated_job_never_changes_a_finished_invoice(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    invoice = uploaded(client)
+    check = queue.jobs.pop()
+    queue.run(check)
+    extraction = queue.jobs.pop()
+    queue.run(extraction)
+    done = get(client, invoice)
+
+    for job in (check, extraction):
+        queue.run(job)
+
+    assert get(client, invoice) == done
+    assert len(gemini.requests) == 1 and queue.jobs == []
+
+
+def test_a_job_interrupted_by_a_crash_is_finished_when_it_returns(
+    client: TestClient, member: Account, queue: Queue, db: Session
+) -> None:
+    for status in ("checking", "extracting"):
+        invoice = uploaded(client)
+        check = queue.jobs.pop()
+        job = check
+        if status == "extracting":
+            queue.run(check)
+            job = queue.jobs.pop()
+        db.execute(update(Invoice).where(Invoice.id == UUID(invoice["id"])).values(status=status))
+        db.commit()
+
+        queue.run(job)
+        queue.run_all()
+
+        assert get(client, invoice)["status"] == "done"
+
+
+def test_retry_runs_again_and_ignores_the_old_job(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    gemini.answers = [httpx2.Response(400, json={"error": {}}), FakeGemini.completed(EXTRACTION)]
+    invoice = uploaded(client)
+    old = queue.jobs[0]
+    queue.run_all()
+
+    retried = client.post(f"{INVOICES}/{invoice['id']}/retry")
+    assert retried.status_code == 202
+    assert (retried.json()["status"], retried.json()["failure_reason"]) == ("queued", None)
+
+    queue.run(old)
+    assert get(client, invoice)["status"] == "queued"
+    queue.run_all()
+    assert get(client, invoice)["status"] == "done"
+    assert client.post(f"{INVOICES}/{invoice['id']}/retry").status_code == 409
+
+
+def test_a_lost_invoice_can_be_retried(
+    client: TestClient, member: Account, queue: Queue, db: Session
+) -> None:
+    invoice = uploaded(client)
+    retry = f"{INVOICES}/{invoice['id']}/retry"
+    assert client.post(retry).status_code == 409
+
+    def age(**values: object) -> None:
+        db.execute(update(Invoice).values(**values))
+        db.commit()
+
+    long_ago = datetime.now(UTC) - timedelta(hours=1)
+    age(queued_at=long_ago)
+    assert client.post(retry).status_code == 202
+    age(status="extracting", extracting_at=datetime.now(UTC))
+    assert client.post(retry).status_code == 409
+    age(extracting_at=long_ago)
+    assert client.post(retry).status_code == 202
+
+
+def test_when_rabbitmq_is_down_the_invoice_is_kept_and_can_be_retried(
+    client: TestClient, member: Account
+) -> None:
+    """Without the `queue` fixture: the real client meets a port nobody listens on."""
+    assert upload(client).status_code == 503
+
+    [invoice] = client.get(INVOICES).json()["items"]
+    assert invoice["status"] == "failed"
+    assert get(client, invoice)["can_retry"] is True
+
+
+def test_other_organizations_see_nothing(
+    client: TestClient, member: Account, queue: Queue, make_member: MakeMember
+) -> None:
+    invoice = uploaded(client)
+    stranger = new_browser(client)
+    sign_in(stranger, "client", make_member())
+    colleague = new_browser(client)
+    sign_in(colleague, "client", make_member(member.organization_id))
+    url = f"{INVOICES}/{invoice['id']}"
+
+    assert stranger.get(INVOICES).json() == {"items": [], "total": 0}
+    assert stranger.get("/api/v1/client/summary").json()["total"] == 0
+    hidden = [stranger.get(url), stranger.get(f"{url}/file"), stranger.post(f"{url}/retry")]
+    assert [r.status_code for r in hidden] == [404, 404, 404]
+    assert colleague.get(url).status_code == 200
+
+
+def test_no_client_endpoint_is_open_to_visitors_or_admins(
+    client: TestClient, admin: Account
+) -> None:
+    def statuses() -> set[int]:
+        url = f"{INVOICES}/{uuid4()}"
+        calls = [client.get(u) for u in (INVOICES, url, f"{url}/file", "/api/v1/client/summary")]
+        return {r.status_code for r in [*calls, client.post(f"{url}/retry"), upload(client)]}
+
+    assert statuses() == {401}
+    sign_in(client, "admin", admin)
+    assert statuses() == {401}
+
+
+def test_the_pdf_can_be_downloaded(client: TestClient, member: Account, queue: Queue) -> None:
+    content = pdf()
+    invoice = upload(client, content, "Rechnung März.pdf").json()
+
+    response = client.get(f"{INVOICES}/{invoice['id']}/file")
+
+    assert response.content == content
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].startswith("inline")
+
+
+def test_lists_and_summaries(
+    client: TestClient, member: Account, admin: Account, queue: Queue, db: Session
+) -> None:
+    first, second = uploaded(client), uploaded(client, b"%PDF-broken")
+    queue.run_all()
+    waiting = uploaded(client)
+    db.execute(
+        update(Invoice)
+        .where(Invoice.id == UUID(first["id"]))
+        .values(finished_at=Invoice.queued_at + timedelta(seconds=12))
+    )
+    db.commit()
+
+    def ids(page: dict) -> list[str]:
+        return [item["id"] for item in page["items"]]
+
+    assert ids(client.get(INVOICES).json()) == [waiting["id"], second["id"], first["id"]]
+    failed = client.get(f"{INVOICES}?status=failed&limit=5").json()
+    assert (ids(failed), failed["total"]) == ([second["id"]], 1)
+    assert client.get(f"{INVOICES}?status=lost").status_code == 422
+    counts = {"done": 1, "failed": 1, "in_progress": 1}
+    summary = client.get("/api/v1/client/summary").json()
+    assert summary == {"total": 3, **counts, "average_seconds": 12.0}
+
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+    assert boss.get("/api/v1/admin/summary").json() == {
+        "organizations": 1,
+        "users": 1,
+        "invoices": 3,
+        **counts,
+    }
+    page = boss.get(
+        f"/api/v1/admin/invoices?status=done&organization_id={member.organization_id}"
+    ).json()
+    assert ids(page) == [first["id"]] and page["items"][0]["output_tokens"] == 42
+    assert "result" not in page["items"][0]
+    assert boss.get(f"/api/v1/admin/invoices?organization_id={uuid4()}").json()["total"] == 0
+    organizations = boss.get("/api/v1/admin/organizations").json()["items"]
+    assert organizations[0]["invoice_count"] == 3
+
+
+def test_every_step_is_audited_without_contents(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, db: Session
+) -> None:
+    gemini.answers = [httpx2.Response(400, json={"error": {}}), FakeGemini.completed(EXTRACTION)]
+    invoice = uploaded(client)
+    queue.run_all()
+    client.post(f"{INVOICES}/{invoice['id']}/retry", headers={"X-Request-ID": "retry-request"})
+    queue.run_all()
+
+    events = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.target_id == UUID(invoice["id"]))
+        .order_by(AuditEvent.id)
+    ).all()
+
+    assert [(e.action, e.actor_id) for e in events] == [
+        ("invoice.uploaded", member.user_id),
+        ("invoice.failed", None),
+        ("invoice.retried", member.user_id),
+        ("invoice.done", None),
+    ]
+    assert events[3].request_id == events[2].request_id == "retry-request"
+    assert "INV-1" not in str([e.details for e in events])

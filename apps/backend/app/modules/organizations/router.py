@@ -20,6 +20,7 @@ from app.modules.audit import log
 from app.modules.auth import sessions
 from app.modules.auth.access import Admin
 from app.modules.auth.passwords import hash_password
+from app.modules.invoices.models import Invoice
 from app.modules.organizations.models import Organization, OrganizationStatus, Prompt, User
 
 DEFAULT_PROMPT = """\
@@ -305,10 +306,19 @@ def _organizations():
         .correlate(Organization)
         .scalar_subquery()
     )
-    return select(Organization, user_count)
+    invoice_count = (
+        select(func.count())
+        .select_from(Invoice)
+        .where(Invoice.organization_id == Organization.id)
+        .correlate(Organization)
+        .scalar_subquery()
+    )
+    return select(Organization, user_count, invoice_count)
 
 
-def _organization_out(organization: Organization, user_count: int) -> OrganizationOut:
+def _organization_out(
+    organization: Organization, user_count: int, invoice_count: int
+) -> OrganizationOut:
     return OrganizationOut(
         id=organization.id,
         name=organization.name,
@@ -316,7 +326,7 @@ def _organization_out(organization: Organization, user_count: int) -> Organizati
         status=organization.status,
         created_at=organization.created_at,
         user_count=user_count,
-        invoice_count=0,  # FEAT-002 adds invoices.
+        invoice_count=invoice_count,
     )
 
 

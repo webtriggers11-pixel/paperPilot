@@ -61,7 +61,9 @@ def db(database_url: str) -> Iterator[Session]:
     engine.dispose()
 
 
-def settings(database_url: str, redis_url: str) -> Settings:
+def settings(
+    database_url: str, redis_url: str, storage_dir: Path = Path("/nonexistent")
+) -> Settings:
     return Settings(
         database_url=database_url,
         redis_url=redis_url,
@@ -69,12 +71,13 @@ def settings(database_url: str, redis_url: str) -> Settings:
         rabbitmq_url="amqp://test:test@127.0.0.1:1/",
         allowed_origins=["http://testserver"],
         cookie_secure=False,
+        storage_dir=storage_dir,
     )
 
 
 @pytest.fixture
-def app(database_url: str, db: Session) -> FastAPI:
-    return create_app(settings(database_url, REDIS))
+def app(database_url: str, db: Session, tmp_path: Path) -> FastAPI:
+    return create_app(settings(database_url, REDIS, tmp_path))
 
 
 @pytest.fixture

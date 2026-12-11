@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,4 +20,9 @@ class Settings(BaseSettings):
     allowed_origins: list[str]
     # Off only for local use over plain HTTP.
     cookie_secure: bool = True
+    # Shared by the API and the workers.
+    storage_dir: Path = Path("/data/invoices")
+    # Without a key, invoices end as failed with "AI extraction is not configured."
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-4-hydrogen"
     health_check_timeout_seconds: float = 2.0

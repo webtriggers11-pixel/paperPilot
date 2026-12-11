@@ -130,3 +130,10 @@ shows any removed or edited line in this file.
 - Evidence: loop/APPROVALS.md
 - Decisions: none
 - By: human-approved
+
+## 2026-12-11 — FEAT-002 — T1 to T3 built
+- What: invoices table and endpoints, two Celery workers with a dead-letter queue and delayed retries, Gemini extraction. Added beyond the plan: `attempt` and `queued_at` columns, so an old job cannot touch a newer run; retry is also allowed when an invoice made no progress for 20 minutes. Done in one commit
+- Evidence: verify.sh PASS steps=9 (76 backend tests, 12 frontend); both workers consume their queues in the running stack
+- Decisions: none
+- Tags: V1:pass attempts=4
+- By: agent

@@ -1,0 +1,112 @@
+"""Background worker: `python -m app.worker invoice.intake --concurrency 2` (ADR-0008)."""
+
+import logging
+import random
+import sys
+from collections.abc import Callable
+from uuid import UUID
+
+from celery import Celery, Task
+from celery.exceptions import Reject, SoftTimeLimitExceeded
+from kombu.exceptions import OperationalError as QueueError
+from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError as DatabaseError
+from sqlalchemy.orm import sessionmaker
+
+import app.models  # noqa: F401 - foreign keys need every table
+from app.core.config import Settings
+from app.core.queue import CHECK_INVOICE, DEAD, EXTRACT_INVOICE, create_queue
+from app.core.storage import FileStorage
+from app.modules.invoices.errors import PermanentError, TemporaryError
+from app.modules.invoices.extraction import GeminiExtractor
+from app.modules.invoices.processing import Job, Processor
+
+logger = logging.getLogger(__name__)
+
+MAX_RETRIES = 4
+UNEXPECTED = "Something went wrong on our side. Please try again."
+
+
+def create_processor(settings: Settings) -> Processor:
+    engine = create_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
+    return Processor(
+        sessionmaker(engine, expire_on_commit=False),
+        FileStorage(settings.storage_dir),
+        GeminiExtractor(settings),
+    )
+
+
+def create_worker(settings: Settings, processor: Processor) -> Celery:
+    worker = create_queue(settings)
+
+    def check(job: Job) -> None:
+        if processor.check(job):
+            worker.send_task(EXTRACT_INVOICE, (str(job.invoice_id), job.attempt, job.request_id))
+
+    for name, step in ((CHECK_INVOICE, check), (EXTRACT_INVOICE, processor.extract)):
+        worker.task(
+            _task(step, processor), name=name, bind=True, shared=False, max_retries=MAX_RETRIES
+        )
+    return worker
+
+
+def _task(step: Callable[[Job], None], processor: Processor) -> Callable[..., None]:
+    def run(task: Task, invoice_id: str, attempt: int, request_id: str) -> None:
+        job = Job(UUID(invoice_id), attempt, request_id)
+        logger.info(
+            "%s invoice=%s try=%s request_id=%s",
+            task.name,
+            invoice_id,
+            task.request.retries + 1,
+            request_id,
+        )
+        try:
+            step(job)
+        except PermanentError as error:
+            processor.fail(job, str(error))
+        except (TemporaryError, DatabaseError, QueueError, SoftTimeLimitExceeded) as error:
+            logger.warning("temporary failure, invoice=%s: %s", invoice_id, type(error).__name__)
+            if task.request.retries < MAX_RETRIES:
+                raise task.retry(exc=error, countdown=_delay(task.request.retries)) from error
+            reason = str(error) if isinstance(error, TemporaryError) else UNEXPECTED
+            _give_up(processor, job, reason, error)
+        except Exception as error:
+            logger.exception("unexpected failure, invoice=%s request_id=%s", invoice_id, request_id)
+            _give_up(processor, job, UNEXPECTED, error)
+
+    return run
+
+
+def _give_up(processor: Processor, job: Job, reason: str, error: Exception) -> None:
+    """Fails the invoice and moves the message to the dead-letter queue."""
+    logger.error("invoice=%s moved to %s", job.invoice_id, DEAD)
+    try:
+        processor.fail(job, reason)
+    finally:
+        raise Reject(type(error).__name__, requeue=False)
+
+
+def _delay(retries: int) -> int:
+    """About 10, 20, 40 and 80 seconds, spread out so that failed jobs do not return together."""
+    longest = 10 * 2**retries
+    return random.randint(longest // 2, longest)  # noqa: S311 - not used for security
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+    queue, *options = sys.argv[1:]
+    settings = Settings()
+    create_worker(settings, create_processor(settings)).worker_main(
+        [
+            "worker",
+            "--queues",
+            queue,
+            "--loglevel",
+            "INFO",
+            # These need temporary queues, which RabbitMQ 4 refuses.
+            "--without-gossip",
+            "--without-mingle",
+            "--without-heartbeat",
+            *options,
+        ]
+    )
