@@ -91,3 +91,10 @@ shows any removed or edited line in this file.
 - Decisions: none
 - Tags: V1:pass attempts=1
 - By: agent
+
+## 2026-12-11 — FEAT-001, FEAT-002, FEAT-003 — specs and plans written
+- What: human's request split into backend sign-in and organizations, backend extraction with Celery workers, and the two web portals. Specs, plans and tasks written by the main agent; spec-critic not run because the human has reviewer agents off
+- Evidence: n/a
+- Decisions: ADR-0007 to ADR-0011 proposed
+- Tags: size=L
+- By: agent

@@ -26,8 +26,8 @@ ADR-0002 to ADR-0006
 
 ## Blockers
 
-FEAT-001 (auth) needs the human's requirements. Retries, dead-letter queue and audit log are wanted but not registered; the human will describe the features.
+FEAT-001, FEAT-002 and FEAT-003 wait for the human to approve their plans. A Claude API key is needed for live extraction.
 
 ## Next safe action
 
-Get the auth requirements, then write the FEAT-001 spec. Reviewer agents stay off until the human turns them back on.
+After the human types the approvals: start FEAT-001 in the main tree and FEAT-003 T1 to T4 in a worktree agent, then FEAT-002. Reviewer agents stay off until the human turns them back on.

@@ -1,0 +1,13 @@
+# Tasks FEAT-003 — Client portal and admin portal (frontend)
+
+Dependency-ordered. Check a box only when `bash scripts/verify.sh` ends with
+`VERIFY: PASS`. After each checked task: commit (`feat(FEAT-003): ...`) AND
+append a LOG.md entry (with `Tags: V1:pass attempts=N`).
+
+T1 to T4 run in a worktree at the same time as FEAT-001 and FEAT-002 (no shared files).
+
+- [ ] T1: design tokens, base components, routing, query setup, both sign-ins · files: apps/frontend/** · parallel: yes · covers: AC1, AC9, AC10
+- [ ] T2: client dashboard, invoice list and upload — depends: T1 · files: apps/frontend/** · parallel: no · covers: AC2, AC3
+- [ ] T3: scan table, result reveal, fields, line items and JSON — depends: T2 · files: apps/frontend/** · parallel: no · covers: AC4, AC5, AC6, AC7
+- [ ] T4: admin portal — depends: T1 · files: apps/frontend/** · parallel: no · covers: AC8
+- [ ] T5: connect to the real API, check in a browser at phone and desktop size — depends: T3, T4, FEAT-002 T3 · files: apps/frontend/** · parallel: no · covers: AC1 to AC10
