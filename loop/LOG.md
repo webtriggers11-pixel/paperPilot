@@ -84,3 +84,10 @@ shows any removed or edited line in this file.
 - Decisions: none
 - Tags: size=L
 - By: agent
+
+## 2026-12-11 — CHORE-001 — frontend proxy fixed
+- What: nginx kept the backend's old address after a backend restart and answered 502; it now resolves the name again
+- Evidence: backend restarted on a new address, /api/v1/health/ready through port 3100 returned 200; verify.sh rerun before commit
+- Decisions: none
+- Tags: V1:pass attempts=1
+- By: agent
