@@ -35,6 +35,11 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/', element: <Home /> },
           { path: '/invoices', element: <InvoiceList /> },
+          // Its own bundle, because drawing PDFs needs a lot of code.
+          {
+            path: '/invoices/:id',
+            lazy: async () => ({ Component: (await import('./client/InvoicePage')).InvoicePage }),
+          },
         ],
       },
       { path: '*', element: <NotFound home="/" /> },

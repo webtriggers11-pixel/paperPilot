@@ -11,6 +11,9 @@ export const SUMMARY = '/client/summary'
 export const invoiceKey = (id: string) => ['invoice', id]
 export const fileKey = (id: string) => ['invoice-file', id]
 
+/** The element that shows one field, so a link can jump to it. */
+export const fieldId = (key: string) => `field-${key}`
+
 export const isFinished = (status: InvoiceStatus) => status === 'done' || status === 'failed'
 
 export function useInvoices(status = '') {

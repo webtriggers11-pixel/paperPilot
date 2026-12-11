@@ -1,17 +1,21 @@
 import { CircleAlert, RotateCw } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { ApiError } from '../api/client'
 import { messageFor } from '../api/messages'
 import { Button } from './Button'
 
 export function LoadError({ error, onRetry, dark = false }: { error: unknown; onRetry: () => void; dark?: boolean }) {
+  const missing = error instanceof ApiError && error.status === 404
   return (
     <div role="alert" className="flex flex-col items-center gap-4 px-6 py-12 text-center">
       <CircleAlert aria-hidden className={`size-8 ${dark ? 'text-rose-glow' : 'text-rose-ink'}`} />
       <p className="max-w-md">{messageFor(error)}</p>
-      <Button variant={dark ? 'ghost' : 'quiet'} onClick={onRetry}>
-        <RotateCw aria-hidden className="size-4" />
-        Try again
-      </Button>
+      {!missing && (
+        <Button variant={dark ? 'ghost' : 'quiet'} onClick={onRetry}>
+          <RotateCw aria-hidden className="size-4" />
+          Try again
+        </Button>
+      )}
     </div>
   )
 }
