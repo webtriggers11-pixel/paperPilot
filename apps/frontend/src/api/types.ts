@@ -1,0 +1,85 @@
+/** The API contract: loop/work/FEAT-003-web-portals/api-contract.md */
+
+export type Page<T> = { items: T[]; total: number }
+
+export type AdminUser = { id: string; email: string; full_name: string }
+export type ClientUser = AdminUser & { organization: { id: string; name: string; country: string } }
+
+export type Organization = {
+  id: string
+  name: string
+  /** ISO 3166 alpha-2 */
+  country: string
+  status: 'active' | 'suspended'
+  created_at: string
+  user_count: number
+  invoice_count: number
+}
+export type User = { id: string; email: string; full_name: string; is_active: boolean; created_at: string }
+export type Prompt = { id: string; version: number; body: string; created_by: string; created_at: string }
+export type AuditEvent = {
+  id: string
+  at: string
+  action: string
+  actor: string | null
+  organization: string | null
+  target_id: string | null
+  request_id: string
+  details: Record<string, unknown>
+}
+
+export type InvoiceStatus = 'queued' | 'checking' | 'extracting' | 'done' | 'failed'
+export type InvoiceSummary = {
+  id: string
+  file_name: string
+  file_size: number
+  page_count: number | null
+  status: InvoiceStatus
+  failure_reason: string | null
+  created_at: string
+  finished_at: string | null
+}
+export type ExtractedField = {
+  key: string
+  label: string
+  value: string
+  /** 0 to 100 */
+  confidence: number
+  reason: string
+}
+export type LineItem = {
+  description: string
+  quantity: string | null
+  unit_price: string | null
+  amount: string | null
+}
+export type Extraction = { fields: ExtractedField[]; line_items: LineItem[] }
+export type Invoice = InvoiceSummary & {
+  checking_at: string | null
+  extracting_at: string | null
+  can_retry: boolean
+  result: Extraction | null
+  prompt_version: number | null
+  model: string | null
+}
+export type AdminInvoice = InvoiceSummary & {
+  organization: { id: string; name: string }
+  input_tokens: number | null
+  output_tokens: number | null
+}
+
+export type ClientSummary = {
+  total: number
+  done: number
+  failed: number
+  in_progress: number
+  average_seconds: number | null
+}
+export type AdminSummary = {
+  organizations: number
+  users: number
+  invoices: number
+  done: number
+  failed: number
+  in_progress: number
+}

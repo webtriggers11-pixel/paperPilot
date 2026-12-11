@@ -1,13 +1,230 @@
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, monospace;
+
+  /* Only our own colours exist: anything off-palette fails to compile into a class. */
+  --color-*: initial;
+  --color-white: #fff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* The table */
+  --color-navy: #0f172a;
+  --color-navy-raised: #1a2540;
+  --color-navy-line: #33415f;
+  --color-mist: #b3bfd4; /* quiet text on navy */
+
+  /* The paper */
+  --color-paper: #f6f8fc;
+  --color-ink: #0f172a;
+  --color-slate: #526077; /* quiet text on paper */
+  --color-line: #dbe2ee;
+
+  /* The light */
+  --color-teal: #0d9488;
+  --color-teal-ink: #0f766e; /* teal dark enough for text */
+  --color-mint: #99f6e4;
+  --color-mint-wash: #e6fbf7;
+
+  /* Meaning only: each has a text shade for paper and one for navy */
+  --color-violet: #7c3aed;
+  --color-violet-wash: #f1eafe;
+  --color-violet-glow: #c9b6fd;
+  --color-blue: #2563eb;
+  --color-blue-wash: #e6eefe;
+  --color-blue-glow: #a5c6ff;
+  --color-green: #16a34a;
+  --color-green-ink: #137a39;
+  --color-green-wash: #e4f7ea;
+  --color-green-glow: #86efac;
+  --color-rose: #e11d48;
+  --color-rose-ink: #be123c;
+  --color-rose-wash: #fdeaee;
+  --color-rose-glow: #fdb0bd;
+
+  --ease-land: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-sweep: sweep 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  --animate-glint: glint 2.4s ease-in-out infinite;
+  --animate-beam: beam 2.8s linear infinite;
+  --animate-rise: rise 0.28s var(--ease-land) backwards;
+  --animate-fade: fade 0.2s ease-out;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-breathe: breathe 2.2s ease-in-out infinite;
 }
 
-body {
-  margin: 0;
+@keyframes sweep {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes glint {
+  0%,
+  55%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes beam {
+  to {
+    offset-distance: 100%;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
-main {
-  padding: 2rem;
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-navy);
+    scrollbar-gutter: stable;
+  }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+  .bg-navy :focus-visible,
+  .light-table :focus-visible {
+    outline-color: var(--color-mint);
+  }
+  /* A light sheet on the table goes back to the darker ring. */
+  .bg-paper :focus-visible,
+  .bg-white :focus-visible {
+    outline-color: var(--color-teal);
+  }
+  main:focus {
+    outline: none;
+  }
+}
+
+/* The navy table with its dot grid and the glow of the lamp (dot grid after Magic UI's DotPattern). */
+@utility light-table {
+  --lamp: rgb(13 148 136 / 0.42);
+  background:
+    radial-gradient(rgb(148 163 184 / 0.17) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    radial-gradient(60% 75% at 72% 30%, var(--lamp), transparent 72%),
+    var(--color-navy);
+}
+
+@utility headline {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+}
+
+/* Two layers move in step: the tint is cut off at the paper's edge, the line reaches over it. */
+@utility scan-tint {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(45 212 191 / 0.34) 46%,
+    rgb(94 234 212 / 0.62) 50%,
+    rgb(45 212 191 / 0.34) 54%,
+    transparent
+  );
+  mix-blend-mode: multiply;
+}
+@utility scan-line {
+  background: linear-gradient(to right, transparent, var(--color-mint) 12%, #fff 50%, var(--color-mint) 88%, transparent);
+  box-shadow:
+    0 0 14px 2px rgb(45 212 191 / 0.9),
+    0 0 60px 14px rgb(20 184 166 / 0.5);
+}
+
+/* Shown only when the wait is long enough to notice. */
+@utility appear-late {
+  animation: appear 0.2s 0.4s ease-out backwards;
+}
+
+/* A light running along the edge of its box, after Magic UI's BorderBeam. */
+@utility border-beam {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  mask:
+    linear-gradient(transparent, transparent) padding-box,
+    linear-gradient(#000, #000) border-box;
+  mask-composite: intersect;
+
+  &::after {
+    content: '';
+    position: absolute;
+    width: 140px;
+    aspect-ratio: 1;
+    background: linear-gradient(to left, #fff, var(--color-mint), transparent);
+    offset-path: rect(0 auto auto 0 round 140px);
+    animation: var(--animate-beam);
+  }
+}
+
+/* A list row and its invoice page share one sheet of paper, so the sheet travels between them. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.26s;
+  animation-timing-function: var(--ease-land);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

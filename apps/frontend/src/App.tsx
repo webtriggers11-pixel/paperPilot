@@ -1,32 +1,28 @@
-import { useEffect, useState } from 'react'
-import { get } from './api/client'
+import { MotionConfig } from 'motion/react'
+import { useState } from 'react'
+import { RouterProvider } from 'react-router/dom'
+import { Toaster } from 'sonner'
+import type { createBrowserRouter } from 'react-router'
 
-type ApiState = 'checking' | 'connected' | 'unreachable'
-
-const LABELS: Record<ApiState, string> = {
-  checking: 'Checking the API…',
-  connected: 'API connected',
-  unreachable: 'API unreachable',
-}
-
-export default function App() {
-  const [api, setApi] = useState<ApiState>('checking')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    get('/health/live', controller.signal).then(
-      () => setApi('connected'),
-      () => {
-        if (!controller.signal.aborted) setApi('unreachable')
-      },
-    )
-    return () => controller.abort()
-  }, [])
-
+export default function App({ createRouter }: { createRouter: () => ReturnType<typeof createBrowserRouter> }) {
+  const [router] = useState(createRouter)
   return (
-    <main>
-      <h1>PaperPilot</h1>
-      <p role="status">{LABELS[api]}</p>
-    </main>
+    // "user": people who asked their system for less motion get the end state at once.
+    <MotionConfig reducedMotion="user">
+      <RouterProvider router={router} />
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: '#0f172a',
+            color: '#fff',
+            border: '1px solid #33415f',
+            borderRadius: '14px',
+            fontFamily: 'inherit',
+            fontSize: '1rem',
+          },
+        }}
+      />
+    </MotionConfig>
   )
 }

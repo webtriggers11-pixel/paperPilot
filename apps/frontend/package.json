@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
@@ -12,8 +13,20 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.108.7",
+    "lucide-react": "^1.90.0",
+    "motion": "^15.0.2",
+    "radix-ui": "^1.8.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-dropzone": "^20.2.1",
+    "react-pdf": "^11.1.0",
+    "react-router": "^8.5.4",
+    "sonner": "^2.0.8",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
