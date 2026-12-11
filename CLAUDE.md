@@ -109,5 +109,5 @@ Details, versions, and run commands: see `STACK.md`.
 - Configuration comes only from `PAPERPILOT_*` variables through `Settings`; secrets are `SecretStr` without defaults.
 - Use `async def` with async drivers; blocking work goes in a plain `def` endpoint or a queue, never inside `async def`.
 - Frontend calls the API only through `src/api/client.ts`, on the same origin (no CORS).
-- Unit tests need no running services.
+- Backend tests start their own throwaway PostgreSQL and Redis (`compose.test.yaml`), so Docker must run.
 - Details: the `fastapi-conventions` and `react-conventions` skills.
