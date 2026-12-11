@@ -65,7 +65,7 @@ export function ActivityPage() {
           </SelectField>
         </div>
       </PageHead>
-      <div className="border border-line bg-white p-4 sm:p-6">
+      <div className="fill overflow-y-auto border border-line bg-white p-4 sm:p-6">
       {events.items?.length ? (
         <div className="space-y-7">
           {[...days].map(([day, list]) => (

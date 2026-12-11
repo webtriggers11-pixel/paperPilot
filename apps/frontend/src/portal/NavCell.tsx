@@ -10,14 +10,14 @@ export function NavCell({ to, end, menu, children }: { to: string; end?: boolean
       end={end}
       className={({ isActive }) =>
         `relative flex min-h-12 shrink-0 items-center px-4 font-bold transition-colors focus-visible:-outline-offset-4 sm:px-6 ${
-          isActive ? 'text-sky' : 'hover:bg-navy/10'
+          isActive ? 'text-mark-ink' : 'hover:bg-rail-ink/8'
         }`
       }
     >
       {({ isActive }) => (
         <>
           {isActive && (
-            <motion.span layoutId={menu} transition={{ type: 'spring', duration: 0.28, bounce: 0 }} className="absolute inset-0 bg-navy" />
+            <motion.span layoutId={menu} transition={{ type: 'spring', duration: 0.28, bounce: 0 }} className="absolute inset-0 bg-mark" />
           )}
           <span className="relative flex items-center gap-3">{children}</span>
         </>

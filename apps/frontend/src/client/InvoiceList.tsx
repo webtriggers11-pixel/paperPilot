@@ -29,14 +29,14 @@ export function InvoiceList() {
           Upload a PDF
         </Link>
       </PageHead>
-      <div className="border border-line bg-white p-4 sm:p-6">
+      <div className="fill flex flex-col border border-line bg-white p-4 sm:p-6">
         <FilterPills
           label="Show"
           options={FILTERS}
           value={status}
           onChange={(next) => setSearch(next ? { status: next } : {}, { replace: true })}
         />
-        <div className="mt-5">
+        <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
           {invoices.items?.length ? (
             <>
               <InvoiceRows className={invoices.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}>

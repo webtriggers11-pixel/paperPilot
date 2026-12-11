@@ -150,7 +150,7 @@ function PageButton({ label, ...rest }: { label: string } & React.ComponentProps
     <button
       type="button"
       aria-label={label}
-      className="grid size-11 place-items-center transition-colors hover:bg-navy/10 disabled:opacity-35"
+      className="grid size-11 place-items-center transition-colors hover:bg-hero-ink/10 disabled:opacity-35"
       {...rest}
     />
   )

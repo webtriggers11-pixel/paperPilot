@@ -14,7 +14,7 @@ const COLUMNS = 'grid grid-cols-[auto_1fr_auto] items-center gap-x-4 sm:grid-col
 export function InvoiceRows({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <>
-      <div aria-hidden className={`${COLUMNS} border-b border-navy pb-2 text-sm text-slate max-sm:hidden`}>
+      <div aria-hidden className={`${COLUMNS} sticky top-0 z-10 border-b border-navy bg-white pb-2 text-sm text-slate max-sm:hidden`}>
         <span className="col-span-2">File</span>
         <span>Status</span>
         <span className="text-right">Uploaded</span>

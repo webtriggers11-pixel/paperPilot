@@ -13,7 +13,7 @@ export function AdminShell() {
   const { data: user } = useMe()
   if (!user) return null
   return (
-    <Frame home="/admin" links={LINKS} user={user} place="PaperPilot admin" className="tower">
+    <Frame home="/admin" links={LINKS} user={user} place="PaperPilot admin">
       <Outlet />
     </Frame>
   )

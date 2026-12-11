@@ -29,11 +29,11 @@ function Flap({ character }: { character: string }) {
     return () => clearTimeout(timer)
   }, [at, target, still])
   return (
-    <span className="relative inline-grid h-[1.3em] w-[0.92em] place-items-center overflow-hidden bg-navy-raised font-display font-bold [font-stretch:100%] text-[#fff]">
+    <span className="relative inline-grid h-[1.3em] w-[0.92em] place-items-center overflow-hidden bg-white/10 font-display font-bold [font-stretch:100%] text-[#fff]">
       <span key={at} className={at === 0 ? '' : 'flap-turn'}>
         {ORDER[at]}
       </span>
-      <span className="absolute inset-x-0 top-1/2 h-px bg-navy" />
+      <span className="absolute inset-x-0 top-1/2 h-px bg-board" />
     </span>
   )
 }

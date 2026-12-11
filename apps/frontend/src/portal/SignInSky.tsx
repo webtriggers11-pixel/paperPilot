@@ -6,13 +6,13 @@ import { SignInForm } from './SignInForm'
 
 type Props = { title: string; claim: string; className?: string; children?: ReactNode }
 
-/** An open sky with an invoice that folds itself into a plane, and the form beside it. */
+/** An open sky (the scheme's upload colour) with an invoice that folds itself into a plane, and the form beside it. */
 export function SignInSky({ title, claim, className = '', children }: Props) {
   useTitle(title)
   const spot = useRef<HTMLDivElement>(null)
   return (
     <div className={className}>
-      <div className="sky grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1fr_minmax(26rem,32rem)] lg:grid-rows-1">
+      <div className="hero grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1fr_minmax(26rem,32rem)] lg:grid-rows-1">
         <div className="relative flex flex-col overflow-hidden px-5 py-5 sm:px-10 lg:px-12 lg:py-9">
           <Paper3D anchor={spot} className="absolute inset-0" />
           <p className="flex items-center gap-3 font-display text-xl font-extrabold">

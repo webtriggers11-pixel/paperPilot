@@ -28,7 +28,7 @@ export function DayChart({ days }: { days: Day[] }) {
   }
 
   return (
-    <figure>
+    <figure className="relative flex min-h-0 flex-1 flex-col">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm text-slate">
         <span>Last {days.length} days</span>
         <span className="flex gap-5 text-sm text-slate">
@@ -45,7 +45,7 @@ export function DayChart({ days }: { days: Day[] }) {
         onFocus={(event) => event.currentTarget.matches(':focus-visible') && setPicked(last)}
         onBlur={() => setPicked(null)}
         onPointerLeave={() => setPicked(null)}
-        className="relative mt-6 h-48 pl-7"
+        className="relative mt-6 h-48 shrink-0 pl-7 fit:h-auto fit:min-h-24 fit:flex-1"
       >
         {[1, 0.5, 0].map((share) => (
           <div key={share} aria-hidden className="absolute inset-x-0 flex items-center" style={{ bottom: `${share * 100}%` }}>

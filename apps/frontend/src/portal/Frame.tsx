@@ -11,17 +11,15 @@ type Props = {
   links: { to: string; label: string; Icon: LucideIcon; end?: boolean }[]
   user: { full_name: string; email: string }
   place: string
-  /** `tower` colours the admin portal, so nobody mixes up the two. */
-  className?: string
   children: ReactNode
 }
 
 /** The frame of both portals: the menu on the left, the page beside it. On a phone the menu lies on top. */
-export function Frame({ home, links, user, place, className = '', children }: Props) {
+export function Frame({ home, links, user, place, children }: Props) {
   return (
-    <div className={`flex min-h-dvh flex-col bg-ground lg:flex-row ${className}`}>
+    <div className="flex min-h-dvh flex-col bg-ground lg:flex-row fit:h-dvh fit:overflow-hidden">
       <SkipLink />
-      <header className="sky z-20 flex shrink-0 flex-wrap items-center lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:flex-col lg:flex-nowrap lg:items-stretch">
+      <header className="rail z-20 flex shrink-0 flex-wrap items-center lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:flex-col lg:flex-nowrap lg:items-stretch">
         <Link to={home} className="flex min-h-16 items-center gap-3 px-4 font-display text-xl font-extrabold focus-visible:-outline-offset-4 sm:px-6 lg:min-h-20">
           <Logo />
           PaperPilot
@@ -42,7 +40,7 @@ export function Frame({ home, links, user, place, className = '', children }: Pr
           </div>
         </div>
       </header>
-      <PageMain className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+      <PageMain className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6 fit:overflow-y-auto">
         <div className="mx-auto max-w-[96rem]">{children}</div>
       </PageMain>
     </div>

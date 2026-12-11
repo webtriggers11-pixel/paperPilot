@@ -7,9 +7,9 @@ export function Table({ label, columns, children }: { label: string; columns: Co
   return (
     <table aria-label={label} className="w-full text-left">
       <thead>
-        <tr className="border-b border-navy text-sm text-slate">
+        <tr className="text-sm text-slate shadow-[inset_0_-1px_0_var(--color-navy)]">
           {columns.map(({ label, className = '' }) => (
-            <th key={label} scope="col" className={`pt-1 pb-2 pr-4 font-normal last:pr-0 ${className}`}>
+            <th key={label} scope="col" className={`sticky top-0 z-10 bg-white pt-1 pb-2 pr-4 font-normal last:pr-0 ${className}`}>
               {label}
             </th>
           ))}

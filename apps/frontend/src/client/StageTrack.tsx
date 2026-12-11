@@ -55,7 +55,7 @@ export function StageTrack({ invoice }: { invoice: Invoice }) {
               {index !== current && (
                 <span
                   aria-hidden
-                  className={`absolute size-3 -translate-y-1/2 border-2 border-navy ${passed ? 'bg-navy' : 'bg-sky'}`}
+                  className={`absolute size-3 -translate-y-1/2 border-2 border-hero-ink ${passed ? 'bg-hero-ink' : 'bg-hero'}`}
                   style={{ top: HEIGHTS[index] }}
                 />
               )}

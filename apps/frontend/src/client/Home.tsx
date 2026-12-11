@@ -26,7 +26,7 @@ export function Home() {
   return (
     <>
       <PageHead title="Dashboard" />
-      <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
+      <div className="fill grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)] lg:gap-5 fit:grid-rows-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <UploadTable first={first} />
         {first ? (
           <Panel title="What happens to your first invoice">
@@ -51,7 +51,7 @@ export function Home() {
             >
               {recent.items ? (
                 <InvoiceRows>
-                  {recent.items.slice(0, 5).map((invoice) => (
+                  {recent.items.slice(0, 12).map((invoice) => (
                     <InvoiceRow key={invoice.id} invoice={invoice} />
                   ))}
                 </InvoiceRows>
@@ -100,7 +100,7 @@ function Numbers({ total, done, in_progress, failed, average_seconds }: Omit<Cli
 }
 
 const STEPS: [title: string, text: string, Icon: LucideIcon][] = [
-  ['Upload', 'Drop a PDF invoice on the sky, or choose one from your computer.', FileUp],
+  ['Upload', 'Drop a PDF invoice on the upload area, or choose one from your computer.', FileUp],
   ['Watch', 'PaperPilot checks the file and reads every field and line item.', ScanLine],
   ['Use the data', 'Each value comes with a confidence and a reason. Copy it or download it as JSON.', Braces],
 ]

@@ -21,9 +21,9 @@ export function Overview() {
   return (
     <>
       <PageHead title="Overview" />
-      <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(19rem,1fr)_minmax(0,2fr)]">
+      <div className="fill grid gap-4 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,2fr)] lg:gap-5 fit:grid-rows-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         {summary.isError && !summary.data ? (
-          <Panel title="Numbers" className="xl:col-span-2">
+          <Panel title="Numbers" className="lg:col-span-2">
             <LoadError error={summary.error} onRetry={() => void summary.refetch()} />
           </Panel>
         ) : (
@@ -32,7 +32,7 @@ export function Overview() {
             <Panel title="Invoices per day">{summary.data ? <DayChart days={summary.data.days} /> : <div className="h-64" />}</Panel>
           </>
         )}
-        <Panel title="Latest invoices" className="xl:col-span-2">
+        <Panel title="Latest invoices" className="lg:col-span-2">
           <InvoiceTable />
         </Panel>
       </div>

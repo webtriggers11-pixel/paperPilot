@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { CatmullRomCurve3, type Group, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
+import { themeColor } from '../ui/theme'
 import { Plane } from './Plane'
 import { invoiceTexture } from './texture'
 
@@ -105,11 +106,11 @@ function Invoice({ mode, progress, still, anchor }: Omit<Props, 'onReady'>) {
   return <Plane ref={plane} fold={fold} print={print} />
 }
 
-/** Circuits of the small planes, in shares of the picture's half width and half height. */
+/** Circuits of the small planes, in shares of the picture's half width and half height. Colours are names in the scheme. */
 const CIRCUITS: { points: [number, number, number][]; seconds: number; start: number; size: number; color: string }[] = [
-  { points: [[-1.3, -0.5, 0], [-0.3, -0.1, 0.5], [0.5, 0.75, 0.2], [1.4, 0.5, 0], [1.5, 1.5, -0.4], [-1.4, 1.5, -0.4]], seconds: 17, start: 0.02, size: 0.5, color: '#0f172a' },
-  { points: [[1.35, -0.2, 0], [0.75, -0.75, 0.4], [0.1, -0.55, 0.2], [-0.5, -1.5, 0], [1.5, -1.6, 0]], seconds: 14, start: 0.12, size: 0.42, color: '#7c3aed' },
-  { points: [[-1.4, 0.9, 0], [-0.4, 0.78, 0.2], [0.3, 0.3, 0.1], [1.4, -0.65, 0], [1.6, -1.6, 0], [-1.6, -1.6, 0]], seconds: 21, start: 0.2, size: 0.36, color: '#fff' },
+  { points: [[-1.3, -0.5, 0], [-0.3, -0.1, 0.5], [0.5, 0.75, 0.2], [1.4, 0.5, 0], [1.5, 1.5, -0.4], [-1.4, 1.5, -0.4]], seconds: 17, start: 0.02, size: 0.5, color: 'hero-ink' },
+  { points: [[1.35, -0.2, 0], [0.75, -0.75, 0.4], [0.1, -0.55, 0.2], [-0.5, -1.5, 0], [1.5, -1.6, 0]], seconds: 14, start: 0.12, size: 0.42, color: 'teal' },
+  { points: [[-1.4, 0.9, 0], [-0.4, 0.78, 0.2], [0.3, 0.3, 0.1], [1.4, -0.65, 0], [1.6, -1.6, 0], [-1.6, -1.6, 0]], seconds: 21, start: 0.2, size: 0.36, color: 'white' },
 ]
 
 function Traffic({ points, seconds, start, size, color }: (typeof CIRCUITS)[number]) {
@@ -128,7 +129,7 @@ function Traffic({ points, seconds, start, size, color }: (typeof CIRCUITS)[numb
     plane.current!.position.copy(way.getPointAt(at))
     plane.current!.quaternion.copy(heading(forward, new Vector3(0, 0.45, 0.9).addScaledVector(bend, 3)))
   })
-  return <Plane ref={plane} fold={fold} color={color} scale={size * Math.min(1, width / 5)} />
+  return <Plane ref={plane} fold={fold} color={themeColor(color)} scale={size * Math.min(1, width / 5)} />
 }
 
 export default function PaperScene({ onReady, ...props }: Props) {
@@ -169,7 +170,7 @@ export default function PaperScene({ onReady, ...props }: Props) {
         {/* The page itself: it only shows the shadows that fall on it. */}
         <mesh position-z={-1.1} receiveShadow>
           <planeGeometry args={[40, 24]} />
-          <shadowMaterial color="#0f172a" opacity={0.2} />
+          <shadowMaterial color="#000" opacity={0.22} />
         </mesh>
         <Invoice {...props} />
         {/* Standing still, the small planes would only cover the page. */}

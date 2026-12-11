@@ -81,7 +81,7 @@ function OneInvoice({ id }: { id: string }) {
           to="/invoices"
           viewTransition
           aria-label="All invoices"
-          className="grid size-11 shrink-0 place-items-center border border-navy bg-white transition-colors hover:bg-navy hover:text-sky"
+          className="grid size-11 shrink-0 place-items-center border border-navy bg-white transition-colors hover:bg-navy hover:text-white"
         >
           <ArrowLeft aria-hidden className="size-5" />
         </Link>
@@ -90,7 +90,7 @@ function OneInvoice({ id }: { id: string }) {
         </h1>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
-      <div className="sky flex flex-col p-5 sm:p-7 xl:sticky xl:top-6 xl:h-[calc(100dvh-7.75rem)] xl:min-h-[36rem]">
+      <div className="hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 xl:h-[calc(100dvh-7.75rem)] xl:min-h-[36rem]">
         <ScanTable invoice={invoice} paper={paper} revealing={revealing} />
       </div>
 

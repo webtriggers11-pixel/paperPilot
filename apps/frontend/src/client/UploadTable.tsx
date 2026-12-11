@@ -47,7 +47,7 @@ export function UploadTable({ first }: { first: boolean }) {
   return (
     <section
       {...getRootProps({ role: 'region', 'aria-label': 'Upload an invoice' })}
-      className="sky relative flex min-w-0 flex-col overflow-hidden p-5 sm:min-h-[23rem] sm:flex-row sm:p-7"
+      className="hero relative flex min-h-0 min-w-0 flex-col overflow-hidden p-5 sm:min-h-[20rem] sm:flex-row sm:p-7 fit:min-h-0"
     >
       <Paper3D
         anchor={plane}
@@ -60,14 +60,14 @@ export function UploadTable({ first }: { first: boolean }) {
         {sending ? (
           <>
             <div>
-              <h2 className="headline text-4xl lg:text-[2.75rem] 2xl:text-[3.5rem]">
+              <h2 className="headline text-4xl lg:text-[clamp(2rem,4.6vh,3.25rem)]">
                 {upload.progress < 1 ? 'Uploading your invoice' : 'Almost there'}
               </h2>
               <p className="mt-3 line-clamp-2 wrap-anywhere text-slate">{sending.name}</p>
             </div>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <p>
-                <span className="headline block text-6xl">{Math.floor(upload.progress * 100)}%</span>
+                <span className="headline block text-5xl">{Math.floor(upload.progress * 100)}%</span>
                 <span className="text-slate">of {fileSize(sending.size)} sent</span>
               </p>
               <Button variant="quiet" onClick={upload.cancel}>
@@ -79,7 +79,7 @@ export function UploadTable({ first }: { first: boolean }) {
           <>
             <div>
               <h2
-                className={`headline max-w-[11ch] text-4xl transition-[font-stretch] duration-300 ease-land lg:text-[2.75rem] 2xl:text-[3.5rem] ${isDragActive ? '[font-stretch:150%]' : ''}`}
+                className={`headline max-w-[11ch] text-4xl transition-[font-stretch] duration-300 ease-land lg:text-[clamp(2rem,4.6vh,3.25rem)] ${isDragActive ? '[font-stretch:150%]' : ''}`}
               >
                 {isDragActive ? 'Let go to upload' : first ? 'Drop your first invoice here' : 'Drop your next invoice here'}
               </h2>

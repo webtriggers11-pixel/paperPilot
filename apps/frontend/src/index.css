@@ -21,9 +21,20 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Flat daylight: mint over the client portal, violet over the tower */
-  --color-sky: #99f6e4;
-  --color-ground: #eefaf6; /* the page behind the panels */
+  /* The scheme: the menu (rail), the upload area (hero), the main action (accent). Overridden per [data-theme]. */
+  --color-rail: #0b1b2b;
+  --color-rail-ink: #e8eef6;
+  --color-rail-quiet: #a3b3c8;
+  --color-rail-line: #213347;
+  --color-mark: #134e4a;
+  --color-mark-ink: #ccfbf1;
+  --color-hero: #0f3d3e;
+  --color-hero-ink: #f0fdfa;
+  --color-hero-quiet: #a7d3cd;
+  --color-accent: #0f766e;
+  --color-accent-ink: #fff;
+  --color-board: #0f172a;
+  --color-ground: #f2f5f8; /* the page behind the panels */
 
   /* The board */
   --color-navy: #0f172a;
@@ -173,8 +184,8 @@
     outline-color: var(--color-mint);
   }
   ::selection {
-    background: var(--color-navy);
-    color: var(--color-mint);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
   }
   input,
   textarea {
@@ -193,23 +204,68 @@
   line-height: 0.98;
 }
 
-/* Text straight on the sky needs more strength than text on paper; .sheet is paper again. */
-.sky {
-  --color-slate: #2c3a58;
-  --color-line: rgb(15 23 42 / 0.28);
-  --color-teal-ink: #0f172a;
-  background: var(--color-sky);
+/* Paper: light, with indigo. Ember: warm stone and orange. Harbour is the default above. */
+[data-theme='paper'] {
+  --color-rail: #fff;
+  --color-rail-ink: #0f172a;
+  --color-rail-quiet: #5b6678;
+  --color-rail-line: #e3e7ee;
+  --color-mark: #eef0ff;
+  --color-mark-ink: #3730a3;
+  --color-hero: #e0e7ff;
+  --color-hero-ink: #1e1b4b;
+  --color-hero-quiet: #4a4d7c;
+  --color-accent: #4338ca;
+  --color-board: #1e1b4b;
+  --color-ground: #f5f6fb;
+  --color-teal: #4f46e5;
+  --color-teal-ink: #4338ca;
 }
-.tower {
-  --color-sky: #c9b6fd;
-  --color-ground: #f5f1fe;
+[data-theme='ember'] {
+  --color-rail: #1c1917;
+  --color-rail-ink: #fafaf9;
+  --color-rail-quiet: #b5aea8;
+  --color-rail-line: #35302c;
+  --color-mark: #f97316;
+  --color-mark-ink: #1c1917;
+  --color-hero: #fed7aa;
+  --color-hero-ink: #431407;
+  --color-hero-quiet: #7c2d12;
+  --color-accent: #c2410c;
+  --color-board: #1c1917;
+  --color-ground: #f8f6f4;
+  --color-teal-ink: #0f766e;
+}
+
+/* The menu and the upload area carry the scheme's colour; text on them takes its shades from it. */
+.rail {
+  background: var(--color-rail);
+  color: var(--color-rail-ink);
+  --color-slate: var(--color-rail-quiet);
+  --color-line: var(--color-rail-line);
+}
+.hero {
+  background: var(--color-hero);
+  color: var(--color-hero-ink);
+  --color-slate: var(--color-hero-quiet);
+  --color-line: color-mix(in srgb, var(--color-hero-ink) 28%, transparent);
+  --color-teal-ink: var(--color-hero-ink);
+  --color-accent: var(--color-hero-ink);
+  --color-accent-ink: var(--color-hero);
 }
 .sheet {
   --color-slate: #526077;
   --color-line: #cfd8e6;
-  --color-teal-ink: #0f766e;
   background: #fff;
   color: var(--color-navy);
+}
+
+/* A large enough window shows a dashboard whole: the page stands still and long lists scroll in their panel. */
+@custom-variant fit (@media (min-width: 64rem) and (min-height: 40rem));
+@utility fill {
+  @media (min-width: 64rem) and (min-height: 40rem) {
+    height: calc(100dvh - 7.25rem);
+  }
 }
 
 /* A direction sign: its end points to where the click leads. The shape is a layer, so the focus ring is not cut. */

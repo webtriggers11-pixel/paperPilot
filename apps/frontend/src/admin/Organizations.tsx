@@ -42,8 +42,8 @@ export function Organizations() {
           New organization
         </Button>
       </PageHead>
-      <div className="border border-line bg-white p-4 sm:p-6">
-      <div className="relative mb-5 max-w-sm">
+      <div className="fill flex flex-col border border-line bg-white p-4 sm:p-6">
+      <div className="relative mb-5 max-w-sm shrink-0">
         <Search aria-hidden className="absolute top-3.5 left-3.5 size-5 text-slate" />
         <input
           type="search"
@@ -54,6 +54,7 @@ export function Organizations() {
           className="h-12 w-full border border-[#64748f] bg-white pr-4 pl-11 placeholder:text-slate"
         />
       </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
       {list.items?.length ? (
         <>
           <Table
@@ -116,6 +117,7 @@ export function Organizations() {
       ) : (
         <LoadingRows label="Loading organizations" />
       )}
+      </div>
       </div>
       <Dialog title="New organization" open={creating} onClose={() => setCreating(false)}>
         <CreateForm />

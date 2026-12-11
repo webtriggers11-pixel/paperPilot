@@ -170,3 +170,9 @@ shows any removed or edited line in this file.
 - Decisions: ADR-0014
 - By: agent
 - Tags: V1:pass attempts=2
+
+## 2026-12-12 — FEAT-003 — T8 done: dashboards fit the window, three colour schemes
+- What: on windows at least 1024x640 the menu and panels fill the window and only long lists scroll inside their panel (a screen-reader table under the chart had stretched the page by 54 px); colour schemes Harbour (deep teal, default), Paper (light with indigo) and Ember (stone and orange), chosen in the account menu and kept in the browser; all text pairs checked at 5.2:1 or better, chart colours checked for colour blindness on white
+- Evidence: VERIFY: PASS steps=9 mode=full shuffle=off; checked in the human's Chrome at 1440x812: dashboard, invoices, admin overview, organizations and activity all scroll 0 px
+- By: agent
+- Tags: V1:pass attempts=1

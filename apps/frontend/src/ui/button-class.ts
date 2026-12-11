@@ -4,7 +4,7 @@ const BASE =
 
 const VARIANTS = {
   /** The one main action */
-  primary: 'sign pr-8 text-[#fff] [--sign:var(--color-navy)]',
+  primary: 'sign pr-8 text-accent-ink [--sign:var(--color-accent)]',
   quiet: 'border border-navy bg-[#fff] text-navy hover:bg-navy hover:text-[#fff]',
   ghost: 'border border-mist text-[#fff] hover:border-[#fff]',
   danger: 'bg-rose-ink text-white hover:bg-[#9f1034]',

@@ -5,7 +5,7 @@ import { useTitle } from './useTitle'
 export function NotFound({ home }: { home: string }) {
   useTitle('Page not found')
   return (
-    <div className="sky flex min-h-dvh flex-1 flex-col items-center justify-center gap-5 px-5 text-center">
+    <div className="hero flex min-h-dvh flex-1 flex-col items-center justify-center gap-5 px-5 text-center">
       <h1 className="headline text-5xl">This page does not exist</h1>
       <p className="text-slate">The address may be mistyped, or the page has moved.</p>
       <Link to={home} className={buttonClass()}>
@@ -19,7 +19,7 @@ export function NotFound({ home }: { home: string }) {
 export function Crashed() {
   useTitle('Something went wrong')
   return (
-    <div role="alert" className="sky flex min-h-dvh flex-col items-center justify-center gap-5 px-5 text-center">
+    <div role="alert" className="hero flex min-h-dvh flex-col items-center justify-center gap-5 px-5 text-center">
       <h1 className="headline text-5xl">This page could not be shown</h1>
       <p className="text-slate">Reload it. If that does not help, check your connection.</p>
       <button type="button" onClick={() => window.location.reload()} className={buttonClass()}>
