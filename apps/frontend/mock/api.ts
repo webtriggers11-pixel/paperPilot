@@ -1,0 +1,351 @@
+/**
+ * A stand-in for the backend during development: `npm run dev:mock`.
+ * It runs inside the Vite dev server, so no build can ever contain it.
+ *
+ * Any email and password sign in, except the password "wrong" (401), "slow-down" (429) and "down" (503).
+ * An email starting with "new" gets an account without invoices.
+ * Uploaded file names choose the outcome: "fail" fails, "fast" goes from queued straight to done.
+ */
+import { randomUUID } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type {
+  AdminInvoice,
+  AuditEvent,
+  Extraction,
+  Invoice,
+  InvoiceStatus,
+  InvoiceSummary,
+  Organization,
+  Prompt,
+  User,
+} from '../src/api/types.ts'
+import { samplePdf } from './pdf.ts'
+
+type Stored = { invoice: Invoice; organization: Organization; startedAt: number; pdf: Buffer; tokens: [number, number] | null }
+
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
+const LINES: [string, string, string, string][] = [
+  ['Refrigerated transport, Bristol to London', '12', '780.00', '9,360.00'],
+  ['Pallet storage, November', '45', '95.00', '4,275.00'],
+  ['Customs handling', '3', '310.00', '930.00'],
+  ['Fuel surcharge', '1', '1,560.00', '1,560.00'],
+]
+
+const extraction = (number: string, supplier: string): Extraction => ({
+  fields: [
+    { key: 'invoice_number', label: 'Invoice number', value: number, confidence: 98, reason: 'Printed next to "Invoice no." in the header' },
+    { key: 'supplier', label: 'Supplier', value: supplier, confidence: 97, reason: 'Largest name at the top, repeated in the footer' },
+    { key: 'invoice_date', label: 'Invoice date', value: '2026-11-28', confidence: 96, reason: 'Printed as "28 November 2026"' },
+    { key: 'due_date', label: 'Due date', value: '2026-12-28', confidence: 82, reason: 'Printed, and 30 days after the invoice date' },
+    { key: 'country', label: 'Country', value: 'United Kingdom', confidence: 96, reason: 'Supplier address and VAT number format' },
+    { key: 'po_number', label: 'PO number', value: 'PO-7712', confidence: 54, reason: 'The last two digits are smudged and could also read 17' },
+    { key: 'net_total', label: 'Net total', value: '16,125.00', confidence: 97, reason: 'Equals the sum of the four line items' },
+    { key: 'vat', label: 'VAT', value: '20%, 3,225.00', confidence: 97, reason: 'Tax amount matches 20% of the net total' },
+    { key: 'total', label: 'Total due', value: 'GBP 19,350.00', confidence: 99, reason: 'Printed in bold as "Total due"; net plus VAT gives the same' },
+  ],
+  line_items: LINES.map(([description, quantity, unit_price, amount]) => ({ description, quantity, unit_price, amount })),
+})
+
+const organization = (name: string, country: string, days: number, users: number, status: Organization['status'] = 'active'): Organization => ({
+  id: randomUUID(), name, country, status, created_at: ago(days * 1440), user_count: users, invoice_count: 0,
+})
+const organizations = [
+  organization('Meridian Foods Ltd', 'GB', 41, 3),
+  organization('Nordlys Møbler AS', 'NO', 33, 2),
+  organization('Casa Figueira Importação e Exportação de Produtos Alimentares Lda', 'PT', 20, 1),
+  organization('Brightwater Dental Group', 'US', 12, 5, 'suspended'),
+  organization('Sahyadri Textiles Pvt Ltd', 'IN', 2, 1),
+]
+const meridian = organizations[0]
+const empty = organization('Newcomer Ltd', 'IE', 0, 1)
+
+const people = ['Priya Raman', 'Tom Ashworth', 'Ingrid Solberg', 'Dev Kulkarni', 'Ana Figueira']
+const users = new Map<string, User[]>(
+  organizations.map((org) => [
+    org.id,
+    people.slice(0, org.user_count).map((full_name, index) => ({
+      id: randomUUID(), full_name, is_active: index !== 2, created_at: ago(9000 - index * 900),
+      email: `${full_name.toLowerCase().replace(' ', '.')}@${org.name.split(' ')[0].toLowerCase()}.example`,
+    })),
+  ]),
+)
+
+const PROMPT = [
+  'Read the invoice and return these fields:',
+  '- invoice number, supplier, invoice date, due date, country',
+  '- purchase order number',
+  '- net total, VAT and total due, with the currency',
+  '',
+  'Write dates as YYYY-MM-DD.',
+  'Give a confidence from 0 to 100 and one short reason for every field.',
+  'If a value is hard to read, say why instead of guessing.',
+]
+const prompts = new Map<string, Prompt[]>(
+  organizations.map((org) => {
+    const version = (number: number, body: string[], created_by: string, minutes: number): Prompt => ({
+      id: randomUUID(), version: number, body: body.join('\n'), created_by, created_at: ago(minutes),
+    })
+    return [
+      org.id,
+      org === meridian
+        ? [
+            version(3, [...PROMPT, 'Meridian prints its own PO number at the bottom right. Use that one.'], 'Nisha Admin', 300),
+            version(2, PROMPT, 'Nisha Admin', 20_000),
+            version(1, [...PROMPT.slice(0, 2), '- net total and total due', '', PROMPT[6]], 'Nisha Admin', 59_000),
+          ]
+        : [version(1, PROMPT, 'Nisha Admin', 9000)],
+    ]
+  }),
+)
+
+const stored: Stored[] = []
+function add(org: Organization, file_name: string, status: InvoiceStatus, minutes: number, supplier = 'Harbour & Pine Logistics') {
+  const number = `INV-${10482 - stored.length * 7}`
+  const finished = status === 'done' || status === 'failed'
+  const created = Date.now() - minutes * 60_000
+  const at = (seconds: number) => new Date(created + seconds * 1000).toISOString()
+  stored.push({
+    organization: org,
+    startedAt: created,
+    pdf: samplePdf({ number, supplier, lines: LINES }),
+    tokens: finished ? [2140, 688] : null,
+    invoice: {
+      id: randomUUID(), file_name, status, created_at: at(0),
+      file_size: 84_000 + stored.length * 31_700, page_count: finished ? 1 : null,
+      checking_at: finished ? at(1) : null, extracting_at: finished ? at(3) : null, finished_at: finished ? at(12) : null,
+      failure_reason: status === 'failed' ? 'The PDF is protected with a password. Save a copy without one and upload that.' : null,
+      can_retry: status === 'failed', result: status === 'done' ? extraction(number, supplier) : null,
+      prompt_version: finished ? 3 : null, model: finished ? 'claude-opus-5-5' : null,
+    },
+  })
+  org.invoice_count += 1
+}
+add(meridian, 'harbour-and-pine-november.pdf', 'done', 18)
+add(meridian, 'scan_2026-12-10_0042.pdf', 'failed', 190)
+add(meridian, 'Rechnung Müller & Söhne GmbH, Lieferung Kühlware KW 48, Nachberechnung Transportversicherung (Kopie 2).pdf', 'done', 1500, 'Müller & Söhne GmbH')
+add(meridian, 'kestrel-packaging-7781.pdf', 'done', 2950, 'Kestrel Packaging')
+add(organizations[1], 'faktura-5520.pdf', 'done', 64, 'Fjord Tre')
+for (let index = 0; index < 24; index++) add(meridian, `kestrel-packaging-${7780 - index}.pdf`, 'done', 4400 + index * 700, 'Kestrel Packaging')
+
+const audit: AuditEvent[] = []
+function log(action: string, org: Organization | null, details: Record<string, unknown> = {}, minutes = 0, actor = 'nisha@paperpilot.example') {
+  audit.unshift({
+    id: randomUUID(), at: ago(minutes), action, actor, organization: org?.name ?? null, target_id: randomUUID(), request_id: randomUUID(), details,
+  })
+}
+log('organization.created', meridian, { country: 'GB' }, 59_040)
+log('user.created', meridian, { email: 'priya.raman@meridian.example' }, 59_000)
+log('organization.suspended', organizations[3], { status: 'suspended' }, 1700)
+log('prompt.created', meridian, { version: 3 }, 300)
+log('invoice.failed', meridian, { reason: 'password protected' }, 189, 'priya.raman@meridian.example')
+log('admin.signed_in', null, {}, 4)
+
+/** Moves an invoice along by the time since it was queued: 2 s waiting, 3 s checking, 8 s reading. */
+function advance({ invoice, startedAt, ...entry }: Stored, record: Stored) {
+  if (invoice.status === 'done' || invoice.status === 'failed') return
+  const seconds = (Date.now() - startedAt) / 1000
+  const at = (offset: number) => new Date(startedAt + offset * 1000).toISOString()
+  const fast = invoice.file_name.includes('fast')
+  if (seconds > 2 && !fast) Object.assign(invoice, { status: 'checking', checking_at: at(2), page_count: 1 })
+  if (seconds > 5 && !fast) {
+    if (invoice.file_name.includes('fail')) {
+      Object.assign(invoice, { status: 'failed', finished_at: at(5), can_retry: true, failure_reason: 'The text on this page is too faint to read. Scan it again with more contrast.' })
+      return
+    }
+    Object.assign(invoice, { status: 'extracting', extracting_at: at(5) })
+  }
+  if (seconds > (fast ? 3 : 13)) {
+    Object.assign(invoice, {
+      status: 'done', page_count: 1, checking_at: at(2), extracting_at: at(fast ? 2.4 : 5), finished_at: at(fast ? 3 : 13),
+      result: extraction('INV-10482', 'Harbour & Pine Logistics'), prompt_version: 3, model: 'claude-opus-5-5',
+    })
+    record.tokens = [2140, 688]
+    log('invoice.done', entry.organization, {}, 0, 'priya.raman@meridian.example')
+  }
+}
+
+const summary = ({ invoice }: Stored): InvoiceSummary => ({
+  id: invoice.id, file_name: invoice.file_name, file_size: invoice.file_size, page_count: invoice.page_count, status: invoice.status,
+  failure_reason: invoice.failure_reason, created_at: invoice.created_at, finished_at: invoice.finished_at,
+})
+const counts = (list: Stored[]) => ({
+  done: list.filter(({ invoice }) => invoice.status === 'done').length,
+  failed: list.filter(({ invoice }) => invoice.status === 'failed').length,
+  in_progress: list.filter(({ invoice }) => !['done', 'failed'].includes(invoice.status)).length,
+})
+
+async function read(request: IncomingMessage) {
+  const chunks: Buffer[] = []
+  for await (const chunk of request) chunks.push(chunk as Buffer)
+  return Buffer.concat(chunks)
+}
+
+class Failure extends Error {
+  status: number
+  errors?: { field: string; message: string }[]
+  constructor(status: number, detail: string, errors?: { field: string; message: string }[]) {
+    super(detail)
+    this.status = status
+    this.errors = errors
+  }
+}
+
+async function answer(request: IncomingMessage, response: ServerResponse, url: URL): Promise<unknown> {
+  const path = url.pathname.replace('/api/v1', '')
+  const call = `${request.method} ${path}`
+  const raw = await read(request)
+  const body = request.headers['content-type']?.startsWith('application/json') ? JSON.parse(raw.toString()) : {}
+  const cookies = request.headers.cookie ?? ''
+  const signedIn = (portal: string) => new RegExp(`mock_${portal}=([^;]+)`).exec(cookies)?.[1]
+  const paged = <T>(list: T[]) => {
+    const offset = Number(url.searchParams.get('offset') ?? 0)
+    return { items: list.slice(offset, offset + Number(url.searchParams.get('limit') ?? 20)), total: list.length }
+  }
+  const portal = path.split('/')[1]
+  const admin = { id: 'a1', email: 'nisha@paperpilot.example', full_name: 'Nisha Admin' }
+  const isNew = decodeURIComponent(signedIn('client') ?? '').startsWith('new')
+  const own = isNew ? empty : meridian
+  const client = {
+    id: 'c1', full_name: isNew ? 'Niamh Walsh' : 'Priya Raman', email: isNew ? 'new@newcomer.example' : 'priya.raman@meridian.example',
+    organization: { id: own.id, name: own.name, country: own.country },
+  }
+  stored.forEach((entry) => advance(entry, entry))
+
+  if (call.endsWith('/auth/login')) {
+    if (body.password === 'wrong') throw new Failure(401, 'Wrong email or password.')
+    if (body.password === 'down') throw new Failure(503, 'Redis is not available.')
+    if (body.password === 'slow-down') {
+      response.setHeader('retry-after', '40')
+      throw new Failure(429, 'Too many attempts.')
+    }
+    response.setHeader('set-cookie', `mock_${portal}=${encodeURIComponent(body.email)}; Path=/; HttpOnly`)
+    if (portal === 'admin') return admin
+    const fresh = String(body.email).startsWith('new')
+    return { ...client, ...(fresh && { full_name: 'Niamh Walsh', organization: { id: empty.id, name: empty.name, country: 'IE' } }) }
+  }
+  if (!signedIn(portal)) throw new Failure(401, 'Not signed in.')
+  if (call.endsWith('/auth/logout')) {
+    response.setHeader('set-cookie', `mock_${portal}=; Path=/; Max-Age=0`)
+    return undefined
+  }
+  if (call.endsWith('/auth/me')) return portal === 'admin' ? admin : client
+
+  const status = url.searchParams.get('status')
+  if (portal === 'client') {
+    const mine = stored.filter((entry) => entry.organization === own)
+    if (call === 'GET /client/summary') return { total: mine.length, ...counts(mine), average_seconds: mine.length ? 11.8 : null }
+    if (call === 'GET /client/invoices') return paged(mine.filter(({ invoice }) => !status || invoice.status === status).map(summary))
+    if (call === 'POST /client/invoices') {
+      const start = raw.indexOf('%PDF')
+      if (start < 0) throw new Failure(415, 'Not a PDF.')
+      const name = /filename="(.*?)"\r\n/.exec(raw.subarray(0, start).toString())?.[1] ?? 'invoice.pdf'
+      add(own, name, 'queued', 0)
+      const entry = stored.pop()!
+      entry.pdf = raw.subarray(start)
+      entry.invoice.file_size = entry.pdf.length
+      stored.unshift(entry)
+      response.statusCode = 202
+      return entry.invoice
+    }
+    const entry = mine.find(({ invoice }) => path.includes(invoice.id))
+    if (!entry) throw new Failure(404, 'This invoice does not exist.')
+    if (path.endsWith('/file')) return entry.pdf
+    if (path.endsWith('/retry')) {
+      if (!entry.invoice.can_retry) throw new Failure(409, 'This invoice cannot be tried again.')
+      entry.startedAt = Date.now()
+      Object.assign(entry.invoice, {
+        status: 'queued', failure_reason: null, can_retry: false, checking_at: null, extracting_at: null, finished_at: null,
+        file_name: entry.invoice.file_name.replace('fail', 'again'),
+      })
+      response.statusCode = 202
+    }
+    return entry.invoice
+  }
+
+  const org = organizations.find(({ id }) => path.includes(id))
+  if (call === 'GET /admin/summary')
+    return { organizations: organizations.length, users: [...users.values()].flat().length, invoices: stored.length, ...counts(stored) }
+  if (call === 'GET /admin/invoices') {
+    const id = url.searchParams.get('organization_id')
+    const found = stored.filter((entry) => (!id || entry.organization.id === id) && (!status || entry.invoice.status === status))
+    return paged(
+      found.map((entry): AdminInvoice => ({
+        ...summary(entry), organization: { id: entry.organization.id, name: entry.organization.name },
+        input_tokens: entry.tokens?.[0] ?? null, output_tokens: entry.tokens?.[1] ?? null,
+      })),
+    )
+  }
+  if (call === 'GET /admin/audit-events') {
+    const name = organizations.find(({ id }) => id === url.searchParams.get('organization_id'))?.name
+    return paged(audit.filter((event) => !name || event.organization === name))
+  }
+  if (call === 'GET /admin/organizations') {
+    const search = (url.searchParams.get('search') ?? '').toLowerCase()
+    return paged(organizations.filter(({ name }) => name.toLowerCase().includes(search)))
+  }
+  if (call === 'POST /admin/organizations') {
+    if (organizations.some(({ name }) => name === body.name)) throw new Failure(409, 'An organization with this name already exists.')
+    const created = organization(body.name, body.country, 0, 0)
+    organizations.unshift(created)
+    users.set(created.id, [])
+    prompts.set(created.id, [{ id: randomUUID(), version: 1, body: body.prompt ?? PROMPT.join('\n'), created_by: admin.full_name, created_at: ago(0) }])
+    log('organization.created', created, { country: created.country })
+    response.statusCode = 201
+    return created
+  }
+  if (request.method === 'PATCH' && path.startsWith('/admin/users/')) {
+    const user = [...users.values()].flat().find(({ id }) => path.endsWith(id))
+    if (!user) throw new Failure(404, 'This user does not exist.')
+    return Object.assign(user, { is_active: body.is_active })
+  }
+  if (!org) throw new Failure(404, 'This organization does not exist.')
+  if (request.method === 'PATCH') {
+    log(body.status === 'suspended' ? 'organization.suspended' : 'organization.updated', org, body)
+    return Object.assign(org, body)
+  }
+  if (path.endsWith('/users')) {
+    const list = users.get(org.id)!
+    if (request.method === 'GET') return paged(list)
+    if (list.some(({ email }) => email === body.email)) throw new Failure(409, 'A user with this email already exists.')
+    if (body.password.length < 12) throw new Failure(422, 'Some fields are not valid.', [{ field: 'body.password', message: 'Use at least 12 characters.' }])
+    const user = { id: randomUUID(), email: body.email, full_name: body.full_name, is_active: true, created_at: ago(0) }
+    list.push(user)
+    org.user_count += 1
+    log('user.created', org, { email: user.email })
+    response.statusCode = 201
+    return user
+  }
+  if (path.endsWith('/prompts')) {
+    const list = prompts.get(org.id)!
+    if (request.method === 'GET') return paged(list)
+    const prompt = { id: randomUUID(), version: list[0].version + 1, body: body.body, created_by: admin.full_name, created_at: ago(0) }
+    list.unshift(prompt)
+    log('prompt.created', org, { version: prompt.version })
+    response.statusCode = 201
+    return prompt
+  }
+  return org
+}
+
+export async function mockApi(request: IncomingMessage, response: ServerResponse) {
+  const url = new URL(request.url ?? '/', 'http://mock')
+  try {
+    const result = await answer(request, response, url)
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    if (result === undefined) response.statusCode = 204
+    const isFile = Buffer.isBuffer(result)
+    response.setHeader('content-type', isFile ? 'application/pdf' : 'application/json')
+    response.end(isFile ? result : result && JSON.stringify(result))
+  } catch (error) {
+    const failure = error instanceof Failure ? error : new Failure(500, String(error))
+    response.statusCode = failure.status
+    response.setHeader('content-type', 'application/problem+json')
+    response.end(
+      JSON.stringify({
+        type: 'about:blank', title: 'Error', status: failure.status, detail: failure.message,
+        instance: url.pathname, request_id: randomUUID(), errors: failure.errors,
+      }),
+    )
+  }
+}
