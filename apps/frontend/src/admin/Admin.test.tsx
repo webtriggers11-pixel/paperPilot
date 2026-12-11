@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import type { Organization, Prompt, User } from '../api/types'
-import { adminUser, type Api, type Call, invoice, openApp, problem, stubApi } from '../test/app'
+import { adminUser, type Api, type Call, invoice, openApp, problem, stubApi, days } from '../test/app'
 
 const organization: Organization = {
   id: 'o-1',
@@ -46,7 +46,7 @@ const click = async (name: string) => fireEvent.click(await screen.findByRole('b
 test('counts everything and lists invoices of all organizations with their tokens', async () => {
   const api = stubApi(
     adminApi({
-      'GET /admin/summary': { organizations: 5, users: 12, invoices: 43, done: 40, failed: 2, in_progress: 1 },
+      'GET /admin/summary': { organizations: 5, users: 12, invoices: 43, done: 40, failed: 2, in_progress: 1, days },
       'GET /admin/invoices': page({
         ...invoice,
         status: 'failed',

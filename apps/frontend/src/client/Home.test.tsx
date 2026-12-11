@@ -1,13 +1,13 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { type Api, clientUser, invoice, openApp, problem, stubApi, stubUpload } from '../test/app'
+import { type Api, clientUser, invoice, openApp, problem, stubApi, stubUpload, days } from '../test/app'
 
 const pdf = new File(['%PDF-1.7'], 'harbour-november.pdf', { type: 'application/pdf' })
 
 function homeApi(more: Api = {}): Api {
   return {
     'GET /client/auth/me': clientUser,
-    'GET /client/summary': { total: 31, done: 28, failed: 1, in_progress: 2, average_seconds: 12 },
+    'GET /client/summary': { total: 31, done: 28, failed: 1, in_progress: 2, average_seconds: 12, days },
     'GET /client/invoices': { items: [{ ...invoice, status: 'done' }], total: 31 },
     ...more,
   }
@@ -30,7 +30,7 @@ test('shows the real counts and the latest invoices', async () => {
 test('invites a first-time user to upload', async () => {
   stubApi(
     homeApi({
-      'GET /client/summary': { total: 0, done: 0, failed: 0, in_progress: 0, average_seconds: null },
+      'GET /client/summary': { total: 0, done: 0, failed: 0, in_progress: 0, average_seconds: null, days },
       'GET /client/invoices': { items: [], total: 0 },
     }),
   )

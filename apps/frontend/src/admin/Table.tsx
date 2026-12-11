@@ -7,7 +7,7 @@ export function Table({ label, columns, children }: { label: string; columns: Co
   return (
     <table aria-label={label} className="w-full text-left">
       <thead>
-        <tr className="border-b-2 border-ink text-sm">
+        <tr className="border-b border-line text-sm text-slate">
           {columns.map(({ label, className = '' }) => (
             <th key={label} scope="col" className={`py-2.5 pr-4 font-semibold last:pr-0 ${className}`}>
               {label}
@@ -20,12 +20,20 @@ export function Table({ label, columns, children }: { label: string; columns: Co
   )
 }
 
-export function Row({ children }: { children: ReactNode }) {
-  return <tr className="border-b border-line align-top transition-colors hover:bg-white">{children}</tr>
+/** Rows come in one after the other; `index` is the place in that order. */
+export function Row({ index = 0, children }: { index?: number; children: ReactNode }) {
+  return (
+    <tr
+      className="animate-rise border-b border-line align-middle transition-colors hover:bg-white"
+      style={{ animationDelay: `${Math.min(index % 20, 10) * 0.03}s` }}
+    >
+      {children}
+    </tr>
+  )
 }
 
 export function Cell({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <td className={`py-3 pr-4 last:pr-0 ${className}`}>{children}</td>
+  return <td className={`py-3.5 pr-4 last:pr-0 ${className}`}>{children}</td>
 }
 
 /** Active or not, as a word and a filled or empty dot. */

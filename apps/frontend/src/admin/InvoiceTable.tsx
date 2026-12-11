@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { usePaged } from '../api/paged'
 import type { AdminInvoice } from '../api/types'
 import { FilterPills } from '../ui/FilterPills'
+import { Monogram } from '../ui/Monogram'
 import { MoreButton } from '../ui/MoreButton'
 import { Status } from '../ui/Status'
 import { LoadError, LoadingRows } from '../ui/states'
@@ -45,8 +46,8 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                 { label: 'Uploaded', className: 'text-right max-sm:hidden' },
               ]}
             >
-              {invoices.items.map((invoice) => (
-                <Row key={invoice.id}>
+              {invoices.items.map((invoice, index) => (
+                <Row key={invoice.id} index={index}>
                   <Cell>
                     <span className="font-semibold wrap-anywhere">{invoice.file_name}</span>
                     {invoice.failure_reason && (
@@ -62,8 +63,9 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                     <Cell className="max-lg:hidden">
                       <Link
                         to={`/admin/organizations/${invoice.organization.id}`}
-                        className="wrap-anywhere text-teal-ink underline-offset-4 hover:underline"
+                        className="flex items-center gap-2.5 font-medium wrap-anywhere underline-offset-4 hover:text-teal-ink hover:underline"
                       >
+                        <Monogram {...invoice.organization} className="size-7 rounded-lg text-xs" />
                         {invoice.organization.name}
                       </Link>
                     </Cell>

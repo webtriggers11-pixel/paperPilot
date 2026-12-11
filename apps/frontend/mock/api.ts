@@ -173,6 +173,11 @@ const counts = (list: Stored[]) => ({
   done: list.filter(({ invoice }) => invoice.status === 'done').length,
   failed: list.filter(({ invoice }) => invoice.status === 'failed').length,
   in_progress: list.filter(({ invoice }) => !['done', 'failed'].includes(invoice.status)).length,
+  days: Array.from({ length: 14 }, (_, index) => {
+    const date = new Date(Date.now() - (13 - index) * 86_400_000).toISOString().slice(0, 10)
+    const count = (status: InvoiceStatus) => list.filter(({ invoice }) => invoice.status === status && invoice.created_at.startsWith(date)).length
+    return { date, done: count('done'), failed: count('failed') }
+  }),
 })
 
 async function read(request: IncomingMessage) {

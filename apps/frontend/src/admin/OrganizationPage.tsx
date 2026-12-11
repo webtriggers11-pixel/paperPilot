@@ -9,6 +9,7 @@ import type { Organization } from '../api/types'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/Dialog'
 import { countryName, dayOf } from '../ui/format'
+import { Monogram } from '../ui/Monogram'
 import { LoadError, LoadingRows } from '../ui/states'
 import { Tabs } from '../ui/Tabs'
 import { useTitle } from '../ui/useTitle'
@@ -74,7 +75,9 @@ function OneOrganization({ id }: { id: string }) {
     <>
       {back}
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
-        <div className="min-w-0 flex-1 basis-72">
+        <div className="flex min-w-0 flex-1 basis-72 items-center gap-5">
+          <Monogram id={organization.id} name={organization.name} className="size-20 rounded-3xl text-3xl max-sm:hidden" />
+          <div className="min-w-0">
           <h1 className="headline text-4xl wrap-anywhere sm:text-5xl">{organization.name}</h1>
           <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-slate">
             <OnOff on={active}>{active ? 'Active' : 'Suspended'}</OnOff>
@@ -84,6 +87,7 @@ function OneOrganization({ id }: { id: string }) {
               Activity
             </Link>
           </p>
+          </div>
         </div>
         {active ? (
           <Button

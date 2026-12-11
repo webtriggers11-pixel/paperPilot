@@ -12,7 +12,7 @@ export function Shell() {
   return (
     <div className="light-table flex min-h-dvh flex-col">
       <SkipLink />
-      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-3 text-white sm:px-8 lg:px-12">
+      <header className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-3 text-white sm:px-8 lg:px-12">
         <Link to="/" className="flex items-center gap-2.5 justify-self-start rounded-lg text-xl font-extrabold tracking-tight">
           <Logo />
           <span className="max-sm:sr-only">PaperPilot</span>

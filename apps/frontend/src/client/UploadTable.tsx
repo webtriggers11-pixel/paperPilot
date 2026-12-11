@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { type FileRejection, useDropzone } from 'react-dropzone'
 import { useNavigate } from 'react-router'
 import { messageFor } from '../api/messages'
+import { Paper3D } from '../paper/Paper3D'
 import { BlankInvoice } from '../ui/BlankInvoice'
 import { Button } from '../ui/Button'
 import { fileSize } from '../ui/format'
@@ -47,10 +48,10 @@ export function UploadTable({ first }: { first: boolean }) {
   return (
     <section
       {...getRootProps({ role: 'region', 'aria-label': 'Upload an invoice' })}
-      className="relative mx-3 grid items-center gap-x-10 gap-y-8 overflow-x-clip rounded-[28px] px-2 pt-6 pb-12 text-white sm:mx-6 sm:px-4 lg:mx-8 lg:min-h-[27rem] lg:grid-cols-[1.15fr_1fr] lg:pt-4"
+      className="relative mx-3 grid items-center gap-x-10 gap-y-8 rounded-[28px] px-2 pt-2 pb-10 text-white sm:mx-6 sm:px-4 lg:mx-8 lg:min-h-[31rem] lg:grid-cols-[1fr_1.1fr] lg:pt-0"
     >
       {isDragActive && <div className="border-beam" />}
-      <div className="max-lg:order-last">
+      <div className="relative z-10 max-lg:order-last">
         <input {...getInputProps({ 'aria-label': 'PDF file' })} />
         {sending ? (
           <div key="sending" className="animate-rise">
@@ -105,8 +106,23 @@ function Sheets({ open, progress }: { open: boolean; progress: number | null }) 
       role={sending ? 'progressbar' : undefined}
       aria-label={sending ? 'Upload progress' : undefined}
       aria-valuenow={sending ? Math.floor(progress * 100) : undefined}
-      className="relative mx-auto h-40 sm:h-64 lg:h-[23rem]"
+      className="relative h-56 sm:h-72 lg:h-full"
     >
+      <Paper3D
+        mode={sending ? 'sending' : open ? 'open' : 'rest'}
+        progress={progress ?? 0}
+        // Larger than its column, so no sheet is cut off by an edge one could see.
+        className="absolute -inset-x-5 -inset-y-8 lg:-top-24 lg:-right-12 lg:-bottom-10 lg:-left-40"
+        flat={<FlatSheets open={open} progress={progress} />}
+      />
+    </div>
+  )
+}
+
+function FlatSheets({ open, progress }: { open: boolean; progress: number | null }) {
+  const sending = progress !== null
+  return (
+    <div className="relative mx-auto h-full max-h-[23rem]">
       <div className="relative mx-auto aspect-[1/1.35] h-full">
         {FAN.map((pose, index) => {
           const top = index === FAN.length - 1

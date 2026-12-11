@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
+import { motion } from 'motion/react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -11,6 +12,7 @@ import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { SelectField, TextArea, TextField } from '../ui/Field'
 import { countryName } from '../ui/format'
+import { Monogram } from '../ui/Monogram'
 import { MoreButton } from '../ui/MoreButton'
 import { LoadError, LoadingRows, Problem } from '../ui/states'
 import { Time } from '../ui/Time'
@@ -30,6 +32,7 @@ export function Organizations() {
     return () => clearTimeout(timer)
   }, [typed])
   const list = usePaged<Organization>(ORGANIZATIONS, { search })
+  const most = Math.max(1, ...(list.items ?? []).map(({ invoice_count }) => invoice_count))
 
   return (
     <>
@@ -64,9 +67,12 @@ export function Organizations() {
               { label: 'Created', className: 'text-right max-lg:hidden' },
             ]}
           >
-            {list.items.map((item) => (
-              <Row key={item.id}>
+            {list.items.map((item, index) => (
+              <Row key={item.id} index={index}>
                 <Cell>
+                  <div className="flex items-center gap-4">
+                    <Monogram id={item.id} name={item.name} />
+                    <div className="min-w-0">
                   <Link
                     to={item.id}
                     className="text-lg leading-snug font-bold wrap-anywhere underline-offset-4 hover:text-teal-ink hover:underline"
@@ -74,16 +80,30 @@ export function Organizations() {
                     {item.name}
                   </Link>
                   <span className="block text-sm text-slate md:hidden">
-                    {countryName(item.country)}, {item.user_count} {item.user_count === 1 ? 'user' : 'users'}, {item.invoice_count}{' '}
+                    <span className="whitespace-nowrap">{countryName(item.country)}</span>, {item.user_count} {item.user_count === 1 ? 'user' : 'users'}, {item.invoice_count}{' '}
                     {item.invoice_count === 1 ? 'invoice' : 'invoices'}
                   </span>
+                    </div>
+                  </div>
                 </Cell>
-                <Cell className="max-md:hidden">{countryName(item.country)}</Cell>
+                <Cell className="max-md:hidden"><span className="whitespace-nowrap">{countryName(item.country)}</span></Cell>
                 <Cell>
                   <OnOff on={item.status === 'active'}>{item.status === 'active' ? 'Active' : 'Suspended'}</OnOff>
                 </Cell>
                 <Cell className="text-right max-md:hidden">{item.user_count}</Cell>
-                <Cell className="text-right max-md:hidden">{item.invoice_count}</Cell>
+                <Cell className="max-md:hidden">
+                  <span className="flex items-center justify-end gap-3 tabular-nums">
+                    <span aria-hidden className="h-2 w-20 overflow-hidden rounded-full bg-line max-xl:hidden">
+                      <motion.span
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(item.invoice_count / most) * 100}%` }}
+                        transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                        className="block h-full rounded-full bg-teal"
+                      />
+                    </span>
+                    {item.invoice_count}
+                  </span>
+                </Cell>
                 <Cell className="text-right whitespace-nowrap text-slate max-lg:hidden">
                   <Time at={item.created_at} />
                 </Cell>

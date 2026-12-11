@@ -5,7 +5,7 @@ const bar = (width: string, height: string, tone = 'bg-line') => (
 /** An invoice without words, drawn to fill its box. Stands for "a sheet of paper" wherever we have no page to show. */
 export function BlankInvoice({ className = '' }: { className?: string }) {
   return (
-    <div aria-hidden className={`flex flex-col bg-white p-[9%] ${className}`}>
+    <div aria-hidden className={`day flex flex-col bg-white p-[9%] ${className}`}>
       <div className="flex h-[7%] items-center justify-between">
         {bar('38%', '62%', 'bg-ink')}
         <div className="aspect-square h-full rounded-full bg-teal" />
@@ -19,7 +19,7 @@ export function BlankInvoice({ className = '' }: { className?: string }) {
         {['72%', '58%', '66%', '49%'].map((width) => (
           <div key={width} className="flex h-[16%] items-center justify-between border-b border-line">
             {bar(width, '50%')}
-            {bar('14%', '50%', 'bg-mist')}
+            {bar('14%', '50%', 'bg-[#b3bfd4]')}
           </div>
         ))}
       </div>

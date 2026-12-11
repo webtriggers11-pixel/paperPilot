@@ -1,3 +1,4 @@
+import { Paper3D } from '../paper/Paper3D'
 import { BlankInvoice } from '../ui/BlankInvoice'
 import { Confidence } from '../ui/Confidence'
 
@@ -12,15 +13,7 @@ const VALUES = [
 export function SampleScan() {
   return (
     <div aria-hidden className="relative h-[480px] w-full max-w-[780px] select-none">
-      <div className="absolute top-0 left-0 aspect-[10/13.5] w-[54%] -rotate-3">
-        <div className="relative h-full overflow-hidden rounded-[3px] shadow-[0_40px_80px_-20px_rgb(0_0_0/0.7)]">
-          <BlankInvoice className="h-full" />
-          <div className="scan-tint absolute inset-x-0 -top-[39%] h-[78%] animate-sweep" />
-        </div>
-        <div className="absolute inset-x-[-9%] top-0 bottom-[22%] animate-sweep">
-          <div className="scan-line h-[3px] rounded-full" />
-        </div>
-      </div>
+      <Paper3D mode="sample" className="absolute -top-28 -right-[18%] -bottom-24 -left-[34%]" flat={<FlatScan />} />
       {VALUES.map(({ label, value, confidence, at }, index) => (
         <div
           key={label}
@@ -32,6 +25,20 @@ export function SampleScan() {
           <Confidence value={confidence} delay={0.5 + index * 0.14} />
         </div>
       ))}
+    </div>
+  )
+}
+
+function FlatScan() {
+  return (
+    <div className="absolute top-0 left-0 aspect-[10/13.5] w-[54%] -rotate-3">
+      <div className="relative h-full overflow-hidden rounded-[3px] shadow-[0_40px_80px_-20px_rgb(0_0_0/0.7)]">
+        <BlankInvoice className="h-full" />
+        <div className="scan-tint absolute inset-x-0 -top-[39%] h-[78%] animate-sweep" />
+      </div>
+      <div className="absolute inset-x-[-9%] top-0 bottom-[22%] animate-sweep">
+        <div className="scan-line h-[3px] rounded-full" />
+      </div>
     </div>
   )
 }

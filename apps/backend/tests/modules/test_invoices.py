@@ -483,11 +483,15 @@ def test_lists_and_summaries(
     assert client.get(f"{INVOICES}?status=lost").status_code == 422
     counts = {"done": 1, "failed": 1, "in_progress": 1}
     summary = client.get("/api/v1/client/summary").json()
+    days = summary.pop("days")
     assert summary == {"total": 3, **counts, "average_seconds": 12.0}
+    assert len(days) == 14 and days == sorted(days, key=lambda day: day["date"])
+    assert [(day["done"], day["failed"]) for day in days[-2:]] == [(0, 0), (1, 1)]
 
     boss = new_browser(client)
     sign_in(boss, "admin", admin)
     assert boss.get("/api/v1/admin/summary").json() == {
+        "days": days,
         "organizations": 1,
         "users": 1,
         "invoices": 3,
@@ -501,6 +505,29 @@ def test_lists_and_summaries(
     assert boss.get(f"/api/v1/admin/invoices?organization_id={uuid4()}").json()["total"] == 0
     organizations = boss.get("/api/v1/admin/organizations").json()["items"]
     assert organizations[0]["invoice_count"] == 3
+
+
+def test_daily_figures_are_by_upload_day_and_stop_after_two_weeks(
+    client: TestClient, member: Account, queue: Queue, db: Session
+) -> None:
+    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    moments = [
+        midnight - timedelta(days=13),
+        midnight - timedelta(days=13, seconds=1),
+        midnight - timedelta(seconds=1),
+        midnight,
+    ]
+    for moment in moments:
+        invoice = uploaded(client)
+        queue.run_all()
+        db.execute(
+            update(Invoice).where(Invoice.id == UUID(invoice["id"])).values(created_at=moment)
+        )
+        db.commit()
+
+    days = client.get("/api/v1/client/summary").json()["days"]
+
+    assert [day["done"] for day in days] == [1, *[0] * 11, 1, 1]
 
 
 def test_every_step_is_audited_without_contents(

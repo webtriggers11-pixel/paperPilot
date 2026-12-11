@@ -13,7 +13,7 @@ export function SignIn() {
           PaperPilot
         </p>
         <div className="flex flex-1 flex-col gap-12 lg:pt-4">
-          <p className="headline text-[2.5rem] text-balance max-lg:max-w-[13ch] lg:text-[clamp(3rem,4.9vw,5.25rem)]">
+          <p className="relative z-10 headline text-[2.5rem] text-balance max-lg:max-w-[13ch] lg:text-[clamp(3rem,4.9vw,5.25rem)]">
             Invoices, processed automatically.
           </p>
           <div className="hidden lg:block">
@@ -23,7 +23,7 @@ export function SignIn() {
       </div>
       <main className="flex flex-col justify-center rounded-t-[28px] bg-paper px-5 py-10 sm:px-12 lg:rounded-none lg:rounded-l-[28px]">
         <div className="mx-auto w-full max-w-sm">
-          <h1 className="headline mb-8 text-4xl">Sign in</h1>
+          <h1 className="relative z-10 headline mb-8 text-4xl">Sign in</h1>
           <SignInForm />
           <p className="mt-8 text-slate">No account yet, or forgot your password? Ask your PaperPilot contact.</p>
         </div>

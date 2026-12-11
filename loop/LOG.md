@@ -156,3 +156,10 @@ shows any removed or edited line in this file.
 - Evidence: VERIFY_SHUFFLE=1 test_hooks.py gives HOOKS: FAIL failures=3
 - Decisions: none
 - By: agent
+
+## 2026-12-11 — FEAT-003 — T6 done: richer design after the human's feedback
+- What: 3D paper scene on the home page and both sign-ins, dark client dashboard with a 14-day chart, rolling numbers, admin chart panel, organization badges and activity timeline. Both summary endpoints gained `days` (additive, in api-contract.md). Tests now load split pages first, because one run failed on a busy machine
+- Evidence: VERIFY: PASS steps=9 mode=full shuffle=off (77 backend, 42 frontend); rebuilt stack clicked through in Chrome at 1440 and 375 px and with reduced motion
+- Decisions: ADR-0013
+- By: agent
+- Tags: V1:pass attempts=3

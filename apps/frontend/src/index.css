@@ -50,6 +50,7 @@
   --animate-sweep-once: sweep 0.9s linear forwards, vanish 0.25s 0.85s forwards;
   --animate-glint: glint 2.4s ease-in-out infinite;
   --animate-beam: beam 2.8s linear infinite;
+  --animate-grow: grow 0.6s var(--ease-land) backwards;
   --animate-rise: rise 0.28s var(--ease-land) backwards;
   --animate-fade: fade 0.2s ease-out;
   --animate-spin: spin 0.8s linear infinite;
@@ -89,6 +90,11 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
   }
 }
 @keyframes fade {
@@ -138,13 +144,14 @@
     outline: 3px solid var(--color-teal);
     outline-offset: 2px;
   }
+  .night :focus-visible,
   .bg-navy :focus-visible,
   .light-table :focus-visible {
     outline-color: var(--color-mint);
   }
   /* A light sheet on the table goes back to the darker ring. */
-  .bg-paper :focus-visible,
-  .bg-white :focus-visible {
+  .bg-paper:not(.night) :focus-visible,
+  .day :focus-visible {
     outline-color: var(--color-teal);
   }
   main:focus {
@@ -165,6 +172,44 @@
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.04;
+}
+
+/*
+ * The same components on navy: inside .night every paper colour means its counterpart.
+ * .day switches back, for real sheets of paper lying on the table.
+ */
+.night {
+  --color-paper: #0f172a;
+  --color-white: #1a2540;
+  --color-ink: #f4f7fc;
+  --color-slate: #b3bfd4;
+  --color-line: #2b3959;
+  --color-teal-ink: #99f6e4;
+  --color-mint-wash: #123640;
+  --color-violet: #c9b6fd;
+  --color-violet-wash: #2c2358;
+  --color-blue: #a5c6ff;
+  --color-blue-wash: #172d57;
+  --color-green-ink: #86efac;
+  --color-green-wash: #12372c;
+  --color-rose-ink: #fdb0bd;
+  --color-rose-wash: #451a2c;
+  color: var(--color-ink);
+}
+.day {
+  --color-white: #fff;
+  --color-ink: #0f172a;
+  --color-slate: #526077;
+  --color-line: #dbe2ee;
+}
+
+/* A raised plate on the table, lit from above. */
+@utility plate {
+  background: linear-gradient(to bottom, rgb(43 57 89 / 0.62), rgb(26 37 64 / 0.62));
+  box-shadow:
+    inset 0 1px 0 rgb(179 191 212 / 0.2),
+    0 30px 60px -30px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(14px);
 }
 
 /* Two layers move in step: the tint is cut off at the paper's edge, the line reaches over it. */

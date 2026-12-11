@@ -49,13 +49,15 @@ type AdminInvoice = InvoiceSummary & { organization: { id: string; name: string 
 | `POST /admin/organizations/{id}/prompts` | `{body}` (1 to 20000 characters) | 201 Prompt |
 | `GET /admin/audit-events` | `?organization_id=` | 200 Page\<AuditEvent>, newest first |
 | `GET /admin/invoices` | `?organization_id=&status=` | 200 Page\<AdminInvoice> |
-| `GET /admin/summary` | | 200 `{organizations, users, invoices, done, failed, in_progress}` (numbers) |
+| `GET /admin/summary` | | 200 `{organizations, users, invoices, done, failed, in_progress}` (numbers) and `days` |
 | `POST /client/invoices` | multipart, field `file` | 202 Invoice |
 | `GET /client/invoices` | `?status=` | 200 Page\<InvoiceSummary>, newest first |
 | `GET /client/invoices/{id}` | | 200 Invoice |
 | `GET /client/invoices/{id}/file` | | 200 `application/pdf` |
 | `POST /client/invoices/{id}/retry` | none | 202 Invoice |
-| `GET /client/summary` | | 200 `{total, done, failed, in_progress, average_seconds: number \| null}` |
+| `GET /client/summary` | | 200 `{total, done, failed, in_progress, average_seconds: number \| null}` and `days` |
+
+`days` (added 2026-12-11 for the dashboard charts): `{date: "2026-12-11", done: number, failed: number}[]`, the last 14 UTC days by upload day, oldest first.
 
 Errors to expect: 401 not signed in or wrong sign-in, 404 unknown or not yours, 409 duplicate name or email or not retryable,
 413 file over 10 MB, 415 not a PDF, 422 invalid fields (`errors[].field` like `body.email`), 429 with `Retry-After`, 503 queue down.

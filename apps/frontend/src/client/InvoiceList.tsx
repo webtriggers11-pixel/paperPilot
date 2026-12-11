@@ -2,6 +2,7 @@ import { FileUp } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { buttonClass } from '../ui/button-class'
 import { FilterPills } from '../ui/FilterPills'
+import { GlideList } from '../ui/Glide'
 import { MoreButton } from '../ui/MoreButton'
 import { LoadError, LoadingRows } from '../ui/states'
 import { useTitle } from '../ui/useTitle'
@@ -29,23 +30,22 @@ export function InvoiceList() {
           Upload a PDF
         </Link>
       </div>
-      <div className="relative flex-1 rounded-t-[28px] bg-paper px-5 py-8 sm:px-10 lg:px-12">
-        <div className="grid gap-x-12 gap-y-4 lg:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className="night flex-1 px-3 pb-10 sm:px-6 lg:px-8">
+        <div className="plate rounded-[28px] px-5 py-6 sm:px-8 lg:px-10">
           <FilterPills
             label="Show"
             options={FILTERS}
             value={status}
-            className="lg:flex-col"
             onChange={(next) => setSearch(next ? { status: next } : {}, { replace: true })}
           />
-          <div className="lg:-mt-2">
+          <div className="mt-3">
             {invoices.items?.length ? (
               <>
-                <ul className={invoices.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}>
-                  {invoices.items.map((invoice) => (
-                    <InvoiceRow key={invoice.id} invoice={invoice} />
+                <GlideList className={invoices.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}>
+                  {invoices.items.map((invoice, index) => (
+                    <InvoiceRow key={invoice.id} invoice={invoice} index={index % 20} />
                   ))}
-                </ul>
+                </GlideList>
                 <MoreButton list={invoices} />
               </>
             ) : invoices.items ? (

@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import App from '../App'
-import type { AdminUser, ClientUser, Invoice } from '../api/types'
+import type { AdminUser, ClientUser, Day, Invoice } from '../api/types'
 import { routes } from '../routes'
 
 export const clientUser: ClientUser = {
@@ -29,6 +29,13 @@ export const invoice: Invoice = {
   prompt_version: null,
   model: null,
 }
+
+/** Two weeks with one busy day, the last. */
+export const days: Day[] = Array.from({ length: 14 }, (_, index) => ({
+  date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+  done: index === 13 ? 7 : 0,
+  failed: index === 13 ? 1 : 0,
+}))
 
 export type Call = { method: string; path: string; search: URLSearchParams; body: unknown }
 /** JSON to answer with, a whole Response, or a function of the request that returns either. */

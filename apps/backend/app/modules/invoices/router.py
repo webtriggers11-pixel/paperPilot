@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from kombu.exceptions import OperationalError as QueueError
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, extract, func, select
+from sqlalchemy import ColumnElement, Date, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.http import Database, Page, Paging
@@ -23,6 +23,8 @@ from app.modules.organizations.models import Organization, Prompt, User
 logger = logging.getLogger(__name__)
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
+# How far back the daily figures of a summary go.
+DAYS = 14
 
 
 class InvoiceSummary(BaseModel):
@@ -58,12 +60,19 @@ class AdminInvoice(InvoiceSummary):
     output_tokens: int | None
 
 
+class Day(BaseModel):
+    date: date
+    done: int
+    failed: int
+
+
 class ClientSummary(BaseModel):
     total: int
     done: int
     failed: int
     in_progress: int
     average_seconds: float | None
+    days: list[Day]
 
 
 class AdminSummary(BaseModel):
@@ -73,6 +82,7 @@ class AdminSummary(BaseModel):
     done: int
     failed: int
     in_progress: int
+    days: list[Day]
 
 
 def _storage(request: Request) -> FileStorage:
@@ -182,6 +192,7 @@ async def client_summary(member: Member, db: Database) -> ClientSummary:
     return ClientSummary(
         total=counts.pop("invoices"),
         average_seconds=None if average is None else round(float(average), 1),
+        days=await _days(db, mine),
         **counts,
     )
 
@@ -224,7 +235,12 @@ async def list_all_invoices(
 async def admin_summary(_: Admin, db: Database) -> AdminSummary:
     organizations = await db.scalar(select(func.count()).select_from(Organization))
     users = await db.scalar(select(func.count()).select_from(User).where(User.role == "member"))
-    return AdminSummary(organizations=organizations or 0, users=users or 0, **await _counts(db))
+    return AdminSummary(
+        organizations=organizations or 0,
+        users=users or 0,
+        days=await _days(db),
+        **await _counts(db),
+    )
 
 
 async def _counts(db: AsyncSession, *where: ColumnElement[bool]) -> dict[str, int]:
@@ -235,6 +251,24 @@ async def _counts(db: AsyncSession, *where: ColumnElement[bool]) -> dict[str, in
     total = sum(by_status.values())
     finished = {status: by_status.get(status, 0) for status in FINISHED}
     return {"invoices": total, **finished, "in_progress": total - sum(finished.values())}
+
+
+async def _days(db: AsyncSession, *where: ColumnElement[bool]) -> list[Day]:
+    """Finished invoices by the UTC day of their upload, oldest first, today last."""
+    today = datetime.now(UTC).date()
+    days = [today - timedelta(days=ago) for ago in reversed(range(DAYS))]
+    uploaded_on = cast(func.timezone("UTC", Invoice.created_at), Date)
+    rows = await db.execute(
+        select(uploaded_on, Invoice.status, func.count())
+        .where(*where, Invoice.status.in_(FINISHED))
+        .where(Invoice.created_at >= datetime.combine(days[0], time(), UTC))
+        .group_by(uploaded_on, Invoice.status)
+    )
+    counts = {(day, status): count for day, status, count in rows}
+    return [
+        Day(date=day, **{status: counts.get((day, status), 0) for status in FINISHED})
+        for day in days
+    ]
 
 
 async def _find(

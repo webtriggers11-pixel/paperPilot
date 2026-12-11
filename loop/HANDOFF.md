@@ -11,19 +11,21 @@
 
 ## Verification evidence
 
-- `VERIFY: PASS steps=9 mode=full` (76 backend, 40 frontend tests)
+- `VERIFY: PASS steps=9 mode=full` (77 backend, 42 frontend tests)
 - Running stack, with a local stand-in for Gemini: upload to result; worker killed mid-job; retries into `invoice.dead`; RabbitMQ and PostgreSQL stopped and started
 - Real Chrome at 1440 and 375 px against the real API: sign-ins, upload, scan, result, JSON, admin pages
+- Redesign (FEAT-003 T6) checked the same way, also with reduced motion; a successful result was not repeated with the new design
 
 ## Unverified assumptions
 
 - Gemini accepts our JSON schema, and its accuracy and cost on real invoices
 - V2 has not run for any item (reviewers are off at the human's request); V3 is blocked by BUG-001
+- The 3D scene on slow phones, Safari and Firefox
 - The CI workflow has never run on GitHub
 
 ## Decisions made this session
 
-ADR-0002 to ADR-0012
+ADR-0002 to ADR-0013
 
 ## Blockers
 

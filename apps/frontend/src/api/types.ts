@@ -68,12 +68,16 @@ export type AdminInvoice = InvoiceSummary & {
   output_tokens: number | null
 }
 
+/** Finished invoices by the UTC day of their upload. */
+export type Day = { date: string; done: number; failed: number }
+
 export type ClientSummary = {
   total: number
   done: number
   failed: number
   in_progress: number
   average_seconds: number | null
+  days: Day[]
 }
 export type AdminSummary = {
   organizations: number
@@ -82,4 +86,5 @@ export type AdminSummary = {
   done: number
   failed: number
   in_progress: number
+  days: Day[]
 }
