@@ -29,8 +29,8 @@ export function RequireUser({ children }: { children: ReactNode }) {
   }
   if (!me.isError) return <Opening />
   return (
-    <div className="light-table grid min-h-dvh place-items-center text-white">
-      <LoadError error={me.error} onRetry={() => void me.refetch()} dark />
+    <div className="sky grid min-h-dvh place-items-center">
+      <LoadError error={me.error} onRetry={() => void me.refetch()} />
     </div>
   )
 }
@@ -38,8 +38,8 @@ export function RequireUser({ children }: { children: ReactNode }) {
 /** Quiet for the first moment: most answers arrive before anyone needs to read this. */
 export function Opening() {
   return (
-    <div className="light-table grid min-h-dvh place-items-center">
-      <p role="status" className="appear-late text-mist">
+    <div className="sky grid min-h-dvh place-items-center">
+      <p role="status" className="appear-late">
         Opening PaperPilot…
       </p>
     </div>

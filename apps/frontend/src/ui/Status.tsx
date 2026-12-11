@@ -15,7 +15,7 @@ export function Status({ status }: { status: InvoiceStatus }) {
     <span
       // A new status replaces the old one, so a change is seen, not just swapped.
       key={status}
-      className={`inline-flex animate-rise items-center gap-1.5 rounded-full py-1 pr-3 pl-2 text-sm font-semibold whitespace-nowrap ${tone}`}
+      className={`inline-flex animate-rise items-center gap-1.5 py-1 pr-2.5 pl-2 text-sm font-bold whitespace-nowrap ${tone}`}
     >
       <Icon aria-hidden strokeWidth={2.5} className="size-3.5" />
       {word}

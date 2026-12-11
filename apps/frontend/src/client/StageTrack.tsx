@@ -1,9 +1,16 @@
-import { Check, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import { motion } from 'motion/react'
 import type { Invoice } from '../api/types'
 import { duration } from '../ui/format'
+import { Logo } from '../ui/Logo'
+
+/** Take-off, cruise, cruise, landing: the height of each stage on the path, in pixels from its top. */
+const HEIGHTS = [46, 14, 14, 46]
+const PATH = 'M12.5 46 C 24 46, 26 14, 37.5 14 L 62.5 14 C 74 14, 76 46, 87.5 46'
+const LAND = { type: 'spring', duration: 0.7, bounce: 0 } as const
 
 /**
- * The way of one invoice through the system. Everything here comes from the API: the stage from
+ * The flight of one invoice through the system. Everything here comes from the API: the stage from
  * `status`, the times from its timestamps. A stage nobody saw (polls can miss one) still counts as passed.
  */
 export function StageTrack({ invoice }: { invoice: Invoice }) {
@@ -19,47 +26,49 @@ export function StageTrack({ invoice }: { invoice: Invoice }) {
   const current = status === 'failed' ? reached : stages.findIndex((stage) => stage.status === status)
 
   return (
-    <ol aria-label="Progress" className="relative grid grid-cols-4">
-      {stages.map(({ now, past, from, to }, index) => {
-        const passed = index < current || status === 'done'
-        const stopped = status === 'failed' && index === current
-        const active = index === current && !passed && !stopped
-        return (
-          <li key={now} aria-current={active ? 'step' : undefined} className="relative flex flex-col items-center gap-1.5 text-center">
-            {index > 0 && (
-              <span aria-hidden className="absolute top-[13px] right-[calc(50%+18px)] left-[calc(-50%+18px)] h-0.5 rounded-full bg-navy-line">
+    <div className="relative">
+      <svg aria-hidden viewBox="0 0 100 60" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-[60px] w-full" fill="none">
+        <path d={PATH} stroke="currentColor" strokeWidth="2" strokeDasharray="2 7" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <motion.span
+        aria-hidden
+        initial={false}
+        animate={{ left: `${12.5 + current * 25}%`, top: HEIGHTS[current] }}
+        transition={LAND}
+        className="absolute z-10 -mt-[18px] -ml-[18px] grid size-9 place-items-center"
+      >
+        {status === 'failed' ? (
+          <span className="grid size-7 place-items-center bg-rose text-[#fff]">
+            <X strokeWidth={3} className="size-4" />
+          </span>
+        ) : (
+          <Logo className={`size-9 ${status === 'done' ? '' : 'animate-hover'}`} />
+        )}
+      </motion.span>
+      <ol aria-label="Progress" className="relative grid grid-cols-4">
+        {stages.map(({ now, past, from, to }, index) => {
+          const passed = index < current || status === 'done'
+          const stopped = status === 'failed' && index === current
+          const active = index === current && !passed && !stopped
+          return (
+            <li key={now} aria-current={active ? 'step' : undefined} className="relative flex flex-col items-center pt-[72px] text-center">
+              {index !== current && (
                 <span
-                  className={`block h-full origin-left rounded-full bg-mint transition-transform duration-300 ${
-                    index <= current ? '' : 'scale-x-0'
-                  }`}
+                  aria-hidden
+                  className={`absolute size-3 -translate-y-1/2 border-2 border-navy ${passed ? 'bg-navy' : 'bg-sky'}`}
+                  style={{ top: HEIGHTS[index] }}
                 />
+              )}
+              <span className={`text-sm ${passed || active || stopped ? 'font-bold' : 'text-slate'}`}>
+                {stopped ? 'Stopped' : passed ? past : now}
               </span>
-            )}
-            <span
-              aria-hidden
-              className={`grid size-7 place-items-center rounded-full border-2 transition-colors duration-300 ${
-                passed
-                  ? 'border-mint bg-mint text-navy'
-                  : stopped
-                    ? 'border-rose-glow bg-rose-glow text-navy'
-                    : active
-                      ? 'border-mint bg-navy shadow-[0_0_18px_rgb(45_212_191/0.8)]'
-                      : 'border-navy-line bg-navy'
-              }`}
-            >
-              {passed && <Check strokeWidth={3} className="size-4 animate-rise" />}
-              {stopped && <X strokeWidth={3} className="size-4" />}
-              {active && <span className="size-2.5 animate-breathe rounded-full bg-mint" />}
-            </span>
-            <span className={`text-sm font-semibold ${passed || active || stopped ? 'text-white' : 'text-mist'}`}>
-              {stopped ? 'Stopped' : passed ? past : now}
-            </span>
-            <span className="h-5 text-sm text-mist">
-              {(passed || stopped) && from && to && duration((Date.parse(to) - Date.parse(from)) / 1000)}
-            </span>
-          </li>
-        )
-      })}
-    </ol>
+              <span className="h-5 text-sm text-slate">
+                {(passed || stopped) && from && to && duration((Date.parse(to) - Date.parse(from)) / 1000)}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }

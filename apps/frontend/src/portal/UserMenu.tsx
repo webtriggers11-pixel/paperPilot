@@ -18,7 +18,7 @@ export function UserMenu({ name, email, place }: { name: string; email: string; 
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
         aria-label="Your account"
-        className="grid size-11 shrink-0 place-items-center rounded-full border border-navy-line bg-navy-raised text-sm font-bold text-mint transition hover:border-mint"
+        className="grid size-11 shrink-0 place-items-center bg-navy text-sm font-bold text-sky transition-transform duration-150 active:scale-[0.97]"
       >
         {initials(name) || '?'}
       </DropdownMenu.Trigger>
@@ -27,7 +27,7 @@ export function UserMenu({ name, email, place }: { name: string; email: string; 
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 w-72 animate-rise rounded-2xl bg-white p-2 text-ink shadow-2xl"
+          className="z-50 w-72 origin-(--radix-dropdown-menu-content-transform-origin) animate-pop border border-navy bg-white p-2 text-ink"
         >
           <div className="px-3 py-2 wrap-anywhere">
             <p className="font-bold">{name}</p>
@@ -37,7 +37,7 @@ export function UserMenu({ name, email, place }: { name: string; email: string; 
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <DropdownMenu.Item
             onSelect={() => signOut.mutate(undefined, { onError: (error) => toast.error(messageFor(error)) })}
-            className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 font-semibold outline-none data-highlighted:bg-paper"
+            className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 font-semibold outline-none data-highlighted:bg-ground"
           >
             <LogOut aria-hidden className="size-4" />
             Sign out

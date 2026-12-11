@@ -13,7 +13,7 @@ function ceiling(value: number) {
   return [1, 2, 4, 5, 10].map((step) => step * unit).find((step) => step >= value)!
 }
 
-/** Finished invoices per day as stacked columns. Made for navy; a table says the same to screen readers. */
+/** Finished invoices per day as stacked columns. A table says the same to screen readers. */
 export function DayChart({ days }: { days: Day[] }) {
   const [picked, setPicked] = useState<number | null>(null)
   const top = ceiling(Math.max(...days.map(({ done, failed }) => done + failed)))
@@ -29,8 +29,8 @@ export function DayChart({ days }: { days: Day[] }) {
 
   return (
     <figure>
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <span className="font-bold">Last {days.length} days</span>
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm text-slate">
+        <span>Last {days.length} days</span>
         <span className="flex gap-5 text-sm text-slate">
           <Key color="bg-teal">Ready</Key>
           <Key color="bg-rose">Not read</Key>
@@ -45,7 +45,7 @@ export function DayChart({ days }: { days: Day[] }) {
         onFocus={(event) => event.currentTarget.matches(':focus-visible') && setPicked(last)}
         onBlur={() => setPicked(null)}
         onPointerLeave={() => setPicked(null)}
-        className="relative mt-5 h-44 rounded-lg pl-7"
+        className="relative mt-6 h-48 pl-7"
       >
         {[1, 0.5, 0].map((share) => (
           <div key={share} aria-hidden className="absolute inset-x-0 flex items-center" style={{ bottom: `${share * 100}%` }}>
@@ -58,7 +58,7 @@ export function DayChart({ days }: { days: Day[] }) {
             <div
               key={date}
               onPointerEnter={() => setPicked(index)}
-              className={`relative flex flex-1 flex-col items-center justify-end gap-0.5 rounded-t-md transition-colors ${index === picked ? 'bg-line/60' : ''}`}
+              className={`relative flex flex-1 flex-col items-center justify-end gap-0.5 transition-colors ${index === picked ? 'bg-ground' : ''}`}
             >
               <span
                 className="flex h-full w-[72%] max-w-6 origin-bottom animate-grow flex-col justify-end gap-0.5"
@@ -76,7 +76,7 @@ export function DayChart({ days }: { days: Day[] }) {
             initial={false}
             animate={{ left: `calc(1.75rem + (100% - 1.75rem) * ${(picked + 0.5) / days.length})`, x: picked < 3 ? '-15%' : picked > last - 3 ? '-85%' : '-50%' }}
             transition={{ type: 'spring', duration: 0.25, bounce: 0 }}
-            className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm whitespace-nowrap shadow-2xl"
+            className="pointer-events-none absolute bottom-full z-10 mb-1 border border-navy bg-white px-3.5 py-2.5 text-sm whitespace-nowrap"
           >
             <p className="text-slate">{long.format(new Date(day.date))}</p>
             <p className="mt-1 flex gap-4">

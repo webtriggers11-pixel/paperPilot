@@ -51,7 +51,7 @@ function OneOrganization({ id }: { id: string }) {
   const back = (
     <Link
       to="/admin/organizations"
-      className="inline-flex min-h-11 items-center gap-2 rounded-lg font-semibold text-teal-ink underline-offset-4 hover:underline"
+      className="inline-flex min-h-11 items-center gap-2 font-bold text-teal-ink underline-offset-4 hover:underline"
     >
       <ArrowLeft aria-hidden className="size-4" />
       Organizations
@@ -76,10 +76,10 @@ function OneOrganization({ id }: { id: string }) {
       {back}
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
         <div className="flex min-w-0 flex-1 basis-72 items-center gap-5">
-          <Monogram id={organization.id} name={organization.name} className="size-20 rounded-3xl text-3xl max-sm:hidden" />
+          <Monogram id={organization.id} name={organization.name} className="size-16 text-2xl max-sm:hidden" />
           <div className="min-w-0">
-          <h1 className="headline text-4xl wrap-anywhere sm:text-5xl">{organization.name}</h1>
-          <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-slate">
+          <h1 className="headline text-3xl wrap-anywhere sm:text-4xl">{organization.name}</h1>
+          <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-slate">
             <OnOff on={active}>{active ? 'Active' : 'Suspended'}</OnOff>
             <span>{countryName(organization.country)}</span>
             <span>Since {dayOf(organization.created_at)}</span>
@@ -105,7 +105,7 @@ function OneOrganization({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <div className="mt-7">
+      <div className="mt-5 border border-line bg-white px-4 pt-2 pb-6 sm:px-6">
         <Tabs
           label="Organization"
           value={tab}

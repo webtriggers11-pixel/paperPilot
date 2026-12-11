@@ -13,12 +13,12 @@ type Props = {
 export function FilterPills({ label, options, value, onChange, className = '' }: Props) {
   const name = useId()
   return (
-    <fieldset className={`flex max-w-full flex-wrap content-start items-start gap-1 ${className}`}>
+    <fieldset className={`flex max-w-full flex-wrap ${className}`}>
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <label
           key={option.value}
-          className={`relative flex min-h-11 cursor-pointer items-center rounded-full px-4 font-semibold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal ${
+          className={`relative -ml-px flex min-h-11 cursor-pointer items-center border border-line px-4 font-bold first-of-type:ml-0 transition-colors has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-violet ${
             option.value === value ? 'text-white' : 'text-slate hover:text-ink'
           }`}
         >
@@ -33,8 +33,8 @@ export function FilterPills({ label, options, value, onChange, className = '' }:
           {option.value === value && (
             <motion.span
               layoutId={name}
-              transition={{ type: 'spring', duration: 0.3, bounce: 0.15 }}
-              className="absolute inset-0 rounded-full bg-ink"
+              transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
+              className="absolute -inset-px bg-ink"
             />
           )}
           <span className="relative">{option.label}</span>

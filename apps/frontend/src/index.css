@@ -1,7 +1,18 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+  /* B612 was drawn for the displays of Airbus cockpits. Anybody is as wide as it needs to be. */
+  --font-sans: B612, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Anybody Variable', 'Arial Black', sans-serif;
+
+  /* Strips, signs and tickets are cut from paper: no soft corners. */
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+
   --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, monospace;
 
   /* Only our own colours exist: anything off-palette fails to compile into a class. */
@@ -10,7 +21,11 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* The table */
+  /* Flat daylight: mint over the client portal, violet over the tower */
+  --color-sky: #99f6e4;
+  --color-ground: #eefaf6; /* the page behind the panels */
+
+  /* The board */
   --color-navy: #0f172a;
   --color-navy-raised: #1a2540;
   --color-navy-line: #33415f;
@@ -20,7 +35,7 @@
   --color-paper: #f6f8fc;
   --color-ink: #0f172a;
   --color-slate: #526077; /* quiet text on paper */
-  --color-line: #dbe2ee;
+  --color-line: #cfd8e6;
 
   /* The light */
   --color-teal: #0d9488;
@@ -44,13 +59,14 @@
   --color-rose-wash: #fdeaee;
   --color-rose-glow: #fdb0bd;
 
-  --ease-land: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-land: cubic-bezier(0.23, 1, 0.32, 1);
 
   --animate-sweep: sweep 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
   --animate-sweep-once: sweep 0.9s linear forwards, vanish 0.25s 0.85s forwards;
   --animate-glint: glint 2.4s ease-in-out infinite;
-  --animate-beam: beam 2.8s linear infinite;
   --animate-grow: grow 0.6s var(--ease-land) backwards;
+  --animate-hover: hover 1.8s ease-in-out infinite alternate;
+  --animate-pop: pop 0.16s var(--ease-land);
   --animate-rise: rise 0.28s var(--ease-land) backwards;
   --animate-fade: fade 0.2s ease-out;
   --animate-spin: spin 0.8s linear infinite;
@@ -81,15 +97,24 @@
     opacity: 1;
   }
 }
-@keyframes beam {
-  to {
-    offset-distance: 100%;
-  }
-}
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(8px);
+  }
+}
+@keyframes hover {
+  from {
+    transform: translateY(2px) rotate(2deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
   }
 }
 @keyframes grow {
@@ -121,7 +146,7 @@
 @layer base {
   html {
     color-scheme: light;
-    background: var(--color-navy);
+    background: var(--color-ground);
     scrollbar-gutter: stable;
   }
   body {
@@ -141,37 +166,68 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-teal);
+    outline: 3px solid var(--color-violet);
     outline-offset: 2px;
   }
-  .night :focus-visible,
-  .bg-navy :focus-visible,
-  .light-table :focus-visible {
+  .night :focus-visible {
     outline-color: var(--color-mint);
   }
-  /* A light sheet on the table goes back to the darker ring. */
-  .bg-paper:not(.night) :focus-visible,
-  .day :focus-visible {
-    outline-color: var(--color-teal);
+  ::selection {
+    background: var(--color-navy);
+    color: var(--color-mint);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-violet);
   }
   main:focus {
     outline: none;
   }
 }
 
-/* The navy table with its dot grid and the glow of the lamp (dot grid after Magic UI's DotPattern). */
-@utility light-table {
-  --lamp: rgb(13 148 136 / 0.42);
-  background:
-    radial-gradient(rgb(148 163 184 / 0.17) 1px, transparent 1.4px) 0 0 / 22px 22px,
-    radial-gradient(60% 75% at 72% 30%, var(--lamp), transparent 72%),
-    var(--color-navy);
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 118%;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
 }
 
-@utility headline {
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.04;
+/* Text straight on the sky needs more strength than text on paper; .sheet is paper again. */
+.sky {
+  --color-slate: #2c3a58;
+  --color-line: rgb(15 23 42 / 0.28);
+  --color-teal-ink: #0f172a;
+  background: var(--color-sky);
+}
+.tower {
+  --color-sky: #c9b6fd;
+  --color-ground: #f5f1fe;
+}
+.sheet {
+  --color-slate: #526077;
+  --color-line: #cfd8e6;
+  --color-teal-ink: #0f766e;
+  background: #fff;
+  color: var(--color-navy);
+}
+
+/* A direction sign: its end points to where the click leads. The shape is a layer, so the focus ring is not cut. */
+@utility sign {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--sign);
+    clip-path: polygon(0 0, calc(100% - 0.9rem) 0, 100% 50%, calc(100% - 0.9rem) 100%, 0 100%);
+    transition: clip-path 0.2s var(--ease-land), background 0.15s;
+  }
+  &:hover::before {
+    clip-path: polygon(0 0, calc(100% - 1.5rem) 0, 100% 50%, calc(100% - 1.5rem) 100%, 0 100%);
+  }
 }
 
 /*
@@ -203,15 +259,6 @@
   --color-line: #dbe2ee;
 }
 
-/* A raised plate on the table, lit from above. */
-@utility plate {
-  background: linear-gradient(to bottom, rgb(43 57 89 / 0.62), rgb(26 37 64 / 0.62));
-  box-shadow:
-    inset 0 1px 0 rgb(179 191 212 / 0.2),
-    0 30px 60px -30px rgb(0 0 0 / 0.7);
-  backdrop-filter: blur(14px);
-}
-
 /* Two layers move in step: the tint is cut off at the paper's edge, the line reaches over it. */
 @utility scan-tint {
   background: linear-gradient(
@@ -225,10 +272,7 @@
   mix-blend-mode: multiply;
 }
 @utility scan-line {
-  background: linear-gradient(to right, var(--color-teal), var(--color-mint) 15%, #fff 50%, var(--color-mint) 85%, var(--color-teal));
-  box-shadow:
-    0 0 14px 2px rgb(45 212 191 / 0.9),
-    0 0 60px 14px rgb(20 184 166 / 0.5);
+  background: var(--color-navy);
 }
 
 /* Shown only when the wait is long enough to notice. */
@@ -236,26 +280,14 @@
   animation: appear 0.2s 0.4s ease-out backwards;
 }
 
-/* A light running along the edge of its box, after Magic UI's BorderBeam. */
-@utility border-beam {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border: 2px solid transparent;
-  border-radius: inherit;
-  mask:
-    linear-gradient(transparent, transparent) padding-box,
-    linear-gradient(#000, #000) border-box;
-  mask-composite: intersect;
-
-  &::after {
-    content: '';
-    position: absolute;
-    width: 140px;
-    aspect-ratio: 1;
-    background: linear-gradient(to left, #fff, var(--color-mint), transparent);
-    offset-path: rect(0 auto auto 0 round 140px);
-    animation: var(--animate-beam);
+/* One half of a split-flap turning over. */
+@utility flap-turn {
+  animation: flap 0.09s ease-in;
+  transform-origin: bottom;
+}
+@keyframes flap {
+  from {
+    transform: perspective(12rem) rotateX(88deg);
   }
 }
 

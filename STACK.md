@@ -10,7 +10,7 @@
 - **Database:** PostgreSQL 18 through SQLAlchemy 2.1 (async) and psycopg 3
 - **Cache:** Redis 8.8 · **Queues:** RabbitMQ 4.4 through Celery 5.7 (workers) and aio-pika (health check)
 - **AI:** Google Gemini (`gemini-4-hydrogen`) through google-genai 3.9; key is `GEMINI_API_KEY` in `.env`
-- **Frontend libraries:** Tailwind CSS 4.3, Radix UI, Motion, TanStack Query, React Router 8, react-pdf, three.js with React Three Fiber (ADR-0013), NumberFlow
+- **Frontend libraries:** Tailwind CSS 4.3, Radix UI, Motion, TanStack Query, React Router 8, react-pdf, three.js with React Three Fiber (ADR-0013); fonts B612 and Anybody (ADR-0014)
 - **Package manager:** npm (frontend); pip with hash-locked requirements from pip-tools (backend)
 - **Test frameworks:** Vitest + Testing Library + happy-dom (frontend); pytest (backend)
 

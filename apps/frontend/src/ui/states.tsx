@@ -23,7 +23,7 @@ export function LoadError({ error, onRetry, dark = false }: { error: unknown; on
 /** A problem next to the thing that caused it, such as a form that could not be saved. */
 export function Problem({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex animate-rise gap-2.5 rounded-xl bg-rose-wash px-4 py-3 text-rose-ink">
+    <p role="alert" className="flex animate-rise gap-2.5 bg-rose-wash px-4 py-3 text-rose-ink">
       <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
       <span className="wrap-anywhere">{children}</span>
     </p>

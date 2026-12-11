@@ -12,3 +12,4 @@ T1 to T4 run in a worktree at the same time as FEAT-001 and FEAT-002 (no shared 
 - [x] T4: admin portal — depends: T1 · files: apps/frontend/** · parallel: no · covers: AC8
 - [x] T5: connect to the real API, check in a browser at phone and desktop size — depends: T3, T4, FEAT-002 T3 · files: apps/frontend/** · parallel: no · covers: AC1 to AC10
 - [x] T6: richer design after the human's feedback of 2026-12-11: 3D paper scene, dark client dashboard with daily chart, richer admin pages, more motion — depends: T5 · files: apps/frontend/**, apps/backend/app/modules/invoices/router.py · parallel: no · covers: AC2, AC8, AC10
+- [x] T7: dashboard structure and own visual language after the human's feedback of 2026-12-12: left menu, panel grid, folding paper plane, split-flap totals, flight-path progress — depends: T6 · files: apps/frontend/** · parallel: no · covers: AC2, AC8, AC10

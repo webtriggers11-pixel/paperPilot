@@ -9,15 +9,6 @@ import { fileKey, INVOICES, isFinished } from './invoices'
 import { PdfPage, type Word } from './PdfPage'
 import { StageTrack } from './StageTrack'
 
-/** The glow under the paper says which stage this is, next to the words that say it too. */
-const GLOWS: Record<Invoice['status'], string> = {
-  queued: 'bg-navy-line/60',
-  checking: 'bg-blue/55',
-  extracting: 'bg-teal/70',
-  done: 'bg-teal/45',
-  failed: 'bg-rose/40',
-}
-
 const A4 = Math.SQRT2
 
 type Props = {
@@ -58,20 +49,16 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
 
   const blank = <BlankInvoice className="h-full" />
   const unreadable = (
-    <div className="grid h-full place-items-center bg-white p-6 text-center text-slate">
+    <div className="grid h-full place-items-center bg-[#fff] p-6 text-center text-slate">
       The page cannot be shown here.
     </div>
   )
   return (
     <div className="isolate flex min-h-0 flex-1 flex-col gap-5">
       <div ref={space} className="relative grid min-h-[17rem] flex-1 place-items-center sm:min-h-[24rem]">
-        <div
-          aria-hidden
-          className={`absolute -z-10 size-[70%] rounded-full blur-[90px] transition-colors duration-500 ${GLOWS[status]}`}
-        />
         <div ref={paper} className="relative" style={{ width, height }}>
           <div
-            className="absolute inset-0 overflow-hidden rounded-[3px] bg-white shadow-[0_40px_90px_-20px_rgb(0_0_0/0.85)]"
+            className="absolute inset-0 overflow-hidden bg-[#fff] text-navy shadow-[0_24px_36px_-16px_rgb(15_23_42/0.45)]"
             style={{ viewTransitionName: travelling ? 'sheet' : undefined }}
           >
             {file.data && width > 0 ? (
@@ -100,7 +87,7 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
         </div>
       </div>
 
-      <div className="relative flex min-h-11 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-mist">
+      <div className="relative flex min-h-11 flex-wrap items-center justify-center gap-x-4 gap-y-1">
           {pages > 1 && isFinished(status) && (
             <div className="flex items-center gap-1">
               <PageButton label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)}>
@@ -118,7 +105,7 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
             href={fileUrl(path)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-semibold text-white underline-offset-4 hover:text-mint hover:underline"
+            className="inline-flex min-h-11 items-center gap-2 px-2 font-bold underline-offset-4 hover:underline"
           >
             Open the PDF
             <ExternalLink aria-hidden className="size-4" />
@@ -138,7 +125,7 @@ function Light({ status, revealing }: { status: Invoice['status']; revealing: bo
     status === 'queued' ? 'animate-breathe' : isFinished(status) ? 'animate-sweep-once motion-reduce:hidden' : `animate-sweep ${PACE[status]}`
   return (
     <div aria-hidden className={`pointer-events-none absolute inset-x-[-8%] inset-y-0 ${motion}`}>
-      <div className="scan-line h-[3px] rounded-full" />
+      <div className="scan-line h-[3px]" />
     </div>
   )
 }
@@ -163,7 +150,7 @@ function PageButton({ label, ...rest }: { label: string } & React.ComponentProps
     <button
       type="button"
       aria-label={label}
-      className="grid size-11 place-items-center rounded-full text-white transition-colors hover:text-mint disabled:text-navy-line"
+      className="grid size-11 place-items-center transition-colors hover:bg-navy/10 disabled:opacity-35"
       {...rest}
     />
   )

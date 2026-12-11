@@ -5,10 +5,10 @@ import { messageFor } from '../api/messages'
 import { Button } from './Button'
 import { Problem } from './states'
 
-const OVERLAY = 'fixed inset-0 z-40 animate-fade bg-navy/70 backdrop-blur-[2px]'
+const OVERLAY = 'fixed inset-0 z-40 animate-fade bg-navy/60'
 const SHEET =
   'fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[calc(100dvh-1.5rem)] max-w-lg -translate-y-1/2 overflow-y-auto ' +
-  'rounded-2xl bg-white p-6 shadow-2xl animate-fade sm:p-8'
+  'sheet p-6 animate-fade sm:p-8'
 
 /** Radix gives the focus back only to its own trigger. These dialogs are opened from state, so they remember the opener. */
 function useReturnFocus() {
@@ -37,7 +37,7 @@ export function Dialog({ title, open, onClose, children }: DialogProps) {
             <Radix.Title className="headline text-3xl">{title}</Radix.Title>
             <Radix.Close
               aria-label="Close"
-              className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-slate hover:bg-paper hover:text-ink"
+              className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center text-slate hover:bg-ground hover:text-ink"
             >
               <X aria-hidden className="size-5" />
             </Radix.Close>

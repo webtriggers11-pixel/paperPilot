@@ -30,7 +30,7 @@ export function Tabs({ label, tabs, value, onChange }: Props) {
               <motion.span
                 layoutId={line}
                 transition={{ type: 'spring', duration: 0.3, bounce: 0.1 }}
-                className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-teal"
+                className="absolute inset-x-0 bottom-0 h-1 bg-navy"
               />
             )}
           </Radix.Trigger>

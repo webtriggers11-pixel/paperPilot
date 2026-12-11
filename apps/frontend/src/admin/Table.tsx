@@ -7,9 +7,9 @@ export function Table({ label, columns, children }: { label: string; columns: Co
   return (
     <table aria-label={label} className="w-full text-left">
       <thead>
-        <tr className="border-b border-line text-sm text-slate">
+        <tr className="border-b border-navy text-sm text-slate">
           {columns.map(({ label, className = '' }) => (
-            <th key={label} scope="col" className={`py-2.5 pr-4 font-semibold last:pr-0 ${className}`}>
+            <th key={label} scope="col" className={`pt-1 pb-2 pr-4 font-normal last:pr-0 ${className}`}>
               {label}
             </th>
           ))}
@@ -20,27 +20,19 @@ export function Table({ label, columns, children }: { label: string; columns: Co
   )
 }
 
-/** Rows come in one after the other; `index` is the place in that order. */
-export function Row({ index = 0, children }: { index?: number; children: ReactNode }) {
-  return (
-    <tr
-      className="animate-rise border-b border-line align-middle transition-colors hover:bg-white"
-      style={{ animationDelay: `${Math.min(index % 20, 10) * 0.03}s` }}
-    >
-      {children}
-    </tr>
-  )
+export function Row({ children }: { children: ReactNode }) {
+  return <tr className="border-b border-line align-middle transition-colors hover:bg-ground">{children}</tr>
 }
 
 export function Cell({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <td className={`py-3.5 pr-4 last:pr-0 ${className}`}>{children}</td>
+  return <td className={`py-2.5 pr-4 last:pr-0 ${className}`}>{children}</td>
 }
 
 /** Active or not, as a word and a filled or empty dot. */
 export function OnOff({ on, children }: { on: boolean; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-semibold whitespace-nowrap ${on ? 'text-green-ink' : 'text-rose-ink'}`}>
-      <span aria-hidden className={`size-2.5 rounded-full border-2 ${on ? 'border-green bg-green' : 'border-rose'}`} />
+    <span className={`inline-flex items-center gap-2 font-bold whitespace-nowrap ${on ? 'text-green-ink' : 'text-rose-ink'}`}>
+      <span aria-hidden className={`size-2.5 border-2 ${on ? 'border-green bg-green' : 'border-rose'}`} />
       {children}
     </span>
   )

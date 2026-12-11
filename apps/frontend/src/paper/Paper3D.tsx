@@ -1,11 +1,11 @@
 import { useReducedMotion } from 'motion/react'
-import { Component, lazy, type ReactNode, Suspense, useState } from 'react'
+import { Component, lazy, type ReactNode, type RefObject, Suspense, useState } from 'react'
 import type { SceneMode } from './PaperScene'
 
 // The sheets carry text, so their font has to be there before they are drawn.
 const PaperScene = lazy(async () => {
   const scene = import('./PaperScene')
-  await document.fonts.load('800 58px "Schibsted Grotesk Variable"').catch(() => {})
+  await document.fonts.load('700 58px B612').catch(() => {})
   return scene
 })
 
@@ -30,18 +30,25 @@ class OrFlat extends Component<{ flat: ReactNode; children: ReactNode }, { faile
   }
 }
 
-type Props = { mode?: SceneMode; progress?: number; className?: string; flat?: ReactNode }
+type Props = {
+  mode?: SceneMode
+  progress?: number
+  /** What the plane hovers over. */
+  anchor: RefObject<HTMLElement | null>
+  className?: string
+  flat?: ReactNode
+}
 
-/** Sheets of paper in space. Where that cannot be drawn, `flat` is shown instead. */
-export function Paper3D({ mode = 'rest', progress = 0, className = '', flat = null }: Props) {
+/** The invoice that folds into a plane. Where that cannot be drawn, `flat` is shown instead. */
+export function Paper3D({ mode = 'rest', progress = 0, anchor, className = '', flat = null }: Props) {
   const still = useReducedMotion() ?? false
   const [ready, setReady] = useState(false)
   if (!canDraw3D()) return flat
   return (
     <OrFlat flat={flat}>
-      <div aria-hidden className={`pointer-events-none transition-opacity duration-500 ${ready ? '' : 'opacity-0'} ${className}`}>
+      <div aria-hidden className={`pointer-events-none transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${className}`}>
         <Suspense>
-          <PaperScene mode={mode} progress={progress} still={still} onReady={() => setReady(true)} />
+          <PaperScene mode={mode} progress={progress} anchor={anchor} still={still} onReady={() => setReady(true)} />
         </Suspense>
       </div>
     </OrFlat>

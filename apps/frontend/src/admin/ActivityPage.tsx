@@ -7,6 +7,7 @@ import type { AuditEvent, Organization, Page } from '../api/types'
 import { SelectField } from '../ui/Field'
 import { dayOf, fullTime } from '../ui/format'
 import { MoreButton } from '../ui/MoreButton'
+import { PageHead } from '../ui/Panel'
 import { LoadError, LoadingRows } from '../ui/states'
 import { useTitle } from '../ui/useTitle'
 
@@ -48,8 +49,7 @@ export function ActivityPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <h1 className="headline text-4xl sm:text-5xl">Activity</h1>
+      <PageHead title="Activity">
         <div className="w-full sm:w-72">
           <SelectField
             label="Organization"
@@ -64,15 +64,16 @@ export function ActivityPage() {
             ))}
           </SelectField>
         </div>
-      </div>
+      </PageHead>
+      <div className="border border-line bg-white p-4 sm:p-6">
       {events.items?.length ? (
-        <div className="mt-8 space-y-9">
+        <div className="space-y-7">
           {[...days].map(([day, list]) => (
             <section key={day} className="grid gap-x-8 md:grid-cols-[8rem_minmax(0,1fr)]">
-              <h2 className="pb-2 font-bold md:pt-5">{day}</h2>
+              <h2 className="pb-2 font-bold md:pt-4">{day}</h2>
               <ol className="relative before:absolute before:top-6 before:bottom-6 before:left-[5.25rem] before:w-px before:bg-line">
-                {list.map((event, index) => (
-                  <Event key={event.id} {...event} index={index} />
+                {list.map((event) => (
+                  <Event key={event.id} {...event} />
                 ))}
               </ol>
             </section>
@@ -86,11 +87,12 @@ export function ActivityPage() {
       ) : (
         <LoadingRows label="Loading the activity" />
       )}
+      </div>
     </>
   )
 }
 
-function Event({ at, action, actor, organization, target_id, request_id, details, index }: AuditEvent & { index: number }) {
+function Event({ at, action, actor, organization, target_id, request_id, details }: AuditEvent) {
   const { Icon, tone } = look(action)
   const facts = [
     ...Object.entries(details).map(([key, value]) => [sentence(key), typeof value === 'string' ? value : JSON.stringify(value)]),
@@ -99,13 +101,13 @@ function Event({ at, action, actor, organization, target_id, request_id, details
     ['Request', request_id],
   ]
   return (
-    <li className="animate-rise" style={{ animationDelay: `${Math.min(index % 20, 10) * 0.03}s` }}>
+    <li>
       <details className="group">
-        <summary className="grid list-none grid-cols-[3.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl py-2.5 transition-colors hover:bg-white [&::-webkit-details-marker]:hidden">
+        <summary className="grid list-none grid-cols-[3.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 py-2 transition-colors hover:bg-ground [&::-webkit-details-marker]:hidden">
           <time dateTime={at} className="pl-2 text-sm text-slate">
             {clock.format(new Date(at))}
           </time>
-          <span aria-hidden className={`relative grid size-10 place-items-center rounded-full ring-4 ring-paper ${tone}`}>
+          <span aria-hidden className={`relative grid size-10 place-items-center ring-4 ring-white ${tone}`}>
             <Icon className="size-[1.15rem]" />
           </span>
           <span className="min-w-0">
@@ -113,7 +115,7 @@ function Event({ at, action, actor, organization, target_id, request_id, details
             {organization && <span className="wrap-anywhere"> for {organization}</span>}
             <span className="block text-sm wrap-anywhere text-slate">{actor ?? 'PaperPilot'}</span>
           </span>
-          <span aria-hidden className="pr-3 text-sm font-semibold text-teal-ink group-open:hidden">
+          <span aria-hidden className="pr-3 text-sm font-bold text-teal-ink group-open:hidden">
             Details
           </span>
         </summary>

@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
-import { motion } from 'motion/react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -14,6 +13,7 @@ import { SelectField, TextArea, TextField } from '../ui/Field'
 import { countryName } from '../ui/format'
 import { Monogram } from '../ui/Monogram'
 import { MoreButton } from '../ui/MoreButton'
+import { PageHead } from '../ui/Panel'
 import { LoadError, LoadingRows, Problem } from '../ui/states'
 import { Time } from '../ui/Time'
 import { useTitle } from '../ui/useTitle'
@@ -36,14 +36,14 @@ export function Organizations() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="headline text-4xl sm:text-5xl">Organizations</h1>
+      <PageHead title="Organizations">
         <Button onClick={() => setCreating(true)}>
           <Plus aria-hidden className="size-5" />
           New organization
         </Button>
-      </div>
-      <div className="relative mt-6 mb-4 max-w-sm">
+      </PageHead>
+      <div className="border border-line bg-white p-4 sm:p-6">
+      <div className="relative mb-5 max-w-sm">
         <Search aria-hidden className="absolute top-3.5 left-3.5 size-5 text-slate" />
         <input
           type="search"
@@ -51,7 +51,7 @@ export function Organizations() {
           placeholder="Search by name"
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-12 w-full rounded-xl border border-[#8794ab] bg-white pr-4 pl-11 placeholder:text-slate"
+          className="h-12 w-full border border-[#64748f] bg-white pr-4 pl-11 placeholder:text-slate"
         />
       </div>
       {list.items?.length ? (
@@ -67,8 +67,8 @@ export function Organizations() {
               { label: 'Created', className: 'text-right max-lg:hidden' },
             ]}
           >
-            {list.items.map((item, index) => (
-              <Row key={item.id} index={index}>
+            {list.items.map((item) => (
+              <Row key={item.id}>
                 <Cell>
                   <div className="flex items-center gap-4">
                     <Monogram id={item.id} name={item.name} />
@@ -93,13 +93,8 @@ export function Organizations() {
                 <Cell className="text-right max-md:hidden">{item.user_count}</Cell>
                 <Cell className="max-md:hidden">
                   <span className="flex items-center justify-end gap-3 tabular-nums">
-                    <span aria-hidden className="h-2 w-20 overflow-hidden rounded-full bg-line max-xl:hidden">
-                      <motion.span
-                        initial={{ width: 0 }}
-                        animate={{ width: `${(item.invoice_count / most) * 100}%` }}
-                        transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                        className="block h-full rounded-full bg-teal"
-                      />
+                    <span aria-hidden className="h-2 w-20 overflow-hidden bg-line max-xl:hidden">
+                      <span className="block h-full bg-teal" style={{ width: `${(item.invoice_count / most) * 100}%` }} />
                     </span>
                     {item.invoice_count}
                   </span>
@@ -121,6 +116,7 @@ export function Organizations() {
       ) : (
         <LoadingRows label="Loading organizations" />
       )}
+      </div>
       <Dialog title="New organization" open={creating} onClose={() => setCreating(false)}>
         <CreateForm />
       </Dialog>

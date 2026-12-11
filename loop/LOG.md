@@ -163,3 +163,10 @@ shows any removed or edited line in this file.
 - Decisions: ADR-0013
 - By: agent
 - Tags: V1:pass attempts=3
+
+## 2026-12-12 — FEAT-003 — T7 done: dashboard structure and own visual language
+- What: left menu and panel grid in both portals; flat mint and violet colours, B612 and Anybody; an invoice that folds into a paper plane while it uploads; split-flap totals; flight-path progress. Rules taken from Emil Kowalski's animation skills, Impeccable and Vercel's interface guidelines (read as references, not installed). NumberFlow and Schibsted Grotesk removed
+- Evidence: VERIFY: PASS steps=9 mode=full shuffle=off (77 backend, 44 frontend); rebuilt app clicked through in Chrome at 1440 and 375 px and with reduced motion, 61 frames per second, no console errors besides the expected 401 on the first session check
+- Decisions: ADR-0014
+- By: agent
+- Tags: V1:pass attempts=2

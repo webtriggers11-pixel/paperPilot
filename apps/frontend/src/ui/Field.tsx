@@ -1,7 +1,7 @@
 import { type ComponentProps, type ReactNode, useId } from 'react'
 
 const CONTROL =
-  'w-full rounded-xl border border-[#8794ab] bg-white px-4 text-ink transition-colors ' +
+  'w-full border border-[#64748f] bg-white px-4 text-ink transition-colors ' +
   'hover:border-slate aria-invalid:border-rose-ink'
 
 type Shared = { label: string; error?: string; hint?: string }

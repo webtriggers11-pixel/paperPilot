@@ -1,11 +1,9 @@
 import { FileUp } from 'lucide-react'
-import { motion } from 'motion/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { type FileRejection, useDropzone } from 'react-dropzone'
 import { useNavigate } from 'react-router'
 import { messageFor } from '../api/messages'
 import { Paper3D } from '../paper/Paper3D'
-import { BlankInvoice } from '../ui/BlankInvoice'
 import { Button } from '../ui/Button'
 import { fileSize } from '../ui/format'
 import { useUpload } from './invoices'
@@ -22,12 +20,13 @@ function reasonFor([first, ...others]: FileRejection[]) {
   return 'Drop one PDF at a time.'
 }
 
-/** The whole table is the drop area. A dropped invoice stays on it while its bytes travel. */
+/** The whole panel is the drop area. A dropped invoice folds itself into a plane while its bytes travel. */
 export function UploadTable({ first }: { first: boolean }) {
   const navigate = useNavigate()
   const [refused, setRefused] = useState<string | null>(null)
   const upload = useUpload((invoice) => void navigate(`/invoices/${invoice.id}`, { viewTransition: true }))
   const sending = upload.file
+  const plane = useRef<HTMLDivElement>(null)
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     accept: { 'application/pdf': ['.pdf'] },
@@ -48,109 +47,66 @@ export function UploadTable({ first }: { first: boolean }) {
   return (
     <section
       {...getRootProps({ role: 'region', 'aria-label': 'Upload an invoice' })}
-      className="relative mx-3 grid items-center gap-x-10 gap-y-8 rounded-[28px] px-2 pt-2 pb-10 text-white sm:mx-6 sm:px-4 lg:mx-8 lg:min-h-[31rem] lg:grid-cols-[1fr_1.1fr] lg:pt-0"
+      className="sky relative flex min-w-0 flex-col overflow-hidden p-5 sm:min-h-[23rem] sm:flex-row sm:p-7"
     >
-      {isDragActive && <div className="border-beam" />}
-      <div className="relative z-10 max-lg:order-last">
+      <Paper3D
+        anchor={plane}
+        mode={sending ? (upload.progress < 1 ? 'sending' : 'gone') : isDragActive ? 'open' : 'rest'}
+        progress={upload.progress}
+        className="absolute inset-0"
+      />
+      <div className="relative z-10 flex flex-col justify-between gap-6 sm:w-[54%] max-sm:order-last">
         <input {...getInputProps({ 'aria-label': 'PDF file' })} />
         {sending ? (
-          <div key="sending" className="animate-rise">
-            <h1 className="headline max-w-[12ch] text-[2.75rem] sm:text-6xl xl:text-7xl">
-              {upload.progress < 1 ? 'Uploading your invoice' : 'Almost there'}
-            </h1>
-            <p className="mt-4 line-clamp-2 max-w-xl text-lg wrap-anywhere text-mist">{sending.name}</p>
-            <p className="mt-6 flex items-baseline gap-3">
-              <span className="headline text-5xl text-mint">{Math.floor(upload.progress * 100)}%</span>
-              <span className="text-mist">of {fileSize(sending.size)} sent</span>
-            </p>
-            <Button variant="ghost" className="mt-6" onClick={upload.cancel}>
-              Cancel upload
-            </Button>
-          </div>
+          <>
+            <div>
+              <h2 className="headline text-4xl lg:text-[2.75rem] 2xl:text-[3.5rem]">
+                {upload.progress < 1 ? 'Uploading your invoice' : 'Almost there'}
+              </h2>
+              <p className="mt-3 line-clamp-2 wrap-anywhere text-slate">{sending.name}</p>
+            </div>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <p>
+                <span className="headline block text-6xl">{Math.floor(upload.progress * 100)}%</span>
+                <span className="text-slate">of {fileSize(sending.size)} sent</span>
+              </p>
+              <Button variant="quiet" onClick={upload.cancel}>
+                Cancel upload
+              </Button>
+            </div>
+          </>
         ) : (
-          <div key="ready">
-            <h1 className="headline max-w-[12ch] text-[2.75rem] sm:text-6xl xl:text-7xl">
-              {isDragActive ? 'Let go to upload' : first ? 'Drop your first invoice here' : 'Drop your next invoice here'}
-            </h1>
-            <p className="mt-4 max-w-md text-lg text-mist">One PDF, up to 10 MB. You can watch it being read.</p>
-            <div className="mt-7 flex flex-wrap items-center gap-4">
-              <Button variant="light" onClick={open} className="min-h-13 px-7 text-lg">
+          <>
+            <div>
+              <h2
+                className={`headline max-w-[11ch] text-4xl transition-[font-stretch] duration-300 ease-land lg:text-[2.75rem] 2xl:text-[3.5rem] ${isDragActive ? '[font-stretch:150%]' : ''}`}
+              >
+                {isDragActive ? 'Let go to upload' : first ? 'Drop your first invoice here' : 'Drop your next invoice here'}
+              </h2>
+              {problem && (
+                <p role="alert" className="mt-4 max-w-md animate-rise bg-rose-wash px-4 py-3 font-bold wrap-anywhere text-rose-ink">
+                  {problem}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Button onClick={open} className="min-h-13 text-lg">
                 <FileUp aria-hidden className="size-5" />
                 Choose a PDF
               </Button>
+              <p className="text-slate">One PDF, up to 10 MB</p>
             </div>
-            {problem && (
-              <p role="alert" className="mt-5 max-w-md animate-rise font-medium wrap-anywhere text-rose-glow">
-                {problem}
-              </p>
-            )}
-          </div>
+          </>
         )}
       </div>
-      <Sheets open={isDragActive} progress={sending ? upload.progress : null} />
-    </section>
-  )
-}
-
-const FAN = [
-  { rest: { x: '-34%', rotate: -11 }, open: { x: '-70%', rotate: -20 } },
-  { rest: { x: '30%', rotate: 8 }, open: { x: '66%', rotate: 17 } },
-  { rest: { x: '0%', rotate: -2 }, open: { x: '0%', y: '12%', rotate: 0 } },
-]
-
-/** Sheets on the table. They part for a file held over them; the light shows how much of it has arrived. */
-function Sheets({ open, progress }: { open: boolean; progress: number | null }) {
-  const sending = progress !== null
-  return (
-    <div
-      role={sending ? 'progressbar' : undefined}
-      aria-label={sending ? 'Upload progress' : undefined}
-      aria-valuenow={sending ? Math.floor(progress * 100) : undefined}
-      className="relative h-56 sm:h-72 lg:h-full"
-    >
-      <Paper3D
-        mode={sending ? 'sending' : open ? 'open' : 'rest'}
-        progress={progress ?? 0}
-        // Larger than its column, so no sheet is cut off by an edge one could see.
-        className="absolute -inset-x-5 -inset-y-8 lg:-top-24 lg:-right-12 lg:-bottom-10 lg:-left-40"
-        flat={<FlatSheets open={open} progress={progress} />}
+      {/* The place of the plane. While an invoice is sent, how far it is folded is how much has arrived. */}
+      <div
+        ref={plane}
+        role={sending ? 'progressbar' : undefined}
+        aria-label={sending ? 'Upload progress' : undefined}
+        aria-valuenow={sending ? Math.floor(upload.progress * 100) : undefined}
+        className="h-48 flex-1 sm:h-auto"
       />
-    </div>
-  )
-}
-
-function FlatSheets({ open, progress }: { open: boolean; progress: number | null }) {
-  const sending = progress !== null
-  return (
-    <div className="relative mx-auto h-full max-h-[23rem]">
-      <div className="relative mx-auto aspect-[1/1.35] h-full">
-        {FAN.map((pose, index) => {
-          const top = index === FAN.length - 1
-          return (
-            <motion.div
-              key={index}
-              initial={false}
-              animate={sending ? (top ? { x: 0, y: 0, rotate: 0 } : { ...pose.open, opacity: 0.25 }) : open ? pose.open : { y: 0, opacity: 1, ...pose.rest }}
-              transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
-              className="absolute inset-0 overflow-hidden rounded-[3px] shadow-[0_24px_50px_-14px_rgb(0_0_0/0.75)]"
-            >
-              <BlankInvoice className="h-full" />
-              {!top && <div className="absolute inset-0 bg-navy/35" />}
-              {top && sending && (
-                <div
-                  className="absolute inset-x-0 top-0 bg-mint/45 mix-blend-multiply transition-[height] duration-200"
-                  style={{ height: `${progress * 100}%` }}
-                />
-              )}
-            </motion.div>
-          )
-        })}
-        {sending && (
-          <div className="absolute inset-x-[-12%] transition-[top] duration-200" style={{ top: `${progress * 100}%` }}>
-            <div className="scan-line h-[3px] rounded-full" />
-          </div>
-        )}
-      </div>
-    </div>
+    </section>
   )
 }

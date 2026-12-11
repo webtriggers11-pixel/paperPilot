@@ -6,53 +6,28 @@ const INK = '#0f172a'
 const SLATE = '#526077'
 const LINE = '#dbe2ee'
 
-export type Sample = { supplier: string; number: string; total: string; accent: string; lines: [string, string][] }
+const SAMPLE = {
+  supplier: 'Harbour & Pine',
+  number: 'INV-10482',
+  total: '19,350.00',
+  accent: '#0d9488',
+  lines: [
+    ['Refrigerated transport', '9,360.00'],
+    ['Pallet storage', '4,275.00'],
+    ['Customs handling', '930.00'],
+    ['Fuel surcharge', '1,560.00'],
+  ],
+}
 
-export const SAMPLES: Sample[] = [
-  {
-    supplier: 'Harbour & Pine',
-    number: 'INV-10482',
-    total: '19,350.00',
-    accent: '#0d9488',
-    lines: [
-      ['Refrigerated transport', '9,360.00'],
-      ['Pallet storage', '4,275.00'],
-      ['Customs handling', '930.00'],
-      ['Fuel surcharge', '1,560.00'],
-    ],
-  },
-  {
-    supplier: 'Kestrel Packaging',
-    number: 'KP-7781',
-    total: '2,412.60',
-    accent: '#2563eb',
-    lines: [
-      ['Corrugated boxes', '1,480.00'],
-      ['Paper tape', '212.50'],
-      ['Delivery', '318.00'],
-    ],
-  },
-  {
-    supplier: 'Fjord Tre',
-    number: 'F-5520',
-    total: '8,904.00',
-    accent: '#7c3aed',
-    lines: [
-      ['Oak boards', '5,120.00'],
-      ['Planing', '1,310.00'],
-      ['Freight', '690.00'],
-    ],
-  },
-]
-
-/** Draws a made-up invoice, so the sheets in the scene look like paper from a real office. */
-export function invoiceTexture({ supplier, number, total, accent, lines }: Sample) {
+/** Draws a made-up invoice, so the sheet in the scene is an invoice before it is a plane. */
+export function invoiceTexture() {
+  const { supplier, number, total, accent, lines } = SAMPLE
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = HEIGHT
   const draw = canvas.getContext('2d')!
   const text = (value: string, x: number, y: number, size: number, weight = 500, color = INK, align: CanvasTextAlign = 'left') => {
-    draw.font = `${weight} ${size}px "Schibsted Grotesk Variable", Arial, sans-serif`
+    draw.font = `${weight} ${size}px B612, Arial, sans-serif`
     draw.fillStyle = color
     draw.textAlign = align
     draw.fillText(value, x, y)

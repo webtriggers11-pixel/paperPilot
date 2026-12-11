@@ -33,7 +33,7 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
   return (
     <>
       <FilterPills label="Show" options={FILTERS} value={status} onChange={setStatus} />
-      <div className="mt-3">
+      <div className="mt-5">
         {invoices.items?.length ? (
           <>
             <Table
@@ -46,10 +46,10 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                 { label: 'Uploaded', className: 'text-right max-sm:hidden' },
               ]}
             >
-              {invoices.items.map((invoice, index) => (
-                <Row key={invoice.id} index={index}>
+              {invoices.items.map((invoice) => (
+                <Row key={invoice.id}>
                   <Cell>
-                    <span className="font-semibold wrap-anywhere">{invoice.file_name}</span>
+                    <span className="font-bold wrap-anywhere">{invoice.file_name}</span>
                     {invoice.failure_reason && (
                       <span className="block max-w-prose text-sm wrap-anywhere text-rose-ink">{invoice.failure_reason}</span>
                     )}
@@ -63,9 +63,9 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                     <Cell className="max-lg:hidden">
                       <Link
                         to={`/admin/organizations/${invoice.organization.id}`}
-                        className="flex items-center gap-2.5 font-medium wrap-anywhere underline-offset-4 hover:text-teal-ink hover:underline"
+                        className="flex items-center gap-2.5 wrap-anywhere underline-offset-4 hover:text-teal-ink hover:underline"
                       >
-                        <Monogram {...invoice.organization} className="size-7 rounded-lg text-xs" />
+                        <Monogram {...invoice.organization} className="size-7 text-xs" />
                         {invoice.organization.name}
                       </Link>
                     </Cell>

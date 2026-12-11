@@ -55,16 +55,16 @@ function OneInvoice({ id }: { id: string }) {
 
   if (!invoice) {
     return (
-      <div className="grid flex-1 place-items-center text-white">
+      <div className="grid min-h-[60dvh] place-items-center">
         {query.isError ? (
           <div className="flex flex-col items-center">
-            <LoadError error={query.error} onRetry={() => void query.refetch()} dark />
-            <Link to="/invoices" className="font-semibold text-mint underline-offset-4 hover:underline">
+            <LoadError error={query.error} onRetry={() => void query.refetch()} />
+            <Link to="/invoices" className="font-bold text-teal-ink underline-offset-4 hover:underline">
               All invoices
             </Link>
           </div>
         ) : (
-          <p role="status" className="appear-late text-mist">
+          <p role="status" className="appear-late text-slate">
             Opening the invoice…
           </p>
         )}
@@ -75,25 +75,26 @@ function OneInvoice({ id }: { id: string }) {
   const { status } = invoice
   const revealing = finished && status === 'done'
   return (
-    <div className="grid flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <div className="flex flex-col gap-5 px-5 pt-3 pb-8 text-white sm:px-8 lg:sticky lg:top-0 lg:h-[calc(100dvh-5rem)] lg:min-h-[38rem] lg:pb-6 lg:pl-12">
-        <div className="flex items-start gap-3">
-          <Link
-            to="/invoices"
-            viewTransition
-            aria-label="All invoices"
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-navy-line transition-colors hover:border-mint hover:text-mint"
-          >
-            <ArrowLeft aria-hidden className="size-5" />
-          </Link>
-          <h1 className="line-clamp-2 min-w-0 pt-2 text-xl leading-snug font-bold wrap-anywhere" title={invoice.file_name}>
-            {invoice.file_name}
-          </h1>
-        </div>
+    <>
+      <div className="mb-5 flex min-h-12 items-center gap-3">
+        <Link
+          to="/invoices"
+          viewTransition
+          aria-label="All invoices"
+          className="grid size-11 shrink-0 place-items-center border border-navy bg-white transition-colors hover:bg-navy hover:text-sky"
+        >
+          <ArrowLeft aria-hidden className="size-5" />
+        </Link>
+        <h1 className="line-clamp-2 min-w-0 text-xl leading-snug font-bold wrap-anywhere" title={invoice.file_name}>
+          {invoice.file_name}
+        </h1>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
+      <div className="sky flex flex-col p-5 sm:p-7 xl:sticky xl:top-6 xl:h-[calc(100dvh-7.75rem)] xl:min-h-[36rem]">
         <ScanTable invoice={invoice} paper={paper} revealing={revealing} />
       </div>
 
-      <div className="relative rounded-t-[28px] bg-paper px-5 py-8 sm:px-10 lg:rounded-none lg:rounded-tl-[28px] lg:py-10">
+      <div className="min-w-0 border border-line bg-white px-4 py-6 sm:px-7 xl:min-h-[calc(100dvh-7.75rem)]">
         {(query.isError || query.isPaused) && waiting && (
           <div className="mb-6">
             <Problem>The connection was lost. Trying again, and your invoice goes on meanwhile.</Problem>
@@ -107,7 +108,8 @@ function OneInvoice({ id }: { id: string }) {
           <Working status={status} />
         )}
       </div>
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -122,7 +124,7 @@ function Working({ status }: { status: Invoice['status'] }) {
   return (
     <>
       <div role="status" key={status} className="animate-rise">
-        <h2 className="headline text-4xl sm:text-5xl">{title}</h2>
+        <h2 className="headline text-3xl sm:text-4xl">{title}</h2>
         <p className="mt-3 text-lg text-slate">{text}</p>
       </div>
       {/* Empty places for the values that are about to land here. */}
@@ -130,7 +132,7 @@ function Working({ status }: { status: Invoice['status'] }) {
         {['52%', '68%', '38%', '46%', '60%', '34%'].map((width, index) => (
           <div key={width} className="flex items-center justify-between border-b border-line py-5">
             <div className="flex-1 space-y-2.5">
-              <div className="h-2.5 w-24 rounded-full bg-line" />
+              <div className="h-2.5 w-24 bg-line" />
               <div
                 className={`h-5 rounded-md border-2 border-dashed ${
                   status === 'extracting' ? 'animate-breathe border-teal bg-mint-wash' : 'border-line'
@@ -161,7 +163,7 @@ function Result({ invoice, result, from }: { invoice: Invoice; result: Extractio
   return (
     <>
       <div role="status">
-        <h2 className="headline text-4xl sm:text-5xl">
+        <h2 className="headline text-3xl sm:text-4xl">
           {fields.length} {fields.length === 1 ? 'value' : 'values'} read
           {seconds ? ` in ${duration(seconds)}` : ''}
         </h2>
@@ -213,7 +215,7 @@ function Failed({ invoice }: { invoice: Invoice }) {
   return (
     <div className="animate-rise">
       <div role="status">
-        <h2 className="headline text-4xl sm:text-5xl">This invoice could not be read</h2>
+        <h2 className="headline text-3xl sm:text-4xl">This invoice could not be read</h2>
         <p className="mt-4 text-lg wrap-anywhere">{invoice.failure_reason ?? 'No reason was given.'}</p>
       </div>
       {retry.error && (
