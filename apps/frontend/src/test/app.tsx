@@ -1,8 +1,8 @@
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import App from '../App'
-import type { AdminUser, ClientUser } from '../api/types'
+import type { AdminUser, ClientUser, Invoice } from '../api/types'
 import { routes } from '../routes'
 
 export const clientUser: ClientUser = {
@@ -12,6 +12,23 @@ export const clientUser: ClientUser = {
   organization: { id: 'o-1', name: 'Meridian Foods', country: 'GB' },
 }
 export const adminUser: AdminUser = { id: 'a-1', email: 'nisha@paperpilot.example', full_name: 'Nisha Admin' }
+
+export const invoice: Invoice = {
+  id: 'i-1',
+  file_name: 'harbour-november.pdf',
+  file_size: 84_000,
+  page_count: 1,
+  status: 'queued',
+  failure_reason: null,
+  created_at: '2026-12-11T10:00:00Z',
+  checking_at: null,
+  extracting_at: null,
+  finished_at: null,
+  can_retry: false,
+  result: null,
+  prompt_version: null,
+  model: null,
+}
 
 export type Call = { method: string; path: string; search: URLSearchParams; body: unknown }
 /** JSON to answer with, a whole Response, or a function of the request that returns either. */
@@ -56,4 +73,42 @@ export function openApp(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(<App createRouter={() => router} />)
   return { address: () => router.state.location.pathname + router.state.location.search }
+}
+
+/** Replaces XMLHttpRequest with one whose upload the test moves along by hand. */
+export function stubUpload() {
+  const sent: { url: string; form: FormData; progress: (share: number) => void; answer: (response: Response) => Promise<void> }[] = []
+  class FakeXhr {
+    upload: { onprogress?: (event: object) => void } = {}
+    status = 0
+    responseText = ''
+    url = ''
+    headers = new Headers()
+    onload = () => {}
+    onabort = () => {}
+    open(_method: string, url: string) {
+      this.url = url
+    }
+    getResponseHeader(name: string) {
+      return this.headers.get(name)
+    }
+    abort() {
+      this.onabort()
+    }
+    send(form: FormData) {
+      sent.push({
+        url: this.url,
+        form,
+        progress: (share) => act(() => this.upload.onprogress?.({ lengthComputable: true, loaded: share * 100, total: 100 })),
+        answer: async (response) => {
+          this.status = response.status
+          this.headers = response.headers
+          this.responseText = await response.text()
+          await act(async () => this.onload())
+        },
+      })
+    }
+  }
+  vi.stubGlobal('XMLHttpRequest', FakeXhr)
+  return sent
 }

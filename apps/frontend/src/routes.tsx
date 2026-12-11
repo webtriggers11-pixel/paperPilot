@@ -1,5 +1,6 @@
 import { Outlet, type RouteObject } from 'react-router'
 import { Home } from './client/Home'
+import { InvoiceList } from './client/InvoiceList'
 import { Shell } from './client/Shell'
 import { SignIn } from './client/SignIn'
 import { Opening, Portal, RequireUser } from './portal/Portal'
@@ -31,7 +32,10 @@ export const routes: RouteObject[] = [
             <Shell />
           </RequireUser>
         ),
-        children: [{ path: '/', element: <Home /> }],
+        children: [
+          { path: '/', element: <Home /> },
+          { path: '/invoices', element: <InvoiceList /> },
+        ],
       },
       { path: '*', element: <NotFound home="/" /> },
     ],
