@@ -1,0 +1,37 @@
+export function fileSize(bytes: number) {
+  if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1000))} KB`
+  return `${(bytes / 1_000_000).toFixed(1)} MB`
+}
+
+/** "12 seconds", for how long something takes. */
+export function duration(seconds: number) {
+  const [value, unit] = seconds < 90 ? [Math.max(1, Math.round(seconds)), 'second'] : [Math.round(seconds / 60), 'minute']
+  return `${value} ${unit}${value === 1 ? '' : 's'}`
+}
+
+const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const full = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short' })
+
+/** "5 minutes ago" this week, the date before that. */
+export function timeAgo(iso: string, now = Date.now()) {
+  const minutes = Math.round((Date.parse(iso) - now) / 60_000)
+  if (minutes > -1) return 'just now'
+  if (minutes > -60) return relative.format(minutes, 'minute')
+  if (minutes > -24 * 60) return relative.format(Math.round(minutes / 60), 'hour')
+  if (minutes > -7 * 24 * 60) return relative.format(Math.round(minutes / (24 * 60)), 'day')
+  return day.format(new Date(iso))
+}
+
+export const fullTime = (iso: string) => full.format(new Date(iso))
+export const dayOf = (iso: string) => day.format(new Date(iso))
+
+const regions = new Intl.DisplayNames('en', { type: 'region' })
+
+export function countryName(code: string) {
+  try {
+    return regions.of(code) ?? code
+  } catch {
+    return code // not a region code at all
+  }
+}

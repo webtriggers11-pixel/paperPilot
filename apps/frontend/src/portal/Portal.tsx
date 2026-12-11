@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, ScrollRestoration, useLocation } from 'react-router'
 import { LoadError } from '../ui/states'
 import { createPortalClient, type Ended, type PortalConfig, PortalContext, useMe, usePortal } from './session'
 
@@ -12,6 +12,7 @@ export function Portal({ config, children }: { config: PortalConfig; children: R
   return (
     <QueryClientProvider client={client}>
       <PortalContext value={{ ...config, ended, setEnded }}>{children}</PortalContext>
+      <ScrollRestoration />
     </QueryClientProvider>
   )
 }
@@ -19,12 +20,12 @@ export function Portal({ config, children }: { config: PortalConfig; children: R
 /** Shows its children to a signed-in user only; everyone else goes to this portal's sign-in. */
 export function RequireUser({ children }: { children: ReactNode }) {
   const { signIn, ended } = usePortal()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const me = useMe()
   if (me.data) return children
   if (me.data === null) {
     // Come back to this page after signing in, unless the user left on purpose.
-    return <Navigate to={signIn} replace state={ended === 'signed-out' ? null : { from: pathname }} />
+    return <Navigate to={signIn} replace state={ended === 'signed-out' ? null : { from: pathname + search }} />
   }
   if (!me.isError) return <Opening />
   return (
