@@ -104,3 +104,9 @@ shows any removed or edited line in this file.
 - Evidence: loop/APPROVALS.md
 - Decisions: ADR-0007 to ADR-0011 accepted
 - By: human-approved
+
+## 2026-12-11 — FEAT-002 — plan changed to Gemini
+- What: the human chose Gemini instead of Claude; plan rewritten, so it needs a new approval
+- Evidence: n/a
+- Decisions: ADR-0012 accepted (confidence: Medium, depth: Quick check), replaces ADR-0010
+- By: human-approved

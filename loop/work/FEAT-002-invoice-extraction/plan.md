@@ -1,6 +1,6 @@
 # Plan FEAT-002 — Invoice upload and AI extraction (backend)
 
-**Derived from:** spec.md · **Approved by:** Nishant Shedage on 2026-12-11
+**Derived from:** spec.md · **Approved by:** <who> on <date>
 
 ## Technical approach
 
@@ -11,11 +11,11 @@ A new `invoices` module. Needs FEAT-001 for sessions, organizations and prompts.
 - **Retries:** only temporary errors, 4 times, exponential delay with jitter. Permanent errors (damaged PDF, refused request) fail at once.
 - **Safe repeats:** a task first checks the invoice's status and does nothing if it is finished.
 - **Publishing:** the invoice row is committed before the message is sent. If RabbitMQ is down, the invoice becomes `failed` and can be retried, and the API answers 503.
-- **Extraction (ADR-0010):** the official `anthropic` SDK with the PDF as a document block and structured output. The organization's prompt is the instruction; a fixed outer instruction sets the output format and says that text inside the invoice is data, not commands. No tools are given to the model. Model `claude-opus-5-5`, changeable with one setting. If its safety filter wrongly declines an invoice, the API's built-in fallback model answers.
+- **Extraction (ADR-0012):** Google's official `google-genai` SDK (Interactions API) with the PDF sent inline and a JSON schema for the answer, asking Google not to store the request. The organization's prompt is the instruction; a fixed outer instruction sets the output format and says that text inside the invoice is data, not commands. No tools are given to the model. Model `gemini-4-hydrogen`, changeable with one setting. The provider sits behind one small class, so it can be replaced later. The key is `GEMINI_API_KEY` in `.env`.
 - **Files (ADR-0009):** a Docker volume shared by the API and workers, named by invoice ID, never by the uploaded name.
-- **Tests:** a stand-in for Claude, so tests cost nothing. One live test is run by hand with a sample invoice.
+- **Tests:** a stand-in for Gemini, so tests cost nothing. One live test is run by hand with a sample invoice.
 
-New packages: `celery`, `anthropic`, `pypdf`, `python-multipart`.
+New packages: `celery`, `google-genai`, `pypdf`, `python-multipart`.
 
 ## Data model / contracts
 
@@ -41,12 +41,12 @@ Result: `{"fields": [{"key", "label", "value", "confidence", "reason"}], "line_i
 
 - ADR-0008: Celery on RabbitMQ quorum queues with a dead-letter queue (Medium, quick check)
 - ADR-0009: PDFs on a shared volume for now (Medium, judgment call)
-- ADR-0010: Claude reads the PDF directly (Medium, quick check)
+- ADR-0012: Gemini reads the PDF directly; replaces ADR-0010 (Medium, quick check)
 
 ## Risks
 
-- **Cost:** every extraction is billed to the Claude account. The estimate is a few US cents for a one or two page invoice; the saved token counts will show the real figure.
-- **Privacy:** invoice PDFs are sent to Anthropic. Use sample invoices until clients have agreed to that.
+- **Cost:** on Gemini's paid tier, `gemini-4-hydrogen` costs $1.50 per million input tokens and $7.50 per million output tokens. The estimate is one to two US cents for a short invoice; the saved token counts will show the real figure.
+- **Privacy:** invoice PDFs are sent to Google. On the free tier Google may use the content to improve its products, so use only sample invoices there. Real client invoices need the paid tier and the clients' agreement.
 - Confidence is the model's own estimate, not a measured accuracy.
 - A crash between saving the invoice and sending the message leaves it `queued`. Retry is therefore also allowed for invoices queued for more than 2 minutes.
-- A worker that dies during a Claude call causes a second, billed call.
+- A worker that dies during a Gemini call causes a second, billed call.

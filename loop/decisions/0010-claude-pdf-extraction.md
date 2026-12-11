@@ -1,6 +1,6 @@
 # ADR-0010: Claude reads the PDF directly and returns structured output
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0012
 **Date:** 2026-12-11 · **Deciders:** human + agent · **Work item:** FEAT-002
 
 ## Confidence
