@@ -98,3 +98,9 @@ shows any removed or edited line in this file.
 - Decisions: ADR-0007 to ADR-0011 proposed
 - Tags: size=L
 - By: agent
+
+## 2026-12-11 — FEAT-001, FEAT-002, FEAT-003 — plans approved
+- What: the human approved all three plans; FEAT-001 starts in the main tree, FEAT-003 in a separate worktree by another agent
+- Evidence: loop/APPROVALS.md
+- Decisions: ADR-0007 to ADR-0011 accepted
+- By: human-approved

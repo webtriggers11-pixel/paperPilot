@@ -1,0 +1,61 @@
+# API contract shared by FEAT-001, FEAT-002 and FEAT-003
+
+All paths start with `/api/v1`. Same origin, cookies only (HttpOnly; the browser sends them, scripts never see them).
+Errors: RFC 9457 `Problem` (see `apps/frontend/src/api/client.ts`). Times: ISO 8601 UTC strings. IDs: UUID strings.
+
+```ts
+type Page<T> = { items: T[]; total: number }          // query: ?limit=20 (max 100) &offset=0
+
+type AdminUser  = { id: string; email: string; full_name: string }
+type ClientUser = { id: string; email: string; full_name: string
+                    organization: { id: string; name: string; country: string } }
+
+type Organization = { id: string; name: string; country: string   // ISO 3166 alpha-2, e.g. "GB"
+                      status: 'active' | 'suspended'; created_at: string
+                      user_count: number; invoice_count: number }
+type User   = { id: string; email: string; full_name: string; is_active: boolean; created_at: string }
+type Prompt = { id: string; version: number; body: string; created_by: string /* full name */; created_at: string }
+type AuditEvent = { id: string; at: string; action: string        // e.g. "organization.created"
+                    actor: string | null /* email */; organization: string | null /* name */
+                    target_id: string | null; request_id: string; details: Record<string, unknown> }
+
+type InvoiceStatus = 'queued' | 'checking' | 'extracting' | 'done' | 'failed'
+type InvoiceSummary = { id: string; file_name: string; file_size: number; page_count: number | null
+                        status: InvoiceStatus; failure_reason: string | null
+                        created_at: string; finished_at: string | null }
+type Invoice = InvoiceSummary & { checking_at: string | null; extracting_at: string | null
+                                  can_retry: boolean; result: Extraction | null
+                                  prompt_version: number | null; model: string | null }
+type Extraction = {
+  fields: { key: string; label: string; value: string; confidence: number /* 0-100 */; reason: string }[]
+  line_items: { description: string; quantity: string | null; unit_price: string | null; amount: string | null }[] }
+type AdminInvoice = InvoiceSummary & { organization: { id: string; name: string }
+                                       input_tokens: number | null; output_tokens: number | null }
+```
+
+| Request | Body | Success |
+|---|---|---|
+| `POST /admin/auth/login`, `POST /client/auth/login` | `{email, password}` | 200 AdminUser / ClientUser, sets the cookie |
+| `POST /admin/auth/logout`, `POST /client/auth/logout` | none | 204 |
+| `GET /admin/auth/me`, `GET /client/auth/me` | | 200 AdminUser / ClientUser |
+| `GET /admin/organizations` | `?search=` | 200 Page\<Organization> |
+| `POST /admin/organizations` | `{name, country, prompt?}` (default prompt when left out) | 201 Organization |
+| `GET /admin/organizations/{id}` | | 200 Organization |
+| `PATCH /admin/organizations/{id}` | `{name?, country?, status?}` | 200 Organization |
+| `GET /admin/organizations/{id}/users` | | 200 Page\<User> |
+| `POST /admin/organizations/{id}/users` | `{email, full_name, password}` (12+ characters) | 201 User |
+| `PATCH /admin/users/{id}` | `{is_active}` | 200 User |
+| `GET /admin/organizations/{id}/prompts` | | 200 Page\<Prompt>, newest first |
+| `POST /admin/organizations/{id}/prompts` | `{body}` (1 to 20000 characters) | 201 Prompt |
+| `GET /admin/audit-events` | `?organization_id=` | 200 Page\<AuditEvent>, newest first |
+| `GET /admin/invoices` | `?organization_id=&status=` | 200 Page\<AdminInvoice> |
+| `GET /admin/summary` | | 200 `{organizations, users, invoices, done, failed, in_progress}` (numbers) |
+| `POST /client/invoices` | multipart, field `file` | 202 Invoice |
+| `GET /client/invoices` | `?status=` | 200 Page\<InvoiceSummary>, newest first |
+| `GET /client/invoices/{id}` | | 200 Invoice |
+| `GET /client/invoices/{id}/file` | | 200 `application/pdf` |
+| `POST /client/invoices/{id}/retry` | none | 202 Invoice |
+| `GET /client/summary` | | 200 `{total, done, failed, in_progress, average_seconds: number \| null}` |
+
+Errors to expect: 401 not signed in or wrong sign-in, 404 unknown or not yours, 409 duplicate name or email or not retryable,
+413 file over 10 MB, 415 not a PDF, 422 invalid fields (`errors[].field` like `body.email`), 429 with `Retry-After`, 503 queue down.

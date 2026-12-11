@@ -1,6 +1,6 @@
 # ADR-0008: Celery runs background jobs on RabbitMQ quorum queues with a dead-letter queue
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-11 · **Deciders:** human + agent · **Work item:** FEAT-002
 
 ## Confidence

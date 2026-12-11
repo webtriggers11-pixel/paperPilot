@@ -1,6 +1,6 @@
 # ADR-0009: Uploaded PDFs are stored on a shared Docker volume
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-11 · **Deciders:** human + agent · **Work item:** FEAT-002
 
 ## Confidence

@@ -1,6 +1,6 @@
 # ADR-0007: Sign-in uses server-side sessions in Redis
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-11 · **Deciders:** human + agent · **Work item:** FEAT-001
 
 ## Confidence

@@ -1,6 +1,6 @@
 # Plan FEAT-001 — Sign-in, organizations and prompts (backend)
 
-**Derived from:** spec.md · **Approved by:** <who> on <date>
+**Derived from:** spec.md · **Approved by:** Nishant Shedage on 2026-12-11
 
 ## Technical approach
 

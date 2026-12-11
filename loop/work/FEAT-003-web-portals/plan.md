@@ -1,6 +1,6 @@
 # Plan FEAT-003 — Client portal and admin portal (frontend)
 
-**Derived from:** spec.md · **Approved by:** <who> on <date>
+**Derived from:** spec.md · **Approved by:** Nishant Shedage on 2026-12-11
 
 ## Technical approach
 

@@ -1,6 +1,6 @@
 # FEAT-003 — Client portal and admin portal (frontend)
 
-**Status:** triaged · **Priority:** P1 · **Owner:** human · **Opened:** 2026-12-11
+**Status:** planned · **Priority:** P1 · **Owner:** human · **Opened:** 2026-12-11
 
 ## Problem / Why
 

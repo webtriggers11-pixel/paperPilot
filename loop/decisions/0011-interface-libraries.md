@@ -1,6 +1,6 @@
 # ADR-0011: The interface uses TanStack Query, Motion, Tailwind, Radix and selected Magic UI effects
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-11 · **Deciders:** human + agent · **Work item:** FEAT-003
 
 ## Confidence
