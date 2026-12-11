@@ -2,7 +2,7 @@ import { Check, LogOut } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { toast } from 'sonner'
 import { messageFor } from '../api/messages'
-import { setTheme, THEMES, type ThemeId, useTheme } from '../ui/theme'
+import { MODES, type ModeId, setMode, setTheme, THEMES, type ThemeId, useTheme } from '../ui/theme'
 import { useSignOut } from './session'
 
 const initials = (name: string) =>
@@ -15,7 +15,7 @@ const initials = (name: string) =>
 
 export function UserMenu({ name, email, place }: { name: string; email: string; place?: string }) {
   const signOut = useSignOut()
-  const theme = useTheme()
+  const { theme, choice } = useTheme()
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
@@ -59,6 +59,20 @@ export function UserMenu({ name, email, place }: { name: string; email: string; 
                 <DropdownMenu.ItemIndicator>
                   <Check aria-hidden className="size-4" />
                 </DropdownMenu.ItemIndicator>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
+          <DropdownMenu.Label className="px-3 pt-2 pb-1 text-sm text-slate">Light or dark</DropdownMenu.Label>
+          <DropdownMenu.RadioGroup value={choice} onValueChange={(id) => setMode(id as ModeId)} className="grid grid-cols-3 gap-1 px-2 pb-1">
+            {MODES.map(({ id, name }) => (
+              <DropdownMenu.RadioItem
+                key={id}
+                value={id}
+                onSelect={(event) => event.preventDefault()}
+                className="grid min-h-11 cursor-pointer place-items-center border border-line px-1 text-center text-sm font-bold outline-none data-highlighted:bg-ground data-[state=checked]:border-navy data-[state=checked]:bg-navy data-[state=checked]:text-white"
+              >
+                {id === 'system' ? 'Device' : name}
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>

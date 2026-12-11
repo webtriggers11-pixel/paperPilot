@@ -1,4 +1,4 @@
-const LOOKS = ['bg-[#0f766e]', 'bg-[#6d28d9]', 'bg-[#1d4ed8]', 'bg-navy']
+const LOOKS = ['bg-[#0f766e]', 'bg-[#6d28d9]', 'bg-[#1d4ed8]', 'bg-[#334155]']
 
 /** The first letters of an organization on a colour that always stays the same for its ID. */
 export function Monogram({ id, name, className = 'size-10 text-sm' }: { id: string; name: string; className?: string }) {

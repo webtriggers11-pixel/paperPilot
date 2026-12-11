@@ -110,7 +110,7 @@ function Invoice({ mode, progress, still, anchor }: Omit<Props, 'onReady'>) {
 const CIRCUITS: { points: [number, number, number][]; seconds: number; start: number; size: number; color: string }[] = [
   { points: [[-1.3, -0.5, 0], [-0.3, -0.1, 0.5], [0.5, 0.75, 0.2], [1.4, 0.5, 0], [1.5, 1.5, -0.4], [-1.4, 1.5, -0.4]], seconds: 17, start: 0.02, size: 0.5, color: 'hero-ink' },
   { points: [[1.35, -0.2, 0], [0.75, -0.75, 0.4], [0.1, -0.55, 0.2], [-0.5, -1.5, 0], [1.5, -1.6, 0]], seconds: 14, start: 0.12, size: 0.42, color: 'teal' },
-  { points: [[-1.4, 0.9, 0], [-0.4, 0.78, 0.2], [0.3, 0.3, 0.1], [1.4, -0.65, 0], [1.6, -1.6, 0], [-1.6, -1.6, 0]], seconds: 21, start: 0.2, size: 0.36, color: 'white' },
+  { points: [[-1.4, 0.9, 0], [-0.4, 0.78, 0.2], [0.3, 0.3, 0.1], [1.4, -0.65, 0], [1.6, -1.6, 0], [-1.6, -1.6, 0]], seconds: 21, start: 0.2, size: 0.36, color: 'accent' },
 ]
 
 function Traffic({ points, seconds, start, size, color }: (typeof CIRCUITS)[number]) {

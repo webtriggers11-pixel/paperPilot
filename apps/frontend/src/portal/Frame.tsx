@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '../ui/Logo'
+import { ModeSwitch } from '../ui/ModeSwitch'
 import { NavCell } from './NavCell'
 import { PageMain, SkipLink } from './PageMain'
 import { UserMenu } from './UserMenu'
@@ -32,16 +33,17 @@ export function Frame({ home, links, user, place, children }: Props) {
             </NavCell>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-3 px-4 sm:px-6 lg:ml-0 lg:border-t lg:border-line lg:py-4">
+        <div className="ml-auto flex items-center gap-2.5 px-4 sm:px-6 lg:ml-0 lg:border-t lg:border-line lg:px-4 lg:py-4">
           <UserMenu name={user.full_name} email={user.email} place={place} />
-          <div className="min-w-0 text-sm max-lg:hidden">
+          <div className="min-w-0 flex-1 text-sm max-lg:hidden">
             <p className="truncate font-bold">{user.full_name}</p>
             <p className="truncate text-slate">{place}</p>
           </div>
+          <ModeSwitch />
         </div>
       </header>
       <PageMain className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6 fit:overflow-y-auto">
-        <div className="mx-auto max-w-[96rem]">{children}</div>
+        <div className="mx-auto max-w-[96rem] fit:flex fit:h-full fit:flex-col">{children}</div>
       </PageMain>
     </div>
   )

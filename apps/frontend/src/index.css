@@ -21,24 +21,24 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* The scheme: the menu (rail), the upload area (hero), the main action (accent). Overridden per [data-theme]. */
-  --color-rail: #0b1b2b;
-  --color-rail-ink: #e8eef6;
-  --color-rail-quiet: #a3b3c8;
-  --color-rail-line: #213347;
-  --color-mark: #134e4a;
-  --color-mark-ink: #ccfbf1;
-  --color-hero: #0f3d3e;
-  --color-hero-ink: #f0fdfa;
-  --color-hero-quiet: #a7d3cd;
+  /* The scheme: the menu (rail), the upload area (hero), the main action (accent). Harbour light; the rest below. */
+  --color-rail: #12303a;
+  --color-rail-ink: #e7f3f1;
+  --color-rail-quiet: #9dbdbd;
+  --color-rail-line: #22434d;
+  --color-mark: #1d4c52;
+  --color-mark-ink: #a7f3e4;
+  --color-hero: #cfeee7;
+  --color-hero-2: #e9f6f2;
+  --color-hero-ink: #0b3b3a;
+  --color-hero-quiet: #3c6461;
   --color-accent: #0f766e;
   --color-accent-ink: #fff;
-  --color-board: #0f172a;
-  --color-ground: #f2f5f8; /* the page behind the panels */
+  --color-board: #12303a;
+  --color-ground: #f3f6f6; /* the page behind the panels */
 
   /* The board */
   --color-navy: #0f172a;
-  --color-navy-raised: #1a2540;
   --color-navy-line: #33415f;
   --color-mist: #b3bfd4; /* quiet text on navy */
 
@@ -58,7 +58,7 @@
   --color-violet: #7c3aed;
   --color-violet-wash: #f1eafe;
   --color-violet-glow: #c9b6fd;
-  --color-blue: #2563eb;
+  --color-blue: #1d4ed8;
   --color-blue-wash: #e6eefe;
   --color-blue-glow: #a5c6ff;
   --color-green: #16a34a;
@@ -157,6 +157,7 @@
 @layer base {
   html {
     color-scheme: light;
+    transition: background-color 0.2s;
     background: var(--color-ground);
     scrollbar-gutter: stable;
   }
@@ -204,37 +205,169 @@
   line-height: 0.98;
 }
 
-/* Paper: light, with indigo. Ember: warm stone and orange. Harbour is the default above. */
+/* Keeps the page's own shades, so a sheet inside a coloured area can return to them. */
+:root {
+  --page-slate: var(--color-slate);
+  --page-line: var(--color-line);
+  --page-teal-ink: var(--color-teal-ink);
+  --page-accent: var(--color-accent);
+  --page-accent-ink: var(--color-accent-ink);
+}
+
+/* Light, spelled out, so a preview can show it inside a dark page. Must match @theme (checked by theme.test.ts). */
+[data-mode='light'] {
+  color-scheme: light;
+  --color-white: #fff;
+  --color-paper: #f6f8fc;
+  --color-ground: #f3f6f6;
+  --color-ink: #0f172a;
+  --color-navy: #0f172a;
+  --color-slate: #526077;
+  --color-line: #cfd8e6;
+  --color-mist: #b3bfd4;
+  --color-teal: #0d9488;
+  --color-teal-ink: #0f766e;
+  --color-mint-wash: #e6fbf7;
+  --color-violet: #7c3aed;
+  --color-violet-wash: #f1eafe;
+  --color-blue: #1d4ed8;
+  --color-blue-wash: #e6eefe;
+  --color-green-ink: #137a39;
+  --color-green-wash: #e4f7ea;
+  --color-rose: #e11d48;
+  --color-rose-ink: #be123c;
+  --color-rose-wash: #fdeaee;
+  --color-rail: #12303a;
+  --color-rail-ink: #e7f3f1;
+  --color-rail-quiet: #9dbdbd;
+  --color-rail-line: #22434d;
+  --color-mark: #1d4c52;
+  --color-mark-ink: #a7f3e4;
+  --color-hero: #cfeee7;
+  --color-hero-2: #e9f6f2;
+  --color-hero-ink: #0b3b3a;
+  --color-hero-quiet: #3c6461;
+  --color-accent: #0f766e;
+  --color-accent-ink: #fff;
+  --color-board: #12303a;
+}
+
 [data-theme='paper'] {
   --color-rail: #fff;
-  --color-rail-ink: #0f172a;
-  --color-rail-quiet: #5b6678;
-  --color-rail-line: #e3e7ee;
-  --color-mark: #eef0ff;
-  --color-mark-ink: #3730a3;
-  --color-hero: #e0e7ff;
-  --color-hero-ink: #1e1b4b;
-  --color-hero-quiet: #4a4d7c;
-  --color-accent: #4338ca;
-  --color-board: #1e1b4b;
-  --color-ground: #f5f6fb;
-  --color-teal: #4f46e5;
+  --color-rail-ink: #1e1b4b;
+  --color-rail-quiet: #5f6280;
+  --color-rail-line: #e6e6f2;
+  --color-mark: #ecebfe;
+  --color-mark-ink: #3f37c9;
+  --color-hero: #e3e4fb;
+  --color-hero-2: #f3f1fd;
+  --color-hero-ink: #23205a;
+  --color-hero-quiet: #555a8a;
+  --color-accent: #4f46e5;
+  --color-board: #1f1d4a;
+  --color-ground: #f6f6fb;
+  --color-teal: #6366f1;
   --color-teal-ink: #4338ca;
 }
 [data-theme='ember'] {
-  --color-rail: #1c1917;
-  --color-rail-ink: #fafaf9;
-  --color-rail-quiet: #b5aea8;
-  --color-rail-line: #35302c;
-  --color-mark: #f97316;
-  --color-mark-ink: #1c1917;
-  --color-hero: #fed7aa;
-  --color-hero-ink: #431407;
-  --color-hero-quiet: #7c2d12;
+  --color-rail: #241d19;
+  --color-rail-ink: #f6efe9;
+  --color-rail-quiet: #b9ab9f;
+  --color-rail-line: #3a302a;
+  --color-mark: #45301f;
+  --color-mark-ink: #fdba74;
+  --color-hero: #fde3cf;
+  --color-hero-2: #fbf0e6;
+  --color-hero-ink: #4a1d0c;
+  --color-hero-quiet: #84452a;
   --color-accent: #c2410c;
-  --color-board: #1c1917;
-  --color-ground: #f8f6f4;
-  --color-teal-ink: #0f766e;
+  --color-board: #241d19;
+  --color-ground: #f9f6f3;
+}
+
+/* Dark: the same page by night. Paper colours turn into their counterparts; "navy" stays the strongest ink. */
+[data-mode='dark'] {
+  color-scheme: dark;
+  --color-white: #121a1f;
+  --color-paper: #0c1316;
+  --color-ground: #0b1114;
+  --color-ink: #e4ecee;
+  --color-navy: #e4ecee;
+  --color-slate: #93a7ab;
+  --color-line: #233238;
+  --color-mist: #93a7ab;
+  --color-teal: #2dd4bf;
+  --color-teal-ink: #5eead4;
+  --color-mint-wash: #12302f;
+  --color-violet: #c4b5fd;
+  --color-violet-wash: #2a2350;
+  --color-blue: #a5c6ff;
+  --color-blue-wash: #172d57;
+  --color-green-ink: #86efac;
+  --color-green-wash: #11342a;
+  --color-rose: #fb7185;
+  --color-rose-ink: #fda4af;
+  --color-rose-wash: #431a28;
+
+  --color-rail: #0a1012;
+  --color-rail-ink: #dcebea;
+  --color-rail-quiet: #8aa3a6;
+  --color-rail-line: #1a282c;
+  --color-mark: #133a3b;
+  --color-mark-ink: #7ee8d6;
+  --color-hero: #0f3236;
+  --color-hero-2: #0d2427;
+  --color-hero-ink: #e6faf6;
+  --color-hero-quiet: #9cc9c3;
+  --color-accent: #2dd4bf;
+  --color-accent-ink: #042321;
+  --color-board: #0d1a1d;
+}
+[data-mode='dark'][data-theme='paper'] {
+  --color-white: #161727;
+  --color-paper: #10111d;
+  --color-ground: #0e0f1a;
+  --color-ink: #e7e7f6;
+  --color-navy: #e7e7f6;
+  --color-slate: #9da0c2;
+  --color-line: #272943;
+  --color-teal: #818cf8;
+  --color-teal-ink: #a5b4fc;
+  --color-rail: #121322;
+  --color-rail-ink: #e2e3f5;
+  --color-rail-quiet: #9496b8;
+  --color-rail-line: #23253d;
+  --color-mark: #27255c;
+  --color-mark-ink: #c7c4ff;
+  --color-hero: #23215a;
+  --color-hero-2: #191838;
+  --color-hero-ink: #ecebff;
+  --color-hero-quiet: #aeb0dc;
+  --color-accent: #818cf8;
+  --color-accent-ink: #12112e;
+  --color-board: #141530;
+}
+[data-mode='dark'][data-theme='ember'] {
+  --color-white: #1d1815;
+  --color-paper: #16120f;
+  --color-ground: #14100e;
+  --color-ink: #f3ebe4;
+  --color-navy: #f3ebe4;
+  --color-slate: #ad9f92;
+  --color-line: #352b25;
+  --color-rail: #100c0a;
+  --color-rail-ink: #efe6de;
+  --color-rail-quiet: #a39587;
+  --color-rail-line: #2a221d;
+  --color-mark: #40261a;
+  --color-mark-ink: #fdba74;
+  --color-hero: #3d2315;
+  --color-hero-2: #261811;
+  --color-hero-ink: #ffeadb;
+  --color-hero-quiet: #d6a98c;
+  --color-accent: #fb923c;
+  --color-accent-ink: #2a1206;
+  --color-board: #19130f;
 }
 
 /* The menu and the upload area carry the scheme's colour; text on them takes its shades from it. */
@@ -245,7 +378,7 @@
   --color-line: var(--color-rail-line);
 }
 .hero {
-  background: var(--color-hero);
+  background: linear-gradient(150deg, var(--color-hero), var(--color-hero-2));
   color: var(--color-hero-ink);
   --color-slate: var(--color-hero-quiet);
   --color-line: color-mix(in srgb, var(--color-hero-ink) 28%, transparent);
@@ -254,17 +387,21 @@
   --color-accent-ink: var(--color-hero);
 }
 .sheet {
-  --color-slate: #526077;
-  --color-line: #cfd8e6;
-  background: #fff;
-  color: var(--color-navy);
+  --color-slate: var(--page-slate);
+  --color-line: var(--page-line);
+  --color-teal-ink: var(--page-teal-ink);
+  --color-accent: var(--page-accent);
+  --color-accent-ink: var(--page-accent-ink);
+  background: var(--color-white);
+  color: var(--color-ink);
 }
 
 /* A large enough window shows a dashboard whole: the page stands still and long lists scroll in their panel. */
 @custom-variant fit (@media (min-width: 64rem) and (min-height: 40rem));
 @utility fill {
   @media (min-width: 64rem) and (min-height: 40rem) {
-    height: calc(100dvh - 7.25rem);
+    flex: 1 1 0;
+    min-height: 0;
   }
 }
 
@@ -328,7 +465,7 @@
   mix-blend-mode: multiply;
 }
 @utility scan-line {
-  background: var(--color-navy);
+  background: #0f172a;
 }
 
 /* Shown only when the wait is long enough to notice. */

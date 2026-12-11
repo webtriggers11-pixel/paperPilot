@@ -5,7 +5,7 @@ import { messageFor } from '../api/messages'
 import { Button } from './Button'
 import { Problem } from './states'
 
-const OVERLAY = 'fixed inset-0 z-40 animate-fade bg-navy/60'
+const OVERLAY = 'fixed inset-0 z-40 animate-fade bg-[#05080d]/65'
 const SHEET =
   'fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[calc(100dvh-1.5rem)] max-w-lg -translate-y-1/2 overflow-y-auto ' +
   'sheet p-6 animate-fade sm:p-8'

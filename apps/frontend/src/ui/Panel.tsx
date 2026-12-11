@@ -15,10 +15,13 @@ export function Panel({ title, action, className = '', children }: { title: stri
 }
 
 /** The top of every page: what it is, and the one thing to do from here. */
-export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHead({ title, note, children }: { title: string; note?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mb-5 flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-4">
-      <h1 className="headline text-3xl sm:text-4xl">{title}</h1>
+    <div className="mb-5 flex min-h-12 flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div>
+        <h1 className="headline text-3xl sm:text-4xl">{title}</h1>
+        {note && <p className="mt-1.5 text-slate">{note}</p>}
+      </div>
       {children}
     </div>
   )

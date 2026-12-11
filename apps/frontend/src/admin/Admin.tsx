@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import { Portal, RequireUser } from '../portal/Portal'
 import { NotFound } from '../ui/NotFound'
@@ -7,6 +8,9 @@ import { OrganizationPage } from './OrganizationPage'
 import { Organizations } from './Organizations'
 import { Overview } from './Overview'
 import { AdminShell } from './Shell'
+
+// Only people working on the look open it, so it loads on its own.
+const DesignSystem = lazy(async () => ({ default: (await import('./DesignSystem')).DesignSystem }))
 
 const admin = { api: '/admin', home: '/admin', signIn: '/admin/login' }
 
@@ -26,6 +30,11 @@ export function Admin() {
           <Route path="organizations" element={<Organizations />} />
           <Route path="organizations/:id" element={<OrganizationPage />} />
           <Route path="activity" element={<ActivityPage />} />
+          <Route path="design-system" element={
+              <Suspense>
+                <DesignSystem />
+              </Suspense>
+            } />
         </Route>
         <Route path="*" element={<NotFound home="/admin" />} />
       </Routes>

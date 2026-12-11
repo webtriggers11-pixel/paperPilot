@@ -58,7 +58,7 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
       <div ref={space} className="relative grid min-h-[17rem] flex-1 place-items-center sm:min-h-[24rem]">
         <div ref={paper} className="relative" style={{ width, height }}>
           <div
-            className="absolute inset-0 overflow-hidden bg-[#fff] text-navy shadow-[0_24px_36px_-16px_rgb(15_23_42/0.45)]"
+            className="absolute inset-0 overflow-hidden bg-[#fff] text-[#0f172a] shadow-[0_24px_36px_-16px_rgb(15_23_42/0.45)]"
             style={{ viewTransitionName: travelling ? 'sheet' : undefined }}
           >
             {file.data && width > 0 ? (
@@ -77,7 +77,7 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
             ) : (
               blank
             )}
-            {status === 'queued' && <div aria-hidden className="absolute inset-0 animate-fade bg-navy/25" />}
+            {status === 'queued' && <div aria-hidden className="absolute inset-0 animate-fade bg-[#0f172a]/25" />}
             {!isFinished(status) && status !== 'queued' && (
               <div aria-hidden className={`scan-tint absolute inset-x-0 -top-1/2 h-full animate-sweep ${PACE[status]}`} />
             )}

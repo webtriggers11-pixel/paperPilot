@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Braces, FileUp, type LucideIcon, ScanLine } from 'lucide-react'
 import { Link } from 'react-router'
 import { get } from '../api/client'
-import type { ClientSummary } from '../api/types'
+import { useMe } from '../portal/session'
+import type { ClientSummary, ClientUser } from '../api/types'
 import { DayChart } from '../ui/DayChart'
 import { Flaps } from '../ui/Flaps'
 import { duration } from '../ui/format'
@@ -22,11 +23,12 @@ export function Home() {
   })
   const recent = useInvoices()
   const first = summary.data?.total === 0
+  const { data: user } = useMe<ClientUser>()
 
   return (
     <>
-      <PageHead title="Dashboard" />
-      <div className="fill grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)] lg:gap-5 fit:grid-rows-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <PageHead title="Dashboard" note={user && greeting(user.full_name)} />
+      <div className="fill grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)] lg:gap-5 fit:grid-rows-[minmax(min-content,1fr)_minmax(14rem,1.15fr)]">
         <UploadTable first={first} />
         {first ? (
           <Panel title="What happens to your first invoice">
@@ -119,4 +121,12 @@ function Steps() {
       ))}
     </ol>
   )
+}
+
+/** "Good morning, Demo. Saturday 12 December." in the person's own time. */
+function greeting(name: string, now = new Date()) {
+  const hour = now.getHours()
+  const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const day = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  return `${part}, ${name.split(' ')[0]}. ${day}.`
 }

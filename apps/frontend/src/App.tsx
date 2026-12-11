@@ -14,10 +14,10 @@ export default function App({ createRouter }: { createRouter: () => ReturnType<t
         position="bottom-right"
         toastOptions={{
           style: {
-            background: '#0f172a',
+            background: 'var(--color-board)',
             color: '#fff',
-            border: '1px solid #33415f',
-            borderRadius: '14px',
+            border: '1px solid rgb(255 255 255 / 0.12)',
+            borderRadius: 0,
             fontFamily: 'inherit',
             fontSize: '1rem',
           },

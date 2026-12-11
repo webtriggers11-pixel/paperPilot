@@ -43,14 +43,14 @@ type Props = {
 /** The invoice that folds into a plane. Where that cannot be drawn, `flat` is shown instead. */
 export function Paper3D({ mode = 'rest', progress = 0, anchor, className = '', flat = null }: Props) {
   const still = useReducedMotion() ?? false
-  const theme = useTheme()
+  const { key } = useTheme()
   const [ready, setReady] = useState(false)
   if (!canDraw3D()) return flat
   return (
     <OrFlat flat={flat}>
       <div aria-hidden className={`pointer-events-none transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${className}`}>
         <Suspense>
-          <PaperScene key={theme} mode={mode} progress={progress} anchor={anchor} still={still} onReady={() => setReady(true)} />
+          <PaperScene key={key} mode={mode} progress={progress} anchor={anchor} still={still} onReady={() => setReady(true)} />
         </Suspense>
       </div>
     </OrFlat>

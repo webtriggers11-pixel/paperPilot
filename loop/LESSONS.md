@@ -34,3 +34,10 @@ Entry format (`check_loop.py` validates it):
 - **Rule:** stop and restart the real service and check `/api/v1/health/ready` returns to 200; use `connect_robust` for RabbitMQ
 - **Source:** CHORE-001, outage test found the API never reconnected to RabbitMQ while all unit tests passed (2026-12-11)
 - **Hits:** 1 (2026-12-11)
+
+## L-002 — Use colour roles, never a fixed colour, in components
+- **Status:** active
+- **Trigger:** writing a class or style with a colour in `apps/frontend`
+- **Rule:** use a role (`bg-white`, `text-ink`, `text-slate`, `bg-accent`...) — a fixed hex like `text-[#fff]` or `bg-navy` as a fill breaks dark mode; fixed colours only for documents and pictures
+- **Source:** FEAT-003 T9, white text on a light badge and button in dark mode (2026-12-12)
+- **Hits:** 1 (2026-12-12)

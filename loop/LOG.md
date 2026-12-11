@@ -176,3 +176,10 @@ shows any removed or edited line in this file.
 - Evidence: VERIFY: PASS steps=9 mode=full shuffle=off; checked in the human's Chrome at 1440x812: dashboard, invoices, admin overview, organizations and activity all scroll 0 px
 - By: agent
 - Tags: V1:pass attempts=1
+
+## 2026-12-12 — FEAT-003 — T9 done: light and dark mode, design system, no unwanted scrolling
+- What: three schemes (Harbour, Paper, Ember) each in light and dark plus "Device"; sun/moon switch in the menu and on sign-in, colour changes cross-fade; living design system at /admin/design-system and apps/frontend/DESIGN.md generated from the stylesheet; dashboard greeting; dashboards fill the space under their header so a taller header or a short window never cuts a panel
+- Evidence: VERIFY: PASS steps=9 mode=full shuffle=off (77 backend, 46 frontend); every page at 1440x900 and 1280x720 in light and dark scrolls 0 px with no sideways overflow, at 390x844 only downwards; lowest text contrast 4.85:1 over all six combinations
+- Decisions: ADR-0015; lesson L-002
+- By: agent
+- Tags: V1:pass attempts=3

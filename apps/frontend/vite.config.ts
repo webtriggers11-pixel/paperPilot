@@ -57,5 +57,7 @@ export default defineConfig(({ mode }) => ({
     setupFiles: './src/test-setup.ts',
     restoreMocks: true,
     unstubGlobals: true,
+    // The colour test reads the stylesheet as text; other CSS stays out of tests.
+    css: { include: [/index\.css/] },
   },
 }))

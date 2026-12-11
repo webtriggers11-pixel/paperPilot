@@ -1,6 +1,7 @@
 import { type ReactNode, useRef } from 'react'
 import { Paper3D } from '../paper/Paper3D'
 import { Logo } from '../ui/Logo'
+import { ModeSwitch } from '../ui/ModeSwitch'
 import { useTitle } from '../ui/useTitle'
 import { SignInForm } from './SignInForm'
 
@@ -22,7 +23,10 @@ export function SignInSky({ title, claim, className = '', children }: Props) {
           <div ref={spot} className="h-48 sm:h-64 lg:h-auto lg:flex-1" />
           <p className="headline max-w-[13ch] text-4xl text-balance sm:text-5xl lg:text-[clamp(3rem,5vw,5.5rem)]">{claim}</p>
         </div>
-        <main className="sheet flex flex-col justify-center px-5 py-10 sm:px-12">
+        <main className="sheet relative flex flex-col justify-center px-5 py-10 sm:px-12">
+          <div className="absolute top-4 right-4 sm:top-5 sm:right-5">
+            <ModeSwitch />
+          </div>
           <div className="mx-auto w-full max-w-sm">
             <h1 className="headline mb-8 text-4xl">{title}</h1>
             <SignInForm />
