@@ -14,7 +14,7 @@
 | _example: FEAT-001_ | _User login_ | _done_ | _P1_ | _2026-07-03_ | _2026-07-05_ | _loop/work/FEAT-001-user-login/_ | _ADR-0004_ |
 | CHORE-001 | Restore loop machinery and bootstrap the project | in-review | P1 | 2026-12-11 | — | loop/work/CHORE-001-bootstrap/ | ADR-0002 to ADR-0006 |
 | FEAT-001 | Sign-in, organizations and prompts (backend) | in-review | P1 | 2026-12-11 | — | loop/work/FEAT-001-auth-organizations/ | ADR-0007 |
-| FEAT-002 | Invoice upload and AI extraction (backend) | specced | P1 | 2026-12-11 | — | loop/work/FEAT-002-invoice-extraction/ | ADR-0008, ADR-0009, ADR-0012 |
+| FEAT-002 | Invoice upload and AI extraction (backend) | in-progress | P1 | 2026-12-11 | — | loop/work/FEAT-002-invoice-extraction/ | ADR-0008, ADR-0009, ADR-0012 |
 | FEAT-003 | Client portal and admin portal (frontend) | in-progress | P1 | 2026-12-11 | — | loop/work/FEAT-003-web-portals/ | ADR-0011 |
 
 ## Priority scale

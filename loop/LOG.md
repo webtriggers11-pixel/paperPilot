@@ -117,3 +117,16 @@ shows any removed or edited line in this file.
 - Decisions: none
 - Tags: V1:pass attempts=3
 - By: agent
+
+## 2026-12-11 — FEAT-003 — sign-ins and portal shells merged
+- What: T1 from the frontend agent merged and deployed against the real sign-in API
+- Evidence: verify.sh PASS steps=9 (46 backend, 12 frontend); both sign-ins answer 200 through port 3100
+- Decisions: none
+- Tags: V1:pass attempts=1
+- By: agent
+
+## 2026-12-11 — FEAT-002 — Gemini plan approved, started
+- What: the human approved the changed plan
+- Evidence: loop/APPROVALS.md
+- Decisions: none
+- By: human-approved

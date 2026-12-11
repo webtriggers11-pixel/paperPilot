@@ -1,6 +1,6 @@
 # FEAT-002 — Invoice upload and AI extraction (backend)
 
-**Status:** specced · **Priority:** P1 · **Owner:** human · **Opened:** 2026-12-11
+**Status:** in-progress · **Priority:** P1 · **Owner:** human · **Opened:** 2026-12-11
 
 ## Problem / Why
 
