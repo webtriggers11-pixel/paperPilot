@@ -137,3 +137,22 @@ shows any removed or edited line in this file.
 - Decisions: none
 - Tags: V1:pass attempts=4
 - By: agent
+
+## 2026-12-11 — FEAT-003 — portals finished, waiting for review
+- What: T2 to T4 from the frontend agent merged; T5 checked against the real API in Chrome at 1440 and 375 px
+- Evidence: verify.sh PASS steps=9 (76 backend, 40 frontend); upload, scan, result, JSON and admin pages worked with no script errors. V2 not run: reviewer agents are off
+- Decisions: none
+- Tags: V1:pass attempts=1
+- By: agent
+
+## 2026-12-11 — FEAT-002 — outage tests passed, live Gemini test open
+- What: T4 partly done. Killed worker, RabbitMQ stop, PostgreSQL stop and exhausted retries tested on the running stack with a local stand-in for Gemini. My test invoices were deleted afterwards
+- Evidence: killed and interrupted jobs finished; after 5 tries the message was in invoice.dead and the invoice failed; upload during the RabbitMQ stop gave 503 and could be retried
+- Decisions: none
+- By: agent
+
+## 2026-12-11 — BUG-001 — opened
+- What: v3.sh always fails at the hook tests, because VERIFY_SHUFFLE reaches their fixtures
+- Evidence: VERIFY_SHUFFLE=1 test_hooks.py gives HOOKS: FAIL failures=3
+- Decisions: none
+- By: agent

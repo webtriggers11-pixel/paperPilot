@@ -6,28 +6,30 @@
 ## Last session
 
 - **Date:** 2026-12-11
-- **Goal:** set up frontend, backend, PostgreSQL, Redis and RabbitMQ
-- **Result:** partial — everything runs; CHORE-001 is in-review because the human postponed the reviewer agents
+- **Goal:** sign-in, organizations, invoice extraction, client and admin portals
+- **Result:** partial — everything runs together; no real Gemini call has been made, and no review has run
 
 ## Verification evidence
 
-- `VERIFY: PASS steps=9 mode=full` before the RabbitMQ reconnect fix, `VERIFY: PASS steps=7 mode=quick` after it (14 backend, 5 frontend tests)
-- All five containers healthy; `/api/v1/health/ready` went 200, 503, 200 across a RabbitMQ stop and start
+- `VERIFY: PASS steps=9 mode=full` (76 backend, 40 frontend tests)
+- Running stack, with a local stand-in for Gemini: upload to result; worker killed mid-job; retries into `invoice.dead`; RabbitMQ and PostgreSQL stopped and started
+- Real Chrome at 1440 and 375 px against the real API: sign-ins, upload, scan, result, JSON, admin pages
 
 ## Unverified assumptions
 
+- Gemini accepts our JSON schema, and its accuracy and cost on real invoices
+- V2 has not run for any item (reviewers are off at the human's request); V3 is blocked by BUG-001
 - The CI workflow has never run on GitHub
-- V2 review and V3 have not run for CHORE-001
-- The worktree setup command was not tried in a fresh worktree
 
 ## Decisions made this session
 
-ADR-0002 to ADR-0006
+ADR-0002 to ADR-0012
 
 ## Blockers
 
-FEAT-001, FEAT-002 and FEAT-003 wait for the human to approve their plans. A Claude API key is needed for live extraction.
+- `GEMINI_API_KEY` is not set, so FEAT-002 T4 (live test) is open
+- BUG-001 needs the human's agreement to change a protected check file
 
 ## Next safe action
 
-After the human types the approvals: start FEAT-001 in the main tree and FEAT-003 T1 to T4 in a worktree agent, then FEAT-002. Reviewer agents stay off until the human turns them back on.
+Once the key is in `.env`: `docker compose up -d worker-extraction`, upload a sample invoice, check the values and token counts, tick FEAT-002 T4.
