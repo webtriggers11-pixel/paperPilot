@@ -1,0 +1,47 @@
+# Independent verification — runs outside any agent, so "it passed for me"
+# claims are checked by a machine nobody in the loop controls.
+# Bootstrap inserts the runtime setup steps for the stack (marked below).
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # check_loop.py --base needs history (LOG append-only)
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"   # loop linter + hook tests (stdlib only)
+
+      # ===== STACK SETUP — bootstrap inserts runtime + install steps here =====
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --prefix apps/frontend
+      - run: |
+          python -m venv apps/backend/.venv
+          apps/backend/.venv/bin/pip install --require-hashes -r apps/backend/requirements-dev.txt
+      # ===== END STACK SETUP =====
+
+      - name: Loop state (append-only LOG since base branch)
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_loop.py --base "origin/${{ github.base_ref }}"
+
+      # The local commit-msg hook is per-clone and skippable; this is the copy nobody can skip.
+      - name: Commit messages name a registered work item
+        if: github.event_name == 'pull_request'
+        run: |
+          git log --no-merges --format=%s "origin/${{ github.base_ref }}..HEAD" | while IFS= read -r subject; do
+            printf '%s\n' "$subject" > "$RUNNER_TEMP/msg"
+            bash scripts/git-hooks/commit-msg "$RUNNER_TEMP/msg" || exit 1
+          done
+
+      - name: Verify twice (full, then shuffled) and compare counts — mirrors V3
+        run: bash scripts/v3.sh

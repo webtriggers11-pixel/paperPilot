@@ -1,0 +1,36 @@
+# LESSONS — what the loop has learned (structured, counted, promotable)
+
+> The self-learning store. Replaces "add a line to CLAUDE.md" — CLAUDE.md is
+> loaded every session, so it must stay small. Active lessons here are
+> injected at session start by `.claude/hooks/session_start.py`.
+>
+> **Capture** a lesson when: a bug was caused by an agent assumption; V1 fails
+> 3+ times on one task; V2/V3 catches something V1 should have; or the human
+> corrects the agent's approach. Before adding, search for an existing lesson —
+> if one matches, increment its **Hits** and append the source instead.
+>
+> **Promote** a lesson hit 2+ times into something that CHECKS it — a hook,
+> a lint rule, a `check_loop.py` rule, a test, or a template field — then set
+> Status `promoted (→ <path>)`. Prose rules get forgotten; checks don't.
+> `check_loop.py` warns about promotion candidates; the retrospective acts on them.
+> **Retire** lessons that no longer apply (stack changed, rule superseded).
+
+Entry format (`check_loop.py` validates it):
+
+```
+## L-NNN — <short imperative rule>
+- **Status:** active | promoted (→ path/to/check) | retired
+- **Trigger:** <situation where it applies>
+- **Rule:** <what to do instead — one line, injected at session start>
+- **Source:** <BUG-NNN / FEAT-NNN / V2 finding / human correction> (<date>)
+- **Hits:** <N> (<dates>)
+```
+
+---
+
+## L-001 — Test every service connection against a real restart
+- **Status:** active
+- **Trigger:** adding or changing a connection to PostgreSQL, Redis, RabbitMQ or another service
+- **Rule:** stop and restart the real service and check `/api/v1/health/ready` returns to 200; use `connect_robust` for RabbitMQ
+- **Source:** CHORE-001, outage test found the API never reconnected to RabbitMQ while all unit tests passed (2026-12-11)
+- **Hits:** 1 (2026-12-11)

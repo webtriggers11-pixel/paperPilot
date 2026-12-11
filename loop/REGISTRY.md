@@ -1,0 +1,22 @@
+# WORK REGISTRY — every work item, tagged and tracked
+
+> Single index of all features, bugs, and chores. The `triage` skill assigns
+> IDs and adds rows; skills update Status as work moves. Never delete rows —
+> this table is the project's history at a glance.
+
+**ID format:** `FEAT-NNN` (feature) · `BUG-NNN` (bug) · `CHORE-NNN` (refactor/tooling/docs)
+**Status flow:** `triaged → specced → planned → in-progress → in-review → done` (bugs: `triaged → reproduced → in-progress → in-review → done`; chores: `triaged → planned → in-progress → in-review → done`)
+**Also allowed as final status:** `wontfix`, `duplicate` (with a Closed date and a LOG entry saying why)
+**Validated by** `scripts/check_loop.py` on every `verify.sh` run — bad IDs, statuses, missing folders, or untracked `loop/work/` folders fail verification.
+
+| ID | Title | Status | Priority | Opened | Closed | Folder | Decisions |
+|----|-------|--------|----------|--------|--------|--------|-----------|
+| _example: FEAT-001_ | _User login_ | _done_ | _P1_ | _2026-07-03_ | _2026-07-05_ | _loop/work/FEAT-001-user-login/_ | _ADR-0004_ |
+| CHORE-001 | Restore loop machinery and bootstrap the project | in-review | P1 | 2026-12-11 | — | loop/work/CHORE-001-bootstrap/ | ADR-0002 to ADR-0006 |
+
+## Priority scale
+
+- **P0** — broken production / data loss; drop everything
+- **P1** — needed for the next release
+- **P2** — important, not urgent
+- **P3** — nice to have; revisit quarterly

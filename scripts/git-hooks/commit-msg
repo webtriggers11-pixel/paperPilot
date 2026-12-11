@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Enforces CLAUDE.md rule 8: every commit names its work item, and the item exists.
+# Installed by bootstrap: git config core.hooksPath scripts/git-hooks
+set -euo pipefail
+msg=$(head -n1 "$1")
+
+case "$msg" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
+esac
+
+re='^(feat|fix|test|refactor|chore|docs|perf)\(((FEAT|BUG|CHORE)-[0-9]{3}|retro|framework|bootstrap)\): .+'
+if ! [[ $msg =~ $re ]]; then
+  cat >&2 <<EOF
+commit-msg: "$msg"
+  must look like:  feat(FEAT-012): add due dates
+                   fix(BUG-003): keep done state on refresh
+                   chore(CHORE-004): single-source DB path
+                   chore(retro|framework|bootstrap): ...
+  No untracked work — triage first to get an ID.
+EOF
+  exit 1
+fi
+
+id=${BASH_REMATCH[2]}
+if [[ $id =~ ^(FEAT|BUG|CHORE)- ]]; then
+  root=$(git rev-parse --show-toplevel)
+  if ! grep -Eq "^\|[[:space:]]*\`?${id}\`?[[:space:]]*\|" "$root/loop/REGISTRY.md"; then
+    echo "commit-msg: $id is not in loop/REGISTRY.md — run triage first." >&2
+    exit 1
+  fi
+fi

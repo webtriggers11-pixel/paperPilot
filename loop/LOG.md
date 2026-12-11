@@ -1,0 +1,73 @@
+# PROJECT LOG — append-only journal
+
+> The permanent record. Skills append entries automatically at every
+> meaningful event: work item opened/closed, task completed, decision made,
+> session ended. NEVER edit or delete past entries — append only.
+> HANDOFF.md says "where are we now"; this file says "how did we get here".
+
+Entry format (newest at the BOTTOM, so git diffs are clean):
+
+```
+## <date> <time> — <ID or "session"> — <event>
+- What: <one line>
+- Evidence: <test output count / manual check / n/a>
+- Decisions: <ADR-NNNN or none>
+- Tags: <machine-readable, space-separated — see below; omit if none>
+- By: <agent | human-approved>
+```
+
+**Tags** (the retrospective's pattern-analyst counts these — keep them exact):
+
+| Tag | Meaning |
+|-----|---------|
+| `V1:pass attempts=N` | task verified; N = verify.sh runs it took (1 = first try) |
+| `V2:approve` / `V2:request-changes cats=a,b` | reviewer verdict; cats from: correctness, scope-creep, missing-test, weak-test, error-handling, security, adr-violation, convention, simplicity |
+| `V2:reviewers=code,tests,security,acceptance` | which reviewers ran (fan-out) |
+| `V3:pass sha=<commit>` / `V3:flaky` | `scripts/v3.sh` result and the commit it ran on (must be HEAD at close) |
+| `size=S` / `size=M` / `size=L` | lane chosen at triage (re-sizing is logged with the new value) |
+| `regression-guard:proven` | bug test shown red without the fix (V2) |
+| `lesson=L-NNN` | lesson captured or hit |
+| `cost=<tokens>k` | from `/cost` at item close |
+
+Append-only is enforced: `scripts/check_loop.py` fails verification if git
+shows any removed or edited line in this file.
+
+---
+
+## 2026-07-03 — session — boilerplate initialized
+- What: loop-boilerplate created; awaiting bootstrap
+- Evidence: n/a
+- Decisions: ADR-0001 (record decisions)
+- By: human-approved
+
+## 2026-12-11 — CHORE-001 — opened
+- What: agents, skills, .gitignore and CI workflow restored from loop-boilerplate v1.3.0 (dotfiles were lost in the copy); apps/frontend and apps/backend created empty; stack and hooks await the human
+- Evidence: restored agents, skills and .gitignore diff-identical to the boilerplate; verify.sh cannot pass before bootstrap
+- Decisions: none
+- Tags: size=L
+- By: agent
+
+## 2026-12-11 — session — Gemini PDF-to-JSON research note saved
+- What: saved loop/IMP/gemini-pdf-to-json.md at the human's request; recommends the google-genai SDK without LangChain, LangSmith later if needed
+- Evidence: 3 of 3 models returned correct JSON for one clean sample invoice; scans and real invoices not tested
+- Decisions: none (recommendation awaits the human; ADR when the feature is planned)
+- By: agent
+
+## 2026-12-11 — session — Langfuse planned for LLM cost tracing
+- What: human plans to use Langfuse later for LLM cost; updated loop/IMP/gemini-pdf-to-json.md to recommend google-genai + Pydantic now, Langfuse later, no LangChain or LangSmith
+- Evidence: Langfuse docs describe a google-genai integration that does not need LangChain; not run by us
+- Decisions: none recorded as ADR yet; dependencies not approved
+- By: agent
+
+## 2026-12-11 — session — AI provider must be switchable from env
+- What: human requires switching the AI provider (Gemini / Claude Haiku) from environment variables; design added to loop/IMP/gemini-pdf-to-json.md, no code written
+- Evidence: Gemini tested with one sample PDF; Haiku from documentation only, not run
+- Decisions: none recorded as ADR yet; dependencies not approved
+- By: agent
+
+## 2026-12-11 — CHORE-001 — stack chosen, scaffolded and running
+- What: hooks and settings restored; React frontend and FastAPI backend with PostgreSQL, Redis and RabbitMQ in Docker Compose; API standard; verify.sh, CI and conventions skills filled. Outage test found the API never reconnected to RabbitMQ; fixed with connect_robust and retested
+- Evidence: verify.sh PASS steps=9 (14 backend, 5 frontend tests); 5/5 containers healthy; /health/ready 200 -> 503 -> 200 across a RabbitMQ stop and start
+- Decisions: ADR-0002 (High, quick check), ADR-0003 (High, quick check), ADR-0004 (Medium, quick check), ADR-0005 (High, quick check), ADR-0006 (Medium, judgment call)
+- Tags: V1:pass attempts=1 lesson=L-001
+- By: human-approved

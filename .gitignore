@@ -1,0 +1,31 @@
+node_modules/
+dist/
+build/
+.env
+__pycache__/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code — personal settings and agent worktrees
+.claude/settings.local.json
+.claude/worktrees/
+
+# Loop runtime markers (per-checkout, never committed)
+loop/.active
+loop/.expect-red
+loop/.session-start
+loop/.handoff-reminded
+
+# Common test/build artifacts
+coverage/
+.coverage
+.pytest_cache/
+.venv/
+venv/
+*.log
+.env.*
+!.env.example
