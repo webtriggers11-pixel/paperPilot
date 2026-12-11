@@ -13,6 +13,7 @@
 |----|-------|--------|----------|--------|--------|--------|-----------|
 | _example: FEAT-001_ | _User login_ | _done_ | _P1_ | _2026-07-03_ | _2026-07-05_ | _loop/work/FEAT-001-user-login/_ | _ADR-0004_ |
 | CHORE-001 | Restore loop machinery and bootstrap the project | in-review | P1 | 2026-12-11 | — | loop/work/CHORE-001-bootstrap/ | ADR-0002 to ADR-0006 |
+| FEAT-001 | Auth module | triaged | P1 | 2026-12-11 | — | loop/work/FEAT-001-auth/ | — |
 
 ## Priority scale
 

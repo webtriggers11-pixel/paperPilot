@@ -71,3 +71,16 @@ shows any removed or edited line in this file.
 - Decisions: ADR-0002 (High, quick check), ADR-0003 (High, quick check), ADR-0004 (Medium, quick check), ADR-0005 (High, quick check), ADR-0006 (Medium, judgment call)
 - Tags: V1:pass attempts=1 lesson=L-001
 - By: human-approved
+
+## 2026-12-11 — CHORE-001 — review postponed by the human
+- What: the human asked to disable the verify (reviewer) agents while the project is starting. CHORE-001 stays in-review: V2 and V3 have not run
+- Evidence: n/a
+- Decisions: none
+- By: human-approved
+
+## 2026-12-11 — FEAT-001 — opened
+- What: auth module, the first product module; spec waits for the human's requirements
+- Evidence: n/a
+- Decisions: none
+- Tags: size=L
+- By: agent
