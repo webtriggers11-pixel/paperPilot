@@ -718,3 +718,11 @@ Tags: item=FEAT-010
 The human, with a screenshot of the page cut off at 100%: "show PDF full and make tools in bottom in line". The fit-to-width part of T14 is replaced: the fit shows the whole page, as large as width and height allow, and Add field, zoom, open and "Read in N seconds · Details" share one row. This changes plan.md; the approval of c17f03311ec3 is void until the human approves again.
 T9 live so far (yes given): migration 0007 applied (alembic 0007), all services healthy, /health/ready 200, tesseract 5.5.0 in worker-intake. Real OCR on a generated scanned invoice: page 1 was scanned, the text layer was made in 4.0 s, and no page was scanned afterwards. Creating a separate test client account was refused by the auto-mode check, so the real Gemini read waits for the human to sign in.
 Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan with T15 approved
+The human typed `approve FEAT-010` (plan f8350184d9f6). Real OCR output located all 6 checked values on page 1 (invoice number, both dates, net total, "GBP 16,362.00", supplier).
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T15 done: the whole page and one row of tools
+ScanTable: the fit is the whole page, min(width x 0.96, height / ratio), and fitTo is removed. A chosen field zooms to 200% again. On a done invoice, Add field, zoom, open and the compact read line ("Read in N seconds" plus a Details chevron) share one wrapping row; the full track opens under it (basis-full) or stays in its own place while the invoice is read. Two departures from the plan, both to fit the row and the screen: Details became an icon button (aria-label and title "Details"), because the 542 px row at 1280 had 178 px left for about 203 px; and the client PDF panel minimum went from 36rem to 30rem. Live on the mock (this Chrome window is 1280x537 and would not resize): page 271x383 shown whole, every tool at one top (512), no sideways overflow, no console errors. Screenshots: screenshot-1797099077402-17, screenshot-1797099091545-19. Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 202).
+Tags: V1:pass attempts=1 item=FEAT-010

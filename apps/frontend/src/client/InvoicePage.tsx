@@ -98,7 +98,7 @@ function OneInvoice({ id }: { id: string }) {
         invoice={invoice}
         paper={paper}
         revealing={revealing}
-        pdfClass="xl:h-[calc(100dvh-7.75rem)] xl:min-h-[36rem]"
+        pdfClass="xl:h-[calc(100dvh-7.75rem)] xl:min-h-[30rem]"
         panelClass="xl:min-h-[calc(100dvh-7.75rem)]"
       >
         {(query.isError || query.isPaused) && waiting && (
@@ -213,7 +213,6 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
           paper={paper}
           revealing={revealing}
           base={base}
-          fitTo={invoice.status === 'done' ? 'width' : 'height'}
           page={review.page}
           onPage={review.setPage}
           onText={review.setRuns}

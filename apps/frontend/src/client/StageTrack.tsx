@@ -21,22 +21,25 @@ export function StageTrack({ invoice, compact = false }: { invoice: Invoice; com
   // A finished invoice under review: one line, so the PDF keeps the room (AC25). The full track on demand.
   if (compact && status === 'done') {
     const seconds = finished_at ? (Date.parse(finished_at) - Date.parse(created_at)) / 1000 : null
+    // `contents`: the line joins the row of tools it is put in; the track opens on a line of its own under it.
     return (
-      <div>
-        <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 text-sm">
+      <div className="contents">
+        <span className="inline-flex min-h-11 items-center gap-1 text-sm">
           <span>{seconds === null ? 'Read' : `Read in ${duration(seconds)}`}</span>
           <button
             type="button"
             aria-expanded={open}
             aria-controls={id}
             onClick={() => setOpen(!open)}
-            className="inline-flex min-h-11 items-center gap-1 font-bold underline-offset-4 hover:underline"
+            // An icon, so the line fits in the row of tools beside the zoom (AC25); named for screen readers.
+            aria-label="Details"
+            title="Details"
+            className="grid size-11 place-items-center transition-colors hover:text-teal-ink"
           >
-            Details
-            <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            <ChevronDown aria-hidden className={`size-5 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
-        </div>
-        <div id={id} hidden={!open} className="pt-2">
+        </span>
+        <div id={id} hidden={!open} className="basis-full pt-2">
           {open && <Track invoice={invoice} />}
         </div>
       </div>

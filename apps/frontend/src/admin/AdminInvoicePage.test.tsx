@@ -106,8 +106,7 @@ test('an admin sees any client invoice with who uploaded it, its cost and its re
   const json = within(await screen.findByRole('tabpanel', { name: 'JSON' })).getByLabelText('Extracted data as JSON').textContent!
   expect(JSON.parse(json)).toEqual(detail.result)
 
-  // The PDF comes from the admin's door, fills the width of its column (a done invoice, AC25), and
-  // is drawn larger, not stretched, when zoomed.
+  // The PDF comes from the admin's door, is drawn whole (AC25), and larger, not stretched, when zoomed.
   expect(await screen.findByText('PDF drawn 480 wide')).toBeInTheDocument()
   expect(api.to('GET', '/admin/invoices/i-1/file')).toHaveLength(1)
   const zoom = within(screen.getByRole('group', { name: 'Zoom' }))
@@ -117,7 +116,7 @@ test('an admin sees any client invoice with who uploaded it, its cost and its re
   expect(zoom.getByRole('button', { name: 'Fit to the space' })).toHaveTextContent('150%')
   fireEvent.click(zoom.getByRole('button', { name: 'Fit to the space' }))
   expect(await screen.findByText('PDF drawn 480 wide')).toBeInTheDocument()
-  // The progress track is one line on a done invoice; its stages are one click away.
+  // The read time is in the row of tools on a done invoice; its stages are one click away.
   expect(screen.queryByRole('list', { name: 'Progress' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Details' }))
   expect(screen.getByRole('list', { name: 'Progress' })).toBeInTheDocument()

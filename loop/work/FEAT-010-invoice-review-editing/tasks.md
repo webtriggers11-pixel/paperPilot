@@ -528,7 +528,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC25, AC19 (layout)
 
-- [ ] T15: The whole page at fit, and one row of tools under it (AC25 as changed).
+- [x] T15: The whole page at fit, and one row of tools under it (AC25 as changed).
   - `ScanTable.tsx` (fit = whole page, `fitTo` removed, focus at 200%, tools in one wrapping row),
     `StageTrack.tsx` (the compact line inside the row, the track under it), `InvoicePage.tsx`
     (no `fitTo`).

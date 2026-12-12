@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect, useRef, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
@@ -144,7 +144,7 @@ test('AC18: in add mode a drag on the page draws a box instead of moving the pag
 })
 
 /** A field chosen in the right panel, stood in for by buttons: one with a box, one without. */
-function Choosing({ onFocused, fitTo }: { onFocused?: () => void; fitTo?: 'height' | 'width' }) {
+function Choosing({ onFocused }: { onFocused?: () => void }) {
   const paper = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState<{ box: Box | null; at: number } | null>(null)
   const choose = (box: Box | null) => setFocus((last) => ({ box, at: (last?.at ?? 0) + 1 }))
@@ -160,14 +160,13 @@ function Choosing({ onFocused, fitTo }: { onFocused?: () => void; fitTo?: 'heigh
         selected="total"
         focus={focus}
         onFocused={onFocused}
-        fitTo={fitTo}
       />
     </>
   )
 }
 const BOX: Box = { x: 0.6, y: 0.1, w: 0.2, h: 0.02 }
 
-function showChoosing(onFocused?: () => void, fitTo?: 'height' | 'width') {
+function showChoosing(onFocused?: () => void) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
   // The page fills a 1000 x 1414 area at the view's top left corner, scrolled to its start.
@@ -178,7 +177,7 @@ function showChoosing(onFocused?: () => void, fitTo?: 'height' | 'width') {
   HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
   stubApi({ 'GET /client/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }) })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter([{ path: '/', element: <Choosing onFocused={onFocused} fitTo={fitTo} /> }])
+  const router = createMemoryRouter([{ path: '/', element: <Choosing onFocused={onFocused} /> }])
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -252,16 +251,18 @@ test('AC24: the view counts as settled when the scroll ends, or after half a sec
   }
 })
 
-test('AC25: a page fitted to the width fills it, scrolls up and down at 100%, and a chosen field shows at 150%', async () => {
-  const scrollTo = showChoosing(undefined, 'width')
+test('AC25: a done invoice shows its whole page, with its tools and read time in one row under it', async () => {
+  const scrollTo = showChoosing()
   await screen.findByRole('button', { name: 'Total: 1200' })
-  const page = screen.getByText('Page 1 of the PDF')
-  // 96% of the 600 wide space, whatever the space's height.
-  expect(page).toHaveAttribute('data-width', '576')
-  expect(page.closest('.overflow-y-auto')).not.toBeNull()
-  expect(screen.getByText('100%')).toBeInTheDocument()
+  // The smaller of 96% of the 600 wide space and its 800 high space at the page's 1.414 ratio.
+  expect(screen.getByText('Page 1 of the PDF')).toHaveAttribute('data-width', '565')
+  expect(screen.getByText('Page 1 of the PDF').closest('.overflow-hidden')).not.toBeNull()
+  const row = screen.getByRole('group', { name: 'Zoom' }).parentElement!
+  expect(within(row).getByRole('link', { name: 'Open the PDF in a new tab' })).toBeInTheDocument()
+  expect(within(row).getByText(/^Read( in |$)/)).toBeInTheDocument()
+  expect(within(row).getByRole('button', { name: 'Details' })).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Choose the total' }))
-  expect(await screen.findByText('150%')).toBeInTheDocument()
-  expect(scrollTo).toHaveBeenLastCalledWith({ left: 400, top: expect.closeTo(155.54 - 400, 1), behavior: 'smooth' })
+  expect(await screen.findByText('200%')).toBeInTheDocument()
+  expect(scrollTo).toHaveBeenCalled()
 })

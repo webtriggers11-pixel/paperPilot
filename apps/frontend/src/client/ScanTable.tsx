@@ -29,8 +29,6 @@ type Props = {
 
 /** For reviewing a finished invoice: all optional, so a page that only shows the PDF leaves them out. */
 type Review = {
-  /** `width`: the page fills the width and scrolls up and down (a finished invoice under review, AC25). */
-  fitTo?: 'height' | 'width'
   /** The page that is shown, when the caller turns the pages (a field clicked in the right panel). */
   page?: number
   onPage?: (page: number) => void
@@ -87,8 +85,10 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const wide = review.fitTo === 'width'
-  const fit = Math.floor(wide ? box.width * 0.96 : Math.min(box.width * 0.86, box.height / ratio))
+  // The whole page at the fit zoom, as large as the width and the height allow (AC25).
+  const fit = Math.floor(Math.min(box.width * 0.96, box.height / ratio))
+  // A finished invoice: its tools and the read time share one row under the page (AC25).
+  const compact = status === 'done'
   const zoom = useZoom()
   const width = Math.floor(fit * zoom.level)
   const height = Math.round(width * ratio)
@@ -98,7 +98,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
     const focus = review.focus
     if (!focus || focus.at === focused.current) return
     focused.current = focus.at
-    if (focus.box && reviewing) zoom.focus(focus.box, paper, () => review.onFocused?.(), wide ? 1 : FOCUS_STEP)
+    if (focus.box && reviewing) zoom.focus(focus.box, paper, () => review.onFocused?.())
   })
 
   const blank = <BlankInvoice className="h-full" />
@@ -114,7 +114,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
         <div
           ref={zoom.scroller}
           className={`absolute inset-0 ${
-            zoom.level === 1 ? (wide ? 'overflow-x-hidden overflow-y-auto overscroll-contain' : 'overflow-hidden') : `overflow-auto overscroll-contain ${adding ? '' : 'cursor-grab active:cursor-grabbing'}`
+            zoom.level === 1 ? 'overflow-hidden' : `overflow-auto overscroll-contain ${adding ? '' : 'cursor-grab active:cursor-grabbing'}`
           }`}
           // In add mode a drag draws a box instead of moving the page.
           onPointerDown={adding ? undefined : zoom.grab}
@@ -171,10 +171,9 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
         </div>
       </div>
 
-      {reviewing && (review.onAddMode || scanned) && (
-        // Kept whole on a short window: the preview gives up room instead (L-003).
-        <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          {review.onAddMode && (
+      {/* One row of tools, kept whole on a short window: the preview gives up room instead (L-003). */}
+      <div className="relative flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          {reviewing && review.onAddMode && (
             <button
               type="button"
               aria-pressed={adding}
@@ -191,12 +190,6 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
               Add field
             </button>
           )}
-          {adding && <p className="text-sm">Drag over the value on the page.</p>}
-          {scanned && <p className="text-sm">No text on this page; highlights need a text PDF</p>}
-        </div>
-      )}
-
-      <div className="relative flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1">
           {pages > 1 && isFinished(status) && (
             <div className="flex items-center gap-1">
               <PageButton label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)}>
@@ -238,10 +231,15 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
           >
             <ExternalLink aria-hidden className="size-5" />
           </a>
+          {compact && <StageTrack invoice={invoice} compact />}
+          {reviewing && adding && <p className="basis-full text-center text-sm">Drag over the value on the page.</p>}
+          {reviewing && scanned && <p className="basis-full text-center text-sm">No text on this page; highlights need a text PDF</p>}
       </div>
-      <div className="shrink-0">
-        <StageTrack invoice={invoice} compact={wide} />
-      </div>
+      {!compact && (
+        <div className="shrink-0">
+          <StageTrack invoice={invoice} />
+        </div>
+      )}
     </div>
   )
 }
@@ -314,8 +312,7 @@ function settled(element: HTMLElement, done: () => void) {
   const timer = setTimeout(finish, SETTLE_MS)
 }
 
-/** The zoom step a chosen field is shown at, at least, on a page fitted to its height: its value is readable
- * there. A page fitted to the width is larger already: 150% (step 1) does. */
+/** The zoom step a chosen field is shown at, at least: its value is readable there. */
 const FOCUS_STEP = 2
 
 function useZoom() {
@@ -369,9 +366,9 @@ function useZoom() {
   return {
     level: ZOOMS[step],
     scroller,
-    focus: (box: Box, paper: RefObject<HTMLDivElement | null>, done: () => void, least = FOCUS_STEP) => {
+    focus: (box: Box, paper: RefObject<HTMLDivElement | null>, done: () => void) => {
       target.current = { box, paper, done }
-      if (step < least) setStep(least)
+      if (step < FOCUS_STEP) setStep(FOCUS_STEP)
       else show()
     },
     in: () => go(step + 1),

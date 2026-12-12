@@ -409,8 +409,7 @@ test('AC16, AC23, AC24: choosing a field turns the page, zooms to its box, then 
   expect(await screen.findByText('Page 2 of the PDF')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Total: 1,200.00' })).toHaveAttribute('aria-current', 'true')
   // AC23: zoomed in to a readable size, and the view moved to the box.
-  // A done invoice fills the width already: 150% makes a value readable (AC23, AC25).
-  expect(screen.getByText('150%')).toBeInTheDocument()
+  expect(screen.getByText('200%')).toBeInTheDocument()
   expect(scrollTo).toHaveBeenCalledTimes(1)
   // AC24: no popup while the view moves; it opens once the scroll has settled (here: the half-second wait).
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
