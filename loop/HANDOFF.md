@@ -6,33 +6,37 @@
 ## Last session
 
 - **Date:** 2026-12-12
-- **Goal:** fix the weak spots in paging and search, the invoice scan panel and a failed read losing its tokens; cost per invoice and a Usage page for admins; a more striking sign-in page that works on phones
-- **Result:** done: BUG-003, BUG-004, BUG-005, FEAT-002 T8 and T9, FEAT-003 T11, T12 and T13. Reviews (V2) still off at the human's request
+- **Goal:** FEAT-002 T10 (cheaper reads), FEAT-001 T5 + FEAT-003 T16 (admins add admins, organization opens on Users), FEAT-004 Gmail connectors built end to end with agents, reviewed for security
+- **Result:** all built. FEAT-004 is `in-review`: V2 approved by all four reviewers (code after one round of fixes, security, tests, acceptance); V3 blocked only by BUG-001
+- **Active item:** FEAT-004
 
 ## Verification evidence
 
-- `VERIFY: PASS steps=9 mode=full` (100 backend, 65 frontend tests) at commit 2af65bb
-- Migrations 0004 (search column, trigram and status indexes) and 0005 (cost columns, earlier reads back-filled) applied to the running database; EXPLAIN uses the new indexes
-- `/admin/usage` on the running stack: 4 reads, US$0.0634, about 1 cent per one-page invoice
-- Headless Chrome: Usage page at 1440x900 and 390x844; sign-in at 360, 390, 768, 1280x680 and 1440x900, light and dark, frame by frame and with reduced motion; no overflow, no console errors. Sign-in button contrast 10.0:1 light, 8.9:1 dark
+- `VERIFY: PASS steps=9 mode=full shuffle=off` at 9e44a2c (308 backend, 100 frontend tests)
+- Shuffled per layer: `VERIFY: PASS steps=4 mode=quick shuffle=on layer=backend` (308) and frontend (100)
+- `scripts/v3.sh` at f8c9a76: `V3: FLAKY`, the red step is `hooks` in the shuffled run (BUG-001), not FEAT-004
+- Running stack rebuilt: `mail-scheduler` ("every 120 s") and `worker-mail` up; list mailboxes 200 `configured:false`, connect 503 "Email import is not configured."; restart → `/api/v1/health/ready` 200
 
 ## Unverified assumptions
 
-- AI prices (US$1.50 / $7.50 per million tokens) come from secondary sources that disagree; Google's own price list not read (ADR-0018)
-- Accuracy at thinking `low` on scans, photos, multi-page and real supplier invoices
-- V2 has not run for any item; V3 is blocked by BUG-001
+- FEAT-004 has never talked to real Google: sign-in, listing, attachments and revoke are proven only against the fake Google in tests
+- The landing page (`/admin/mailboxes/return`) and Google's redirect not tried in a real browser
+- Gmail `after:<epoch>` search behaviour taken from known usage, not Google's docs (ADR-0021 research)
+- AI read accuracy on real supplier invoices (FEAT-002 T10) measured on 3 sample files only
 - The CI workflow has never run on GitHub
 
 ## Decisions made this session
 
-ADR-0017 (cursor paging, counts capped at 10,000, trigram search), ADR-0018 (each read priced from configured prices, kept on the invoice). Lesson L-004 (commit only after verify's own exit status is 0).
+ADR-0020 (cheap first read, short coded answer, checks in code; Medium), ADR-0021 (Gmail connectors inside the backend, Google sign-in read-only with PKCE, AES-256-GCM tokens, scheduler + leased checks; Medium, deep research). Lessons L-006 (worktree base and linked deps), L-007 (no case-only file name differences).
 
 ## Blockers
 
-- The Gemini key was pasted in chat: the human should replace it in `.env` and run `docker compose up -d worker-extraction`
-- BUG-001 needs the human's agreement to change a protected check file
-- Free-tier Gemini: Google may review submitted data; use sample invoices until billing is on
+- BUG-001 needs the human's yes to change the protected hook test; until then no item can pass V3 or close
+- Real Gmail needs the human's Google Cloud OAuth client (STACK.md "Gmail connectors"): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `MAILBOX_KEY` in `.env`
+- The Gemini key was pasted in chat earlier: the human should replace it
+- Free-tier Gemini: 20 Flash reads a day; Google may review data. Mail imports should wait for billing
+- Push to GitHub never confirmed by the human
 
 ## Next safe action
 
-Check the AI prices against Google's price list and set `AI_PRICE_*` in `.env` if they differ. Then collect 10 to 50 real invoices with known answers and measure accuracy at thinking `low` against `high`; finish FEAT-002 T4. When the human sends the final JSON format, map it from the stored result in code (ADR-0016).
+Once the human has put the Google OAuth values in `.env` (steps in STACK.md "Gmail connectors"), run `docker compose up -d backend worker-mail mail-scheduler`, connect one test Gmail account from the organization's Mailboxes tab in a real browser, send it a sample invoice PDF, and confirm within 2 minutes that it appears with the "Email" mark and is read. Log the result under FEAT-004.

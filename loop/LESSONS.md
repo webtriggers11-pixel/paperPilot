@@ -62,3 +62,17 @@ Entry format (`check_loop.py` validates it):
 - **Rule:** check `node_modules/.bin/<tool>` first; if it is missing, `npx` downloads it from npm (a new dependency nobody approved) and may rewrite files in its own style. Use only the project's own scripts (`npm run lint`, `typecheck`, `verify.sh`)
 - **Source:** FEAT-003 T14: `npx prettier` downloaded prettier and reformatted three files (double quotes, semicolons); restored from git and the edits redone (2026-12-12)
 - **Hits:** 1 (2026-12-12)
+
+## L-006 — Bring a fresh worktree up to main and link its dependencies
+- **Status:** active
+- **Trigger:** spawning an implementer or reviewer with `isolation: "worktree"`
+- **Rule:** tell it to run `git merge --ff-only main` first (worktrees branched from the session's first commit, not HEAD, so they lacked the plan and earlier tasks) and to symlink `apps/backend/.venv` and `apps/frontend/node_modules` from the main checkout instead of installing; stage explicit paths, because `node_modules/` in .gitignore does not match a symlink
+- **Source:** FEAT-004: T4's install filled the disk (ENOSPC, 284 MB free), worktrees lacked loop/work/FEAT-004, a node_modules link was nearly committed (2026-12-12)
+- **Hits:** 1 (2026-12-12)
+
+## L-007 — Never plan two files whose names differ only by case
+- **Status:** active
+- **Trigger:** naming new files in a plan or task
+- **Rule:** the Mac disk is case-insensitive: `mailboxReturn.ts` and `MailboxReturn.tsx` resolve to each other and break imports; give them different names
+- **Source:** FEAT-004 T4, TS1261 on `import './MailboxReturn'` (2026-12-12)
+- **Hits:** 1 (2026-12-12)

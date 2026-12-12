@@ -391,3 +391,7 @@ Tags: item=FEAT-004 V3:flaky-bug-001 sha=f8c9a76
 Re-review of f8c9a76: own verify PASS (307 backend, 100 frontend); every earlier finding confirmed fixed. New lows: the 20-per-message cap counted accepted PDFs, not downloads → now counts downloads; the non-unique IntegrityError path had no test → test added (google redirect, one revoke, no address or traceback in logs). Notes only: reconnect may overlap a running check (one check backs off once, files cleaned); after: second-truncation edge is harmless. Full verify exit=0, VERIFY: PASS steps=9 (308 backend, 100 frontend).
 TAGS: V2:approve cats=correctness,missing-test
 Tags: item=FEAT-004 reviewer=code-reviewer V2:approve V1:pass attempts=2
+
+## 2026-12-12 — Session end: FEAT-004 built and reviewed, waiting on BUG-001 and Google credentials
+FEAT-004 done T1–T5 by four implementer agents (T1, then T4 ‖ T2 ‖ T3) and the orchestrator; V2 by four reviewers (all approve after one fix round); V3 blocked by BUG-001. Disk filled during worktree installs; build cache cleared. Lessons L-006 (worktree base, linked deps) and L-007 (case-only file names) added. HANDOFF updated.
+Tags: event=session-end item=FEAT-004 lesson=L-006 lesson=L-007
