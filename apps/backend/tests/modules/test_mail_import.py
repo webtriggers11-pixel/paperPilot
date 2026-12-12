@@ -860,3 +860,52 @@ def test_an_attachment_gmail_no_longer_has_skips_that_pdf_only(
     checked = importer.check(mailbox.id, "r", Sent())
     assert (checked.imported, checked.skipped) == (1, 1)
     assert [invoice.file_name for invoice in invoices(db)] == ["kept.pdf"]
+
+
+def test_a_seen_mail_dated_in_the_future_does_not_stall_the_connector(
+    db: Session, make_importer: MakeImporter, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    # BUG-010 review: a migrated message dated 2099 moved the cutoff past every new mail.
+    clock = Clock()
+    db.add(
+        SeenMessage(
+            mailbox_id=mailbox.id,
+            gmail_message_id="from-the-future",
+            received_at=clock.now + timedelta(days=3650),
+        )
+    )
+    db.commit()
+    make_importer(clock=clock, mailbox_since_days=30).check(mailbox.id, "r", Sent())
+    since = fresh(db, mailbox).since
+    after = max(since, clock.now - timedelta(days=30))
+    assert fake.queries == [f"has:attachment filename:pdf after:{int(after.timestamp())}"]
+
+
+@pytest.mark.parametrize("answer", [{}, {"data": ""}, {"data": "!!not base64!!"}])
+def test_an_unreadable_attachment_skips_that_pdf_only(
+    answer: dict,
+    db: Session,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BUG-010 review: an attachment Gmail sends without usable data blocked every newer mail.
+    message = fake.add_message(
+        BOX, FakeAttachment("bad.pdf", unique_pdf(1)), FakeAttachment("good.pdf", unique_pdf(2))
+    )
+    answered = fake._on_attachment
+    first = True
+
+    def once_unreadable(*args: Any) -> tuple[int, dict]:
+        nonlocal first
+        if first:
+            first = False
+            return 200, answer
+        return answered(*args)
+
+    monkeypatch.setattr(fake, "_on_attachment", once_unreadable)
+    checked = importer.check(mailbox.id, "r", Sent())
+    assert (checked.imported, checked.skipped) == (1, 1)
+    assert message.id in seen(db, mailbox)
+    assert fresh(db, mailbox).failed_checks == 0

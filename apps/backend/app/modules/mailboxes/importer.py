@@ -260,7 +260,12 @@ class Importer:
                     SeenMessage.mailbox_id == lease.mailbox_id
                 )
             )
-        return lease.since if newest is None else max(lease.since, newest - self._window)
+        if newest is None:
+            return lease.since
+        # A migrated or imported message can carry any date; one from the future must not move
+        # the cutoff past every new mail (BUG-010 review). Mail that only starts matching later
+        # (a label added, moved out of spam) and is older than this cutoff is not listed.
+        return max(lease.since, min(newest, self._clock()) - self._window)
 
     def _unseen(
         self, google: Google, lease: _Lease, access: str, after: datetime

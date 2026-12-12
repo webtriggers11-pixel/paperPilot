@@ -53,3 +53,10 @@ Found by the whole-app reliability review (2026-12-12), recorded in loop/work/FE
 4. LOW: the query test was renamed `test_the_query_has_the_start_date_and_the_filter`, and the pinned `TOO_MANY` text is commented. `max_pages=0` is now respected.
 
 Not changed: reconnecting keeps the old start date. With the sliding cutoff, a reconnect lists at most the window before the newest seen mail.
+
+## V2 round 2 (code-reviewer request-changes) and changes
+
+1. MEDIUM: one seen message with a future date (migrated or API-imported mail) moved the cutoff past every new mail, so the connector would stall silently. The newest seen date is now capped at the current time. Test: `test_a_seen_mail_dated_in_the_future_does_not_stall_the_connector` (red first).
+2. LOW: there was no test of `UnreadableAttachment`. Added `test_an_unreadable_attachment_skips_that_pdf_only` (no data, empty data, bad base64). It guards behaviour already fixed in round 1.
+3. LOW: mail that only starts matching later and is older than the cutoff is not listed. This is no worse than before BUG-010. It is now documented in the setup guide and in a comment in `_after`.
+4. Accepted: a 400 or 403 that keeps coming for one message stops every check, and it is shown on the connector. This is the right side of the trade-off.
