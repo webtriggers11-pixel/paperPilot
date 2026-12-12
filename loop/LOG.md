@@ -602,3 +602,11 @@ Tags: item=FEAT-010
 ## 2026-12-12 — FEAT-010 plan approved; ADR-0025 and ADR-0026 accepted
 The human typed `approve FEAT-010` (plan f71d3245843f). An earlier record of the same plan at 21:19 was made by the hook from the planner's report, which contained the words "approve FEAT-010", not by the human. It was flagged to the human, who then typed the approval. The human approved the plan as written, so the planner's notes stand: the client sees the Read again cost, editors' names are shown to clients, a value on several pages gets page null, AI row edits are replaced on Read again (kept in history), limits of 1,000 lines and 100 columns, and done requires a result instead of done equalling has-result. ADR-0025 (stored result v3, versioned PATCH, edit history; amends ADR-0016; Medium, Judgment call) and ADR-0026 (pages and OCR in code, OCRmyPDF + Tesseract; Medium, Quick check) accepted. Status: planned. Active item: FEAT-010 (FEAT-005 stays in-progress).
 Tags: item=FEAT-010 adr=0025 adr=0026
+
+## 2026-12-12 — FEAT-010 wave 1 started
+Status: in-progress. Implementers spawned in worktrees: T1 (backend foundation: v3 stored shape, readers of both shapes, edit history table, migration 0007, ocrmypdf dependency) and T2 (frontend v3 types, findValue helpers, edit hook, mock API, v3 readers).
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T2 done: frontend v3 contract, matching helpers, edit hook, mock API
+Implementer merged at 402a5ef (fast-forward). Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. Deviations: `Invoice.cost_usd` optional (shared fixture `src/test/app.tsx` owned by no task); `visible()` adds a stored row `index` for row ops; only 409 shows a toast. Lesson candidate: shared test fixtures belong to no task, so a new required field on a shared type forces an optional field or an edit outside the task's files.
+Tags: V1:pass attempts=1 item=FEAT-010

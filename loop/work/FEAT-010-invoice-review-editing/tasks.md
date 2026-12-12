@@ -104,7 +104,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - covers: AC1 (shape), AC2, AC4, AC12 (backend readers, old shape), AC13, AC20 (merge, restart
     keeps the result, constraint)
 
-- [ ] T2: Frontend contract, matching helpers, the edit hook and readers of the new shape.
+- [x] T2: Frontend contract, matching helpers, the edit hook and readers of the new shape.
   - **`api/types.ts`.**
     - The v3 types (`Box`, `PredictedField`, `ModeratedField`, `ModeratedColumn`, `PredictedLine`,
       `ModeratedLine`, `ResultMetadata`, `InvoiceResult`), `EditOp`, `ResultEdit` and `InvoiceEdit`.
