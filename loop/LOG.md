@@ -694,3 +694,7 @@ Highlights boxes carry data-field-key; ScanTable calls onFocused when the scroll
 Tags: item=FEAT-010
 Verify after T13: VERIFY: PASS steps=13 mode=full shuffle=off.
 Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T10 done: dates and priced amounts found on the page
+pages.py value_variants and findValue.ts valueVariants give the same needles, in the same order, for the date forms of AC22, and for an amount without its currency code or sign. Their output was compared by script for 7 values and is identical. The currency is stripped only when a number is left: the first version turned "Kaveri Traders" into "kaveritrade", which a test caught. findBox now extends a box over a ".00" that follows the match. The existing test "places a match inside one run" pinned the box without ".00" and was updated on purpose. Tests: shared AC22 vectors in both suites, a digital PDF with dates and "GBP" located by page, and boxes for "28 Nov 2026" and "GBP 19,350.00". Live on the mock: Invoice date, Due date and Total due are now highlighted. Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 199).
+Tags: V1:pass attempts=2 item=FEAT-010

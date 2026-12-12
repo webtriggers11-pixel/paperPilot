@@ -18,14 +18,73 @@ export const normalise = (text: string) => text.toLowerCase().replace(IGNORED, '
 /** As `normalise`, and a trailing `.00` is dropped: how a value is compared with page text. */
 export const normaliseValue = (value: string) => normalise(value).replace(/\.00$/, '')
 
+const CODE = String.raw`(?:gbp|inr|usd|eur|rs\.?|[₹$€£])`
+const CURRENCY = new RegExp(String.raw`^${CODE}\s*|\s*${CODE}$`, 'giu')
+const AMOUNT = /^\d[\d,.\s]*$/
+const ISO = /^(\d{4})-(\d{1,2})-(\d{1,2})$/
+const DAY_FIRST = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/
+const MONTHS = 'january february march april may june july august september october november december'.split(' ')
+
+/** A value written as a date: `2026-11-28`, or day first as `28/11/2026` (or `-`, `.`). */
+function asDate(value: string): [year: number, month: number, day: number] | null {
+  let parts: number[]
+  const iso = ISO.exec(value)
+  const dayFirst = DAY_FIRST.exec(value)
+  if (iso) parts = [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+  else if (dayFirst) {
+    const year = Number(dayFirst[3])
+    parts = [year < 100 ? year + 2000 : year, Number(dayFirst[2]), Number(dayFirst[1])]
+  } else return null
+  const [year, month, day] = parts
+  const real = new Date(Date.UTC(year, month - 1, day))
+  return real.getUTCFullYear() === year && real.getUTCMonth() === month - 1 && real.getUTCDate() === day ? [year, month, day] : null
+}
+
+const ordinal = (day: number) =>
+  `${day}${day % 100 >= 10 && day % 100 <= 20 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[day % 10] ?? 'th'}`
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** The usual ways an invoice prints a date (AC22), not yet normalised. The same order as `pages.py`. */
+function printedDates([year, month, day]: [number, number, number]): string[] {
+  const years = [String(year), two(year % 100)]
+  const days = [String(day), two(day)]
+  const months = [String(month), two(month)]
+  const full = MONTHS[month - 1]
+  const names = [full, full.slice(0, 3), ...(month === 9 ? ['sept'] : [])]
+  const forms = [`${year}-${two(month)}-${two(day)}`]
+  for (const d of days) for (const m of months) for (const sep of '/-.') for (const y of years) forms.push(`${d}${sep}${m}${sep}${y}`)
+  for (const d of days) for (const m of months) forms.push(`${m}/${d}/${years[0]}`)
+  for (const name of names)
+    for (const d of [...days, ordinal(day)]) {
+      forms.push(...years.map((y) => `${d} ${name} ${y}`), ...years.map((y) => `${d}-${name}-${y}`), `${name} ${d}, ${years[0]}`)
+    }
+  return forms
+}
+
+/**
+ * The normalised texts that count as `value` on a page, the exact one first (AC22). A date also
+ * matches its usual printed forms; an amount also matches without a currency code or sign before or
+ * after it. The same as `value_variants` in `pages.py`, through the plan's shared vectors.
+ */
+export function valueVariants(value: string): string[] {
+  const text = value.trim()
+  const forms = [text]
+  // Only a number keeps its meaning without the code: "Traders" does not end in rupees.
+  const bare = text.replace(CURRENCY, '')
+  if (bare !== text && AMOUNT.test(bare)) forms.push(bare)
+  const when = asDate(text)
+  if (when) forms.push(...printedDates(when))
+  return [...new Set(forms.map(normaliseValue))].filter(Boolean)
+}
+
 /**
  * Where `value` is first printed among the runs of one page, or null.
  * The runs are read as one text, so a value split over two runs is still found. A matched run's
  * width is shared out by character count, so the box covers only the matched characters.
  */
 export function findBox(runs: Run[], value: string | null): Box | null {
-  const needle = value === null ? '' : normaliseValue(value)
-  if (!needle) return null
+  const needles = value === null ? [] : valueVariants(value)
+  if (!needles.length) return null
   // Every normalised character, and the run and character it came from.
   let text = ''
   const from: [run: number, char: number][] = []
@@ -39,13 +98,21 @@ export function findBox(runs: Run[], value: string | null): Box | null {
   })
   // Compare by code unit positions: `text` was built one piece at a time, as was `from`.
   const pieces = [...text]
-  const wanted = [...needle]
-  const start = pieces.findIndex((_, at) => wanted.every((char, offset) => pieces[at + offset] === char))
+  // The first needle printed anywhere on the page wins: the exact value before its other forms.
+  let wanted: string[] = []
+  let start = -1
+  for (const needle of needles) {
+    wanted = [...needle]
+    start = pieces.findIndex((_, at) => wanted.every((char, offset) => pieces[at + offset] === char))
+    if (start >= 0) break
+  }
   if (start < 0) return null
+  // A value is compared without its ".00", but the box covers the whole printed amount.
+  const end = start + wanted.length + (pieces.slice(start + wanted.length, start + wanted.length + 3).join('') === '.00' ? 3 : 0)
 
   // The first and last matched character in each run touched.
   const spans = new Map<number, [first: number, last: number]>()
-  for (const [run, char] of from.slice(start, start + wanted.length)) {
+  for (const [run, char] of from.slice(start, end)) {
     const span = spans.get(run)
     spans.set(run, span ? [Math.min(span[0], char), Math.max(span[1], char)] : [char, char])
   }

@@ -485,7 +485,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC24, AC15, AC17
 
-- [ ] T10: Dates match their printed forms (AC22), in the backend and the browser alike.
+- [x] T10: Dates match their printed forms (AC22), in the backend and the browser alike.
   - **`pages.py`:** add `value_variants`; `_pages_with` and the line-item vote use it.
   - **`findValue.ts`:** add `valueVariants`; `findBox` tries each needle in order.
   - **Tests:**

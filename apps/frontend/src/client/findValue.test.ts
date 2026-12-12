@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { findBox, keyFromLabel, normalise, normaliseValue, type Run, splitWords, wordsInBox } from './findValue'
+import { findBox, keyFromLabel, normalise, normaliseValue, type Run, splitWords, valueVariants, wordsInBox } from './findValue'
 
 // The same vectors as the server's test_pages.py (plan, Data).
 describe('normalisation', () => {
@@ -37,10 +37,11 @@ const runs: Run[] = [
 
 describe('findBox', () => {
   test('places a match inside one run on its characters only', () => {
-    // "Total ₹ 1,234.00": 16 characters over 0.32, so 0.02 each; "1,234" is characters 8 to 12.
+    // "Total ₹ 1,234.00": 16 characters over 0.32, so 0.02 each; "1,234.00" is characters 8 to 15:
+    // the value is compared without its ".00", but the box covers the whole printed amount (T10).
     const box = findBox(runs, '1234')!
     expect(box.x).toBeCloseTo(0.1 + 8 * 0.02)
-    expect(box.w).toBeCloseTo(5 * 0.02)
+    expect(box.w).toBeCloseTo(8 * 0.02)
     expect(box.y).toBeCloseTo(0.5)
     expect(box.h).toBeCloseTo(0.03)
   })
@@ -121,4 +122,50 @@ describe('keyFromLabel', () => {
     const long = keyFromLabel('a'.repeat(80), ['a'.repeat(64)])
     expect(long).toBe(`${'a'.repeat(62)}_2`)
   })
+})
+
+// AC22 vectors, the same in test_pages.py: a value, and forms it must also match.
+const DATE_VECTORS: [string, string[]][] = [
+  ['2026-11-28', ['28november2026', '28nov2026', '28/11/2026', '28-nov-2026', '28thnovember2026', 'november282026', '28/11/26', '2026-11-28']],
+  ['1/2/2026', ['1/2/2026', '01/02/2026', '1february2026', '2026-02-01']],
+  ['2026-09-03', ['3sept2026', '3rdseptember2026', '03.09.2026']],
+]
+const CURRENCY_VECTORS: [string, string][] = [
+  ['GBP 19,350.00', '19350'],
+  ['Rs. 19,350', '19350'],
+  ['19,350.00 INR', '19350'],
+  ['₹ 1,25,000', '125000'],
+]
+
+test.each(DATE_VECTORS)('AC22: the date %s also matches its usual printed forms', (value, forms) => {
+  const variants = valueVariants(value)
+  expect(variants[0]).toBe(normaliseValue(value))
+  for (const form of forms) expect(variants).toContain(form)
+})
+
+test.each(CURRENCY_VECTORS)('AC22: the amount %s also matches without its currency', (value, bare) => {
+  expect(valueVariants(value)).toContain(bare)
+})
+
+test.each(['INV-10482', '2026-13-45', '12345', 'Kaveri Traders'])('AC22: %s matches only itself', (value) => {
+  expect(valueVariants(value)).toEqual([normaliseValue(value)])
+})
+
+test('AC22: a date and a priced amount are boxed where they are printed', () => {
+  const runs: Run[] = [
+    { str: 'Invoice date', x: 0.1, y: 0.1, w: 0.2, h: 0.02 },
+    { str: '28 Nov 2026', x: 0.5, y: 0.1, w: 0.22, h: 0.02 },
+    { str: 'Total due (GBP)', x: 0.1, y: 0.8, w: 0.3, h: 0.02 },
+    { str: '19,350.00', x: 0.6, y: 0.8, w: 0.18, h: 0.02 },
+  ]
+  const date = findBox(runs, '2026-11-28')!
+  expect(date.x).toBeCloseTo(0.5, 5)
+  expect(date.w).toBeCloseTo(0.22, 5)
+  expect(date.y).toBeCloseTo(0.1, 5)
+  const total = findBox(runs, 'GBP 19,350.00')!
+  // Without the code, and the box covers the whole printed "19,350.00", its ".00" included.
+  expect(total.x).toBeCloseTo(0.6, 5)
+  expect(total.w).toBeCloseTo(0.18, 5)
+  expect(total.y).toBeCloseTo(0.8, 5)
+  expect(findBox(runs, '2026-11-29')).toBeNull()
 })

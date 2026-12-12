@@ -7,7 +7,14 @@ from typing import Any
 import pytest
 from pypdf import PdfReader, PdfWriter
 
-from app.modules.invoices.pages import locate, normalise, normalise_value, page_texts, scanned
+from app.modules.invoices.pages import (
+    locate,
+    normalise,
+    normalise_value,
+    page_texts,
+    scanned,
+    value_variants,
+)
 from app.modules.invoices.result import Extraction
 from app.modules.invoices.stored import Located
 from tests.modules.pdf_fixtures import Text, digital_pdf, scanned_pdf, text_layer_copy
@@ -144,3 +151,63 @@ def test_a_pdf_without_any_text_finds_no_page(tmp_path: Path) -> None:
     texts = page_texts(saved(tmp_path, scanned_pdf([FIRST])))
     found = locate(extraction({"invoice_number": "INV / 0912"}, [{"amount": "100"}]), texts)
     assert found == Located(fields={"invoice_number": None}, lines=[None])
+
+
+# AC22 vectors, the same in findValue.test.ts: a value, and forms it must also match.
+DATE_VECTORS = [
+    (
+        "2026-11-28",
+        [
+            "28november2026",
+            "28nov2026",
+            "28/11/2026",
+            "28-nov-2026",
+            "28thnovember2026",
+            "november282026",
+            "28/11/26",
+            "2026-11-28",
+        ],
+    ),
+    ("1/2/2026", ["1/2/2026", "01/02/2026", "1february2026", "2026-02-01"]),
+    ("2026-09-03", ["3sept2026", "3rdseptember2026", "03.09.2026"]),
+]
+CURRENCY_VECTORS = [
+    ("GBP 19,350.00", "19350"),
+    ("Rs. 19,350", "19350"),
+    ("19,350.00 INR", "19350"),
+    ("₹ 1,25,000", "125000"),
+]
+
+
+@pytest.mark.parametrize(("value", "forms"), DATE_VECTORS)
+def test_a_date_also_matches_its_usual_printed_forms(value: str, forms: list[str]) -> None:
+    variants = value_variants(value)
+    assert variants[0] == normalise_value(value)  # the exact value is tried first
+    for form in forms:
+        assert form in variants
+
+
+@pytest.mark.parametrize(("value", "bare"), CURRENCY_VECTORS)
+def test_an_amount_also_matches_without_its_currency(value: str, bare: str) -> None:
+    assert bare in value_variants(value)
+
+
+@pytest.mark.parametrize("value", ["INV-10482", "2026-13-45", "12345", "Kaveri Traders"])
+def test_a_value_that_is_no_date_or_priced_amount_matches_only_itself(value: str) -> None:
+    assert value_variants(value) == [normalise_value(value)]
+
+
+def test_dates_and_priced_amounts_are_found_on_their_page(tmp_path: Path) -> None:
+    pages = [
+        [Text(0.1, 0.1, "Invoice date 28 November 2026"), Text(0.1, 0.2, "Due 28/12/2026")],
+        [Text(0.6, 0.8, "Total due (GBP) 19,350.00")],
+    ]
+    texts = page_texts(saved(tmp_path, digital_pdf(pages)))
+    found = locate(
+        extraction(
+            {"invoice_date": "2026-11-28", "due_date": "2026-12-28", "total": "GBP 19,350.00"},
+            [],
+        ),
+        texts,
+    )
+    assert found.fields == {"invoice_date": 1, "due_date": 1, "total": 2}
