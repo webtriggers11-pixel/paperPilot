@@ -16,7 +16,19 @@ export type Organization = {
   invoice_count: number
 }
 export type User = { id: string; email: string; full_name: string; is_active: boolean; created_at: string }
-export type Prompt = { id: string; version: number; body: string; created_by: string; created_at: string }
+/** A key every result has: its value, or null when the invoice does not print it. */
+export type RequiredField = { key: string; label: string }
+export type Prompt = {
+  id: string
+  version: number
+  body: string
+  /** One value per invoice. */
+  header_fields: RequiredField[]
+  /** One value per line item. */
+  line_fields: RequiredField[]
+  created_by: string
+  created_at: string
+}
 export type AuditEvent = {
   id: string
   at: string
@@ -42,18 +54,18 @@ export type InvoiceSummary = {
 export type ExtractedField = {
   key: string
   label: string
-  value: string
-  /** 0 to 100 */
-  confidence: number
+  /** Null for a required field the invoice does not print. */
+  value: string | null
+  /** 0 to 100; null when there is no value. */
+  confidence: number | null
+  /** Empty when the model is sure. */
   reason: string
 }
-export type LineItem = {
-  description: string
-  quantity: string | null
-  unit_price: string | null
-  amount: string | null
-}
-export type Extraction = { fields: ExtractedField[]; line_items: LineItem[] }
+/** A column of the invoice's own line-item table, in printed order. */
+export type Column = { key: string; label: string }
+/** One billed line: no fixed shape, its keys are the columns the invoice prints. */
+export type LineItem = Record<string, string | null>
+export type Extraction = { fields: ExtractedField[]; line_item_columns: Column[]; line_items: LineItem[] }
 export type Invoice = InvoiceSummary & {
   checking_at: string | null
   extracting_at: string | null
@@ -64,6 +76,13 @@ export type Invoice = InvoiceSummary & {
 }
 export type AdminInvoice = InvoiceSummary & {
   organization: { id: string; name: string }
+  input_tokens: number | null
+  output_tokens: number | null
+}
+/** Any organization's invoice, opened by an admin. */
+export type AdminInvoiceDetail = Invoice & {
+  organization: { id: string; name: string }
+  uploaded_by: string
   input_tokens: number | null
   output_tokens: number | null
 }

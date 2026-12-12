@@ -21,8 +21,18 @@ const done: Invoice = {
     fields: [
       { key: 'number', label: 'Invoice number', value: 'INV-10482', confidence: 98, reason: 'Printed in the header' },
       { key: 'po', label: 'PO number', value: '<img src=x onerror=alert(1)>', confidence: 54, reason: 'Smudged print' },
+      { key: 'supplier_gstin', label: 'Supplier GSTIN', value: null, confidence: null, reason: '' },
     ],
-    line_items: [{ description: 'Pallet storage', quantity: '45', unit_price: null, amount: '4,275.00' }],
+    // The invoice's own columns, in its order; a required one it does not print is null.
+    line_item_columns: [
+      { key: 'description', label: 'Description' },
+      { key: 'hsn_sac', label: 'HSN/SAC' },
+      { key: 'qty', label: 'Qty' },
+      { key: 'gst', label: 'GST' },
+      { key: 'amount', label: 'Amount (₹)' },
+      { key: 'discount', label: 'Discount' },
+    ],
+    line_items: [{ description: 'Pallet storage', hsn_sac: '4802', qty: '45', amount: '4,275.00', discount: null }],
   },
 }
 const failed: Invoice = {
@@ -138,8 +148,23 @@ test('switches between fields, line items and JSON, and copies and downloads the
     return within(screen.getByRole('tabpanel', { name }))
   }
 
+  const fields = within(await screen.findByRole('tabpanel', { name: 'Fields' }))
+  expect(fields.getByText('Supplier GSTIN').parentElement).toHaveTextContent('Not on this invoiceRequired')
+  expect(screen.getByRole('status')).toHaveTextContent('2 values read')
+  expect(screen.getByText(/Required but not on this invoice/)).toHaveTextContent('Supplier GSTIN')
+
   const items = await openTab('Line items (1)')
-  expect(items.getByRole('row', { name: /Pallet storage/ })).toHaveTextContent('Pallet storage45–not given4,275.00')
+  expect(items.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+    'Description',
+    'HSN/SAC',
+    'Qty',
+    'GST',
+    'Amount (₹)',
+    'Discount',
+  ])
+  expect(items.getByRole('row', { name: /Pallet storage/ })).toHaveTextContent(
+    'Pallet storage480245–not given4,275.00–not given',
+  )
 
   const json = await openTab('JSON')
   const formatted = JSON.stringify(done.result, null, 2)

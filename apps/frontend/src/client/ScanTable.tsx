@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, ExternalLink, ZoomIn, ZoomOut } from 'lucide-react'
+import { type PointerEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { useViewTransitionState } from 'react-router'
 import { fileUrl, getFile } from '../api/client'
 import type { Invoice } from '../api/types'
@@ -10,6 +10,8 @@ import { PdfPage, type Word } from './PdfPage'
 import { StageTrack } from './StageTrack'
 
 const A4 = Math.SQRT2
+/** Fit, then larger. Each step draws the page again at its size, so small print stays sharp. */
+const ZOOMS = [1, 1.5, 2, 3, 4]
 
 type Props = {
   invoice: Invoice
@@ -17,11 +19,13 @@ type Props = {
   paper: RefObject<HTMLDivElement | null>
   /** The result has just arrived: the light passes once more while the values leave. */
   revealing: boolean
+  /** Where the invoice is read from: the client's own invoices, or an admin's view of any. */
+  base?: string
 }
 
-export function ScanTable({ invoice, paper, revealing }: Props) {
+export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props) {
   const { id, status } = invoice
-  const path = `${INVOICES}/${id}/file`
+  const path = `${base}/${id}/file`
   const file = useQuery({
     queryKey: fileKey(id),
     queryFn: ({ signal }) => getFile(path, signal),
@@ -44,7 +48,9 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const width = Math.floor(Math.min(box.width * 0.86, box.height / ratio))
+  const fit = Math.floor(Math.min(box.width * 0.86, box.height / ratio))
+  const zoom = useZoom()
+  const width = Math.floor(fit * zoom.level)
   const height = Math.round(width * ratio)
 
   const blank = <BlankInvoice className="h-full" />
@@ -55,7 +61,17 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
   )
   return (
     <div className="isolate flex min-h-0 flex-1 flex-col gap-5">
-      <div ref={space} className="relative grid min-h-[17rem] flex-1 place-items-center sm:min-h-[24rem]">
+      <div ref={space} className="relative min-h-[17rem] flex-1 sm:min-h-[24rem]">
+        <div
+          ref={zoom.scroller}
+          className={`absolute inset-0 ${zoom.level > 1 ? 'cursor-grab overflow-auto overscroll-contain active:cursor-grabbing' : 'overflow-hidden'}`}
+          onPointerDown={zoom.grab}
+          onPointerMove={zoom.drag}
+          onPointerUp={zoom.drop}
+          onPointerCancel={zoom.drop}
+          onDoubleClick={zoom.toggle}
+        >
+        <div className={`grid min-h-full w-max min-w-full place-items-center select-none ${zoom.level > 1 ? 'p-3' : ''}`}>
         <div ref={paper} className="relative" style={{ width, height }}>
           <div
             className="absolute inset-0 overflow-hidden bg-[#fff] text-[#0f172a] shadow-[0_24px_36px_-16px_rgb(15_23_42/0.45)]"
@@ -85,6 +101,8 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
           </div>
           <Light status={status} revealing={revealing} />
         </div>
+        </div>
+        </div>
       </div>
 
       <div className="relative flex min-h-11 flex-wrap items-center justify-center gap-x-4 gap-y-1">
@@ -98,6 +116,24 @@ export function ScanTable({ invoice, paper, revealing }: Props) {
               </span>
               <PageButton label="Next page" disabled={page === pages} onClick={() => setPage(page + 1)}>
                 <ChevronRight aria-hidden className="size-5" />
+              </PageButton>
+            </div>
+          )}
+          {file.data && (
+            <div role="group" aria-label="Zoom" className="flex items-center gap-1">
+              <PageButton label="Zoom out" disabled={zoom.level === ZOOMS[0]} onClick={zoom.out}>
+                <ZoomOut aria-hidden className="size-5" />
+              </PageButton>
+              <button
+                type="button"
+                onClick={zoom.reset}
+                aria-label={zoom.level === 1 ? 'Fitted to the space' : 'Fit to the space'}
+                className="min-h-11 min-w-14 px-1 tabular-nums transition-colors hover:text-teal-ink"
+              >
+                <span aria-live="polite">{Math.round(zoom.level * 100)}%</span>
+              </button>
+              <PageButton label="Zoom in" disabled={zoom.level === ZOOMS.at(-1)} onClick={zoom.in}>
+                <ZoomIn aria-hidden className="size-5" />
               </PageButton>
             </div>
           )}
@@ -154,4 +190,57 @@ function PageButton({ label, ...rest }: { label: string } & React.ComponentProps
       {...rest}
     />
   )
+}
+
+/** Zoom about the middle of the view; drag the page to move around it. */
+function useZoom() {
+  const [step, setStep] = useState(0)
+  const scroller = useRef<HTMLDivElement>(null)
+  // The share of the page at the middle of the view, kept while the size changes.
+  const centre = useRef<[number, number] | null>(null)
+  const dragging = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+
+  const go = (next: number) => {
+    const element = scroller.current
+    const clamped = Math.max(0, Math.min(ZOOMS.length - 1, next))
+    if (!element || clamped === step) return
+    centre.current = [
+      (element.scrollLeft + element.clientWidth / 2) / element.scrollWidth,
+      (element.scrollTop + element.clientHeight / 2) / element.scrollHeight,
+    ]
+    setStep(clamped)
+  }
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element || !centre.current) return
+    const [x, y] = centre.current
+    element.scrollLeft = x * element.scrollWidth - element.clientWidth / 2
+    element.scrollTop = y * element.scrollHeight - element.clientHeight / 2
+    centre.current = null
+  }, [step])
+
+  return {
+    level: ZOOMS[step],
+    scroller,
+    in: () => go(step + 1),
+    out: () => go(step - 1),
+    reset: () => go(0),
+    toggle: () => go(step ? 0 : 2),
+    grab: (event: PointerEvent<HTMLDivElement>) => {
+      const element = scroller.current
+      if (!element || step === 0 || event.button !== 0) return
+      dragging.current = { x: event.clientX, y: event.clientY, left: element.scrollLeft, top: element.scrollTop }
+      element.setPointerCapture(event.pointerId)
+    },
+    drag: (event: PointerEvent<HTMLDivElement>) => {
+      const start = dragging.current
+      const element = scroller.current
+      if (!start || !element) return
+      element.scrollLeft = start.left - (event.clientX - start.x)
+      element.scrollTop = start.top - (event.clientY - start.y)
+    },
+    drop: () => {
+      dragging.current = null
+    },
+  }
 }

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type {
   AdminInvoice,
+  AdminInvoiceDetail,
   AuditEvent,
   Extraction,
   Invoice,
@@ -25,11 +26,22 @@ type Stored = { invoice: Invoice; organization: Organization; startedAt: number;
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 
-const LINES: [string, string, string, string][] = [
-  ['Refrigerated transport, Bristol to London', '12', '780.00', '9,360.00'],
-  ['Pallet storage, November', '45', '95.00', '4,275.00'],
-  ['Customs handling', '3', '310.00', '930.00'],
-  ['Fuel surcharge', '1', '1,560.00', '1,560.00'],
+// The invoice's own columns, as the model reports them: any number, any headings.
+const COLUMNS = [
+  { key: 'line_number', label: '#' },
+  { key: 'description', label: 'Description' },
+  { key: 'service_date', label: 'Service date' },
+  { key: 'qty', label: 'Qty' },
+  { key: 'unit', label: 'Unit' },
+  { key: 'rate', label: 'Rate (£)' },
+  { key: 'vat_rate', label: 'VAT' },
+  { key: 'amount', label: 'Amount (£)' },
+]
+const LINES: string[][] = [
+  ['1', 'Refrigerated transport, Bristol to London\nTwo 13.6 m trailers', '03 Nov 2026', '12', 'Trip', '780.00', '20%', '9,360.00'],
+  ['2', 'Pallet storage, November', '30 Nov 2026', '45', 'Pallet', '95.00', '20%', '4,275.00'],
+  ['3', 'Customs handling', '', '3', 'Entry', '310.00', '0%', '930.00'],
+  ['4', 'Fuel surcharge', '', '1', '', '1,560.00', '20%', '1,560.00'],
 ]
 
 const extraction = (number: string, supplier: string): Extraction => ({
@@ -44,7 +56,9 @@ const extraction = (number: string, supplier: string): Extraction => ({
     { key: 'vat', label: 'VAT', value: '20%, 3,225.00', confidence: 97, reason: 'Tax amount matches 20% of the net total' },
     { key: 'total', label: 'Total due', value: 'GBP 19,350.00', confidence: 99, reason: 'Printed in bold as "Total due"; net plus VAT gives the same' },
   ],
-  line_items: LINES.map(([description, quantity, unit_price, amount]) => ({ description, quantity, unit_price, amount })),
+  line_item_columns: COLUMNS,
+  // An empty cell is left out of its line, as the API does.
+  line_items: LINES.map((cells) => Object.fromEntries(COLUMNS.flatMap(({ key }, i) => (cells[i] ? [[key, cells[i]]] : [])))),
 })
 
 const organization = (name: string, country: string, days: number, users: number, status: Organization['status'] = 'active'): Organization => ({
@@ -84,7 +98,7 @@ const PROMPT = [
 const prompts = new Map<string, Prompt[]>(
   organizations.map((org) => {
     const version = (number: number, body: string[], created_by: string, minutes: number): Prompt => ({
-      id: randomUUID(), version: number, body: body.join('\n'), created_by, created_at: ago(minutes),
+      id: randomUUID(), version: number, body: body.join('\n'), header_fields: [], line_fields: [], created_by, created_at: ago(minutes),
     })
     return [
       org.id,
@@ -108,7 +122,7 @@ function add(org: Organization, file_name: string, status: InvoiceStatus, minute
   stored.push({
     organization: org,
     startedAt: created,
-    pdf: samplePdf({ number, supplier, lines: LINES }),
+    pdf: samplePdf({ number, supplier, lines: LINES.map((c) => [c[1].split('\n')[0], c[3], c[5], c[7]] as const) }),
     tokens: finished ? [2140, 688] : null,
     invoice: {
       id: randomUUID(), file_name, status, created_at: at(0),
@@ -281,6 +295,17 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
       })),
     )
   }
+  if (request.method === 'GET' && path.startsWith('/admin/invoices/')) {
+    const entry = stored.find(({ invoice }) => path.includes(invoice.id))
+    if (!entry) throw new Failure(404, 'This invoice does not exist.')
+    if (path.endsWith('/file')) return entry.pdf
+    const detail: AdminInvoiceDetail = {
+      ...entry.invoice, organization: { id: entry.organization.id, name: entry.organization.name },
+      uploaded_by: users.get(entry.organization.id)?.[0]?.full_name ?? 'Demo User',
+      input_tokens: entry.tokens?.[0] ?? null, output_tokens: entry.tokens?.[1] ?? null,
+    }
+    return detail
+  }
   if (call === 'GET /admin/audit-events') {
     const name = organizations.find(({ id }) => id === url.searchParams.get('organization_id'))?.name
     return paged(audit.filter((event) => !name || event.organization === name))
@@ -294,7 +319,7 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
     const created = organization(body.name, body.country, 0, 0)
     organizations.unshift(created)
     users.set(created.id, [])
-    prompts.set(created.id, [{ id: randomUUID(), version: 1, body: body.prompt ?? PROMPT.join('\n'), created_by: admin.full_name, created_at: ago(0) }])
+    prompts.set(created.id, [{ id: randomUUID(), version: 1, body: body.prompt ?? PROMPT.join('\n'), header_fields: [], line_fields: [], created_by: admin.full_name, created_at: ago(0) }])
     log('organization.created', created, { country: created.country })
     response.statusCode = 201
     return created
@@ -324,7 +349,10 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   if (path.endsWith('/prompts')) {
     const list = prompts.get(org.id)!
     if (request.method === 'GET') return paged(list)
-    const prompt = { id: randomUUID(), version: list[0].version + 1, body: body.body, created_by: admin.full_name, created_at: ago(0) }
+    const prompt = {
+      id: randomUUID(), version: list[0].version + 1, body: body.body,
+      header_fields: body.header_fields ?? [], line_fields: body.line_fields ?? [], created_by: admin.full_name, created_at: ago(0),
+    }
     list.unshift(prompt)
     log('prompt.created', org, { version: prompt.version })
     response.statusCode = 201

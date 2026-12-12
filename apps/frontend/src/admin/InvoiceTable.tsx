@@ -49,7 +49,12 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
               {invoices.items.map((invoice) => (
                 <Row key={invoice.id}>
                   <Cell>
-                    <span className="font-bold wrap-anywhere">{invoice.file_name}</span>
+                    <Link
+                      to={`/admin/invoices/${invoice.id}`}
+                      className="font-bold wrap-anywhere underline-offset-4 hover:text-teal-ink hover:underline"
+                    >
+                      {invoice.file_name}
+                    </Link>
                     {invoice.failure_reason && (
                       <span className="block max-w-prose text-sm wrap-anywhere text-rose-ink">{invoice.failure_reason}</span>
                     )}

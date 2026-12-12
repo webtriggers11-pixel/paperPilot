@@ -24,15 +24,26 @@ function useReturnFocus() {
   }
 }
 
-type DialogProps = { title: string; open: boolean; onClose: () => void; children: ReactNode }
+type DialogProps = {
+  title: string
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+  /** For a wide table: nearly the whole window instead of a form-sized sheet. */
+  wide?: boolean
+}
 
-export function Dialog({ title, open, onClose, children }: DialogProps) {
+export function Dialog({ title, open, onClose, children, wide = false }: DialogProps) {
   const focus = useReturnFocus()
   return (
     <Radix.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Radix.Portal>
         <Radix.Overlay className={OVERLAY} />
-        <Radix.Content aria-describedby={undefined} className={SHEET} {...focus}>
+        <Radix.Content
+          aria-describedby={undefined}
+          className={wide ? SHEET.replace('max-w-lg', 'max-w-[min(110rem,calc(100vw-1.5rem))]') : SHEET}
+          {...focus}
+        >
           <div className="mb-6 flex items-start justify-between gap-4">
             <Radix.Title className="headline text-3xl">{title}</Radix.Title>
             <Radix.Close

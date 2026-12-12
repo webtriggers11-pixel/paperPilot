@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router'
 import { Portal, RequireUser } from '../portal/Portal'
 import { NotFound } from '../ui/NotFound'
 import { ActivityPage } from './ActivityPage'
+import { AdminInvoicePage } from './AdminInvoicePage'
 import { AdminSignIn } from './AdminSignIn'
 import { OrganizationPage } from './OrganizationPage'
 import { Organizations } from './Organizations'
@@ -29,6 +30,7 @@ export function Admin() {
           <Route index element={<Overview />} />
           <Route path="organizations" element={<Organizations />} />
           <Route path="organizations/:id" element={<OrganizationPage />} />
+          <Route path="invoices/:id" element={<AdminInvoicePage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="design-system" element={
               <Suspense>

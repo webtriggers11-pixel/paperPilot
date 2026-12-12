@@ -23,6 +23,8 @@ const prompt = (version: number, body: string): Prompt => ({
   id: `p-${version}`,
   version,
   body,
+  header_fields: [],
+  line_fields: [],
   created_by: 'Nisha Admin',
   created_at: '2026-12-01T10:00:00Z',
 })
@@ -199,8 +201,55 @@ test('compares an old prompt version and saves an edit of it as a new one', asyn
   await click('Save as version 3')
   expect(await screen.findByLabelText('Version 3, in use')).toHaveValue('Read it.\nNever guess.')
   expect(api.to('POST', '/admin/organizations/o-1/prompts').map(({ body }) => body)).toEqual([
-    { body: 'Read it.\nNever guess.' },
+    { body: 'Read it.\nNever guess.', header_fields: [], line_fields: [] },
   ])
+})
+
+test('saves required invoice fields and line-item columns with the prompt', async () => {
+  let versions = [prompt(2, 'Read it.\nUse ISO dates.')]
+  const api = stubApi(
+    adminApi({
+      'GET /admin/organizations/o-1/prompts': () => page(...versions),
+      'POST /admin/organizations/o-1/prompts': ({ body }: Call) => {
+        versions = [{ ...prompt(3, ''), ...(body as Prompt) }, ...versions]
+        return versions[0]
+      },
+    }),
+  )
+  openApp('/admin/organizations/o-1')
+  const header = within(await screen.findByRole('group', { name: 'Invoice fields' }))
+  const line = within(screen.getByRole('group', { name: 'Line-item columns' }))
+
+  // The key follows the name until it is typed by hand.
+  fireEvent.click(header.getByRole('button', { name: 'Add one' }))
+  fireEvent.change(header.getByLabelText('Name 1'), { target: { value: 'Supplier GSTIN' } })
+  expect(header.getByLabelText('Key 1')).toHaveValue('supplier_gstin')
+  fireEvent.click(header.getByRole('button', { name: 'Add another' }))
+  fireEvent.change(header.getByLabelText('Name 2'), { target: { value: 'Supplier GSTIN' } })
+  expect(header.getByText('This key is already in the list.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save as version 3' })).toBeDisabled()
+  fireEvent.change(header.getByLabelText('Key 2'), { target: { value: 'buyer_gstin' } })
+  fireEvent.change(header.getByLabelText('Name 2'), { target: { value: 'Buyer GSTIN' } })
+  expect(header.getByLabelText('Key 2')).toHaveValue('buyer_gstin')
+
+  fireEvent.click(line.getByRole('button', { name: 'Add one' }))
+  fireEvent.change(line.getByLabelText('Name 1'), { target: { value: 'HSN code' } })
+  await click('Save as version 3')
+
+  await waitFor(() =>
+    expect(api.to('POST', '/admin/organizations/o-1/prompts').map(({ body }) => body)).toEqual([
+      {
+        body: 'Read it.\nUse ISO dates.',
+        header_fields: [
+          { key: 'supplier_gstin', label: 'Supplier GSTIN' },
+          { key: 'buyer_gstin', label: 'Buyer GSTIN' },
+        ],
+        line_fields: [{ key: 'hsn_code', label: 'HSN code' }],
+      },
+    ]),
+  )
+  expect(await screen.findByLabelText('Version 3, in use')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save as version 4' })).toBeDisabled()
 })
 
 test('keeps an unsaved prompt when switching tabs, and asks before leaving', async () => {

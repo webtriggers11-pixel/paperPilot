@@ -203,3 +203,7 @@ Tags: item=FEAT-002 task=T6,T7 V1:pass attempts=2 decision=ADR-0016
 ## 2026-12-12 — FEAT-002 T5 follow-up: a field's label never repeats its value
 Seen in the browser: with no printed name beside a value, gemini-3.6-flash sometimes wrote the value as the label too. The parser now names such a field from its key (`seller_name` becomes "Seller name"). Test added.
 Tags: item=FEAT-002 task=T5 V1:pass attempts=1
+
+## 2026-12-12 — FEAT-003 T10 done: PDF zoom, open line-item table, admin invoice page, required fields in the prompt editor
+Zoom 100–400% with buttons, double-click and drag to pan; the page is drawn again at each size, so print stays sharp, and the middle of the view stays put. The line-item table uses the invoice's own columns and headings in printed order; numeric columns line up right; long text wraps; a fade and a note show hidden columns, and "See the whole table" opens it full width. A required field the invoice does not print reads "Not on this invoice" and is listed under the headline. Admins open any invoice at /admin/invoices/:id (organization, uploader, model, prompt version, tokens, PDF and result) from every invoice table. The prompt editor edits invoice fields and line-item columns (key follows the name until typed; duplicates and bad keys block saving). Checked in headless Chrome at 1440x900 on the real stack: no page overflow, no console errors.
+Tags: item=FEAT-003 task=T10 V1:pass attempts=4

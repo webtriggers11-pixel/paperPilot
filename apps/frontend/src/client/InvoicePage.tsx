@@ -149,9 +149,11 @@ function Working({ status }: { status: Invoice['status'] }) {
   )
 }
 
-function Result({ invoice, result, from }: { invoice: Invoice; result: Extraction; from: RefObject<HTMLElement | null> | null }) {
-  const { fields, line_items } = result
-  const doubtful = fields.filter(({ confidence }) => levelOf(confidence) === 'check')
+export function Result({ invoice, result, from }: { invoice: Invoice; result: Extraction; from: RefObject<HTMLElement | null> | null }) {
+  const { fields, line_items, line_item_columns } = result
+  const doubtful = fields.filter(({ confidence }) => confidence !== null && levelOf(confidence) === 'check')
+  const read = fields.filter(({ value }) => value !== null).length
+  const absent = fields.filter(({ value }) => value === null)
   const [tab, setTab] = useState('fields')
   const seconds = invoice.finished_at && (Date.parse(invoice.finished_at) - Date.parse(invoice.created_at)) / 1000
 
@@ -164,7 +166,7 @@ function Result({ invoice, result, from }: { invoice: Invoice; result: Extractio
     <>
       <div role="status">
         <h2 className="headline text-3xl sm:text-4xl">
-          {fields.length} {fields.length === 1 ? 'value' : 'values'} read
+          {read} {read === 1 ? 'value' : 'values'} read
           {seconds ? ` in ${duration(seconds)}` : ''}
         </h2>
       </div>
@@ -188,7 +190,12 @@ function Result({ invoice, result, from }: { invoice: Invoice; result: Extractio
           </span>
         </p>
       ) : (
-        fields.length > 0 && <p className="mt-4 text-lg text-slate">No value needs a second look.</p>
+        read > 0 && <p className="mt-4 text-lg text-slate">No value needs a second look.</p>
+      )}
+      {absent.length > 0 && (
+        <p className="mt-2 text-slate">
+          Required but not on this invoice: {absent.map(({ label }) => label).join(', ')}.
+        </p>
       )}
       <div className="mt-6">
         <Tabs
@@ -197,7 +204,7 @@ function Result({ invoice, result, from }: { invoice: Invoice; result: Extractio
           onChange={setTab}
           tabs={[
             { value: 'fields', label: 'Fields', content: <FieldList fields={fields} from={from} /> },
-            { value: 'items', label: `Line items (${line_items.length})`, content: <LineItems items={line_items} /> },
+            { value: 'items', label: `Line items (${line_items.length})`, content: <LineItems columns={line_item_columns} items={line_items} /> },
             { value: 'json', label: 'JSON', content: <JsonView data={result} fileName={invoice.file_name} /> },
           ]}
         />

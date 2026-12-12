@@ -60,7 +60,7 @@ export function FieldList({ fields, from }: Props) {
   return (
     <dl ref={list}>
       {fields.map(({ key, label, value, confidence, reason }, index) => {
-        const check = levelOf(confidence) === 'check'
+        const check = confidence !== null && levelOf(confidence) === 'check'
         return (
           <div
             key={key}
@@ -73,16 +73,23 @@ export function FieldList({ fields, from }: Props) {
             <dt className={`text-sm ${check ? 'text-ink' : 'text-slate'}`}>{label}</dt>
             <dd className="col-start-1 row-start-2">
               <span
-                data-value
+                // Only values that were read fly in from the paper.
+                data-value={value === null ? undefined : true}
                 className="relative z-10 -mx-1.5 inline-block rounded-md px-1.5 text-xl leading-snug font-bold wrap-anywhere whitespace-pre-wrap"
               >
-                {value || <span className="font-normal text-slate">Not found</span>}
+                {value ?? <span className="font-normal text-slate">Not on this invoice</span>}
               </span>
               <span className={`mt-0.5 block wrap-anywhere ${check ? 'text-ink' : 'text-slate'}`}>{reason}</span>
             </dd>
             <dd className="col-start-2 row-span-2 row-start-1 w-[7.75rem]">
-              <span className="sr-only">Confidence: </span>
-              <Confidence value={confidence} delay={flying ? leavesAt(index, fields.length) + FLIGHT - 0.1 : null} />
+              {confidence === null ? (
+                <span className="block text-right text-sm text-slate">Required</span>
+              ) : (
+                <>
+                  <span className="sr-only">Confidence: </span>
+                  <Confidence value={confidence} delay={flying ? leavesAt(index, fields.length) + FLIGHT - 0.1 : null} />
+                </>
+              )}
             </dd>
           </div>
         )

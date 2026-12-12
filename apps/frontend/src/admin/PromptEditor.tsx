@@ -14,6 +14,8 @@ import { MoreButton } from '../ui/MoreButton'
 import { LoadError, LoadingRows, Problem } from '../ui/states'
 import { Time } from '../ui/Time'
 import { diffLines } from './diff'
+import { RequiredFields } from './RequiredFields'
+import { type Draft, problemsOf, same, saved } from './required-fields'
 
 const LIMIT = 20_000
 
@@ -24,17 +26,28 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
   const versions = usePaged<Prompt>(path)
   const current = versions.items?.[0]
   const [draft, setDraft] = useState<string | null>(null)
+  const [headerDraft, setHeaderDraft] = useState<Draft[] | null>(null)
+  const [lineDraft, setLineDraft] = useState<Draft[] | null>(null)
   const [viewed, setViewed] = useState<Prompt | null>(null)
 
   const text = draft ?? current?.body ?? ''
-  const changed = !!current && text !== current.body
+  const header = headerDraft ?? current?.header_fields ?? []
+  const line = lineDraft ?? current?.line_fields ?? []
+  const changed =
+    !!current && (text !== current.body || !same(header, current.header_fields) || !same(line, current.line_fields))
+  const fieldsOk = !Object.keys(problemsOf(header)).length && !Object.keys(problemsOf(line)).length
+  const undo = () => {
+    setDraft(null)
+    setHeaderDraft(null)
+    setLineDraft(null)
+  }
 
   const save = useMutation({
-    mutationFn: (body: string) => post<Prompt>(path, { body }),
-    onSuccess: async (saved) => {
+    mutationFn: () => post<Prompt>(path, { body: text, header_fields: saved(header), line_fields: saved(line) }),
+    onSuccess: async (version) => {
       await client.invalidateQueries({ queryKey: [path] })
-      setDraft(null)
-      toast.success(`Version ${saved.version} is now in use.`)
+      undo()
+      toast.success(`Version ${version.version} is now in use.`)
     },
   })
 
@@ -60,6 +73,8 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
             onBack={() => setViewed(null)}
             onUse={() => {
               setDraft(viewed.body)
+              setHeaderDraft(viewed.header_fields)
+              setLineDraft(viewed.line_fields)
               setViewed(null)
             }}
           />
@@ -76,6 +91,31 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
               onChange={(event) => setDraft(event.target.value)}
               className="min-h-72 resize-y text-[1.0625rem] leading-relaxed"
             />
+            <section aria-labelledby="required-title" className="mt-7 border-t border-line pt-6">
+              <h2 id="required-title" className="text-xl font-bold">
+                Always in the result
+              </h2>
+              <p className="mt-1 max-w-prose text-slate">
+                These keys are in every invoice's JSON: the value when the invoice prints it, otherwise null. Everything
+                else the invoice prints is read as well.
+              </p>
+              <div className="mt-5 grid gap-x-8 gap-y-7 2xl:grid-cols-2">
+                <RequiredFields
+                  title="Invoice fields"
+                  hint="One value per invoice, such as the invoice number or the supplier's tax ID."
+                  example="Invoice number"
+                  fields={header}
+                  onChange={setHeaderDraft}
+                />
+                <RequiredFields
+                  title="Line-item columns"
+                  hint="One value on every line, such as the HSN code or the tax rate."
+                  example="HSN code"
+                  fields={line}
+                  onChange={setLineDraft}
+                />
+              </div>
+            </section>
             {save.error && !fieldErrors(save.error).body && (
               <div className="mt-4">
                 <Problem>{messageFor(save.error)}</Problem>
@@ -84,14 +124,14 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
                 busy={save.isPending}
-                disabled={!changed || !text.trim()}
+                disabled={!changed || !text.trim() || !fieldsOk}
                 className="disabled:cursor-default disabled:bg-line disabled:text-slate"
-                onClick={() => save.mutate(text)}
+                onClick={() => save.mutate()}
               >
                 Save as version {(current?.version ?? 0) + 1}
               </Button>
               {changed && (
-                <Button variant="quiet" onClick={() => setDraft(null)}>
+                <Button variant="quiet" onClick={undo}>
                   Undo changes
                 </Button>
               )}

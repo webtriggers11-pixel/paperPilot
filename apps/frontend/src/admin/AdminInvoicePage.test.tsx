@@ -1,0 +1,76 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { AdminInvoiceDetail } from '../api/types'
+import { adminUser, invoice, openApp, stubApi } from '../test/app'
+
+// Drawing a PDF needs a real browser; the test sees the width it is drawn at.
+vi.mock('../client/PdfPage', () => ({
+  PdfPage: ({ width }: { width: number }) => <div>PDF drawn {width} wide</div>,
+}))
+
+const detail: AdminInvoiceDetail = {
+  ...invoice,
+  status: 'done',
+  finished_at: '2026-12-11T10:00:12Z',
+  prompt_version: 3,
+  model: 'gemini-3.6-flash',
+  organization: { id: 'o-1', name: 'Meridian Foods' },
+  uploaded_by: 'Priya Raman',
+  input_tokens: 944,
+  output_tokens: 1199,
+  result: {
+    fields: [{ key: 'invoice_number', label: 'Invoice no.', value: 'KS/0912', confidence: 99, reason: '' }],
+    line_item_columns: [
+      { key: 'description', label: 'Description' },
+      { key: 'hsn_sac', label: 'HSN/SAC' },
+      { key: 'amount', label: 'Amount (₹)' },
+    ],
+    line_items: [{ description: 'A4 paper', hsn_sac: '4802', amount: '12,129.60' }],
+  },
+}
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(2000)
+})
+
+test('an admin sees any client invoice with who uploaded it, its cost and its result, and can zoom the PDF', async () => {
+  const api = stubApi({
+    'GET /admin/auth/me': adminUser,
+    'GET /admin/invoices/i-1': detail,
+    'GET /admin/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
+  })
+  openApp('/admin/invoices/i-1')
+
+  expect(await screen.findByRole('heading', { name: 'harbour-november.pdf' })).toBeInTheDocument()
+  const facts = screen.getByText('Uploaded by').closest('dl')!
+  expect(facts).toHaveTextContent('Priya Raman')
+  expect(facts).toHaveTextContent('gemini-3.6-flash')
+  expect(facts).toHaveTextContent('Version 3')
+  expect(facts).toHaveTextContent('944 in, 1,199 out')
+  expect(within(facts).getByRole('link', { name: /Meridian Foods/ })).toHaveAttribute('href', '/admin/organizations/o-1')
+  expect(screen.getByRole('status')).toHaveTextContent('1 value read')
+
+  // The table is wider than its panel: it says so and opens in full.
+  const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900)
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Line items (1)' }), { button: 0 })
+  const items = within(await screen.findByRole('tabpanel', { name: 'Line items (1)' }))
+  expect(items.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Description', 'HSN/SAC', 'Amount (₹)'])
+  expect(items.getByText('3 columns. Scroll sideways to see them all.')).toBeInTheDocument()
+  fireEvent.click(items.getByRole('button', { name: 'See the whole table' }))
+  const whole = within(await screen.findByRole('dialog', { name: 'Line items (1)' }))
+  expect(whole.getByRole('row', { name: /A4 paper/ })).toHaveTextContent('A4 paper480212,129.60')
+  fireEvent.click(whole.getByRole('button', { name: 'Close' }))
+  wide.mockRestore()
+
+  // The PDF comes from the admin's door, and is drawn larger, not stretched, when zoomed.
+  expect(await screen.findByText('PDF drawn 430 wide')).toBeInTheDocument()
+  expect(api.to('GET', '/admin/invoices/i-1/file')).toHaveLength(1)
+  const zoom = within(screen.getByRole('group', { name: 'Zoom' }))
+  expect(zoom.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+  fireEvent.click(zoom.getByRole('button', { name: 'Zoom in' }))
+  expect(await screen.findByText('PDF drawn 645 wide')).toBeInTheDocument()
+  expect(zoom.getByRole('button', { name: 'Fit to the space' })).toHaveTextContent('150%')
+  fireEvent.click(zoom.getByRole('button', { name: 'Fit to the space' }))
+  expect(await screen.findByText('PDF drawn 430 wide')).toBeInTheDocument()
+})
