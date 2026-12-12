@@ -72,6 +72,8 @@ def settings(
         allowed_origins=["http://testserver"],
         cookie_secure=False,
         storage_dir=storage_dir,
+        # One model, unless a test of the first and careful reads asks for two.
+        gemini_first_model="",
     )
 
 

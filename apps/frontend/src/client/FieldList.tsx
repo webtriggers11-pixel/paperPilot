@@ -1,8 +1,7 @@
 import { animate, useReducedMotion } from 'motion/react'
 import { type RefObject, useLayoutEffect, useRef } from 'react'
 import type { ExtractedField } from '../api/types'
-import { Confidence } from '../ui/Confidence'
-import { levelOf } from '../ui/confidence-level'
+import { Confidence, Verdict } from '../ui/Confidence'
 import { fieldId } from './invoices'
 
 /** Seconds the light needs for its last pass; a value leaves when the light is level with it. */
@@ -59,8 +58,7 @@ export function FieldList({ fields, from }: Props) {
   if (!fields.length) return <p className="py-10 text-slate">No fields were found on this invoice.</p>
   return (
     <dl ref={list}>
-      {fields.map(({ key, label, value, confidence, reason }, index) => {
-        const check = confidence !== null && levelOf(confidence) === 'check'
+      {fields.map(({ key, label, value, confidence, check, reason }, index) => {
         return (
           <div
             key={key}
@@ -82,13 +80,16 @@ export function FieldList({ fields, from }: Props) {
               <span className={`mt-0.5 block wrap-anywhere ${check ? 'text-ink' : 'text-slate'}`}>{reason}</span>
             </dd>
             <dd className="col-start-2 row-span-2 row-start-1 w-[7.75rem]">
-              {confidence === null ? (
+              {value === null ? (
                 <span className="block text-right text-sm text-slate">Required</span>
-              ) : (
+              ) : confidence !== null ? (
+                // Read before December 2026, when the model still gave a number.
                 <>
                   <span className="sr-only">Confidence: </span>
                   <Confidence value={confidence} delay={flying ? leavesAt(index, fields.length) + FLIGHT - 0.1 : null} />
                 </>
+              ) : (
+                <Verdict check={check} />
               )}
             </dd>
           </div>

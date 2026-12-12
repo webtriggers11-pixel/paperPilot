@@ -22,7 +22,7 @@ const detail: AdminInvoiceDetail = {
   price_input_per_million: 1.5,
   price_output_per_million: 7.5,
   result: {
-    fields: [{ key: 'invoice_number', label: 'Invoice no.', value: 'KS/0912', confidence: 99, reason: '' }],
+    fields: [{ key: 'invoice_number', label: 'Invoice no.', value: 'KS/0912', confidence: 99, check: false, reason: '' }],
     line_item_columns: [
       { key: 'description', label: 'Description' },
       { key: 'hsn_sac', label: 'HSN/SAC' },

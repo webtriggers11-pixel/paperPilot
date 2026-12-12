@@ -32,7 +32,7 @@ type Invoice = InvoiceSummary & { checking_at: string | null; extracting_at: str
                                   can_retry: boolean; result: Extraction | null
                                   prompt_version: number | null; model: string | null }
 type Extraction = {
-  fields: { key: string; label: string; value: string; confidence: number /* 0-100 */; reason: string }[]
+  fields: { key: string; label: string; value: string | null; confidence: number | null /* 0-100 on reads before ADR-0020, else null */; check: boolean /* doubted by the model or failed a check of ours */; reason: string /* why to check; empty otherwise */ }[]
   line_items: { description: string; quantity: string | null; unit_price: string | null; amount: string | null }[] }
 type AdminInvoice = InvoiceSummary & { organization: { id: string; name: string }
                                        input_tokens: number | null; output_tokens: number | null }

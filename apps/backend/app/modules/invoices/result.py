@@ -6,15 +6,28 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, Field, model_validator
 
+# Below this an old confidence number is a doubt, as the portal showed it ("Check this").
+DOUBTFUL_BELOW = 70
+
 
 class ExtractedField(BaseModel):
     key: str
     label: str
     # Null only for a required field the invoice does not print.
     value: str | None
+    # Results read before ADR-0020 carry a number; newer ones carry `check` instead.
     confidence: Annotated[int, Field(ge=0, le=100)] | None
-    # Empty when the model is sure.
+    # True when the model doubts the value or one of our checks fails; `reason` says why.
+    check: bool = False
     reason: str
+
+    @model_validator(mode="before")
+    @classmethod
+    def _check_from_confidence(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "check" not in data:
+            sure = data.get("confidence")
+            data = {**data, "check": sure is not None and sure < DOUBTFUL_BELOW}
+        return data
 
 
 class Column(BaseModel):

@@ -29,18 +29,15 @@ from tests.conftest import REDIS, Account, MakeMember, new_browser, settings, si
 
 INVOICES = "/api/v1/client/invoices"
 KEY = "test-gemini-key"
-# What Gemini writes: plain text, tab-separated. Our code builds EXTRACTION from it.
+# What Gemini writes: plain text, tab-separated, codes for the usual names. Our code builds
+# EXTRACTION from it.
 ANSWER = "\n".join(
     [
         "FIELDS",
-        "invoice_number\tInvoice number\tINV-1\t98\tPrinted at the top right.",
-        "notes\t\t\t100\t",
+        "no\tINV-1",
+        "note\t",
         "COLUMNS",
-        "description\tDescription",
-        "hsn_code\tHSN/SAC",
-        "quantity\tQty",
-        "gst_rate\tGST",
-        "amount\tAmount (₹)",
+        "desc\thsn\tqty\tgst\tAmount (₹)",
         "LINES",
         "Paper\\nA4, 75 GSM\t4802\t2\t\t10.00",
     ]
@@ -51,15 +48,16 @@ EXTRACTION = {
             "key": "invoice_number",
             "label": "Invoice number",
             "value": "INV-1",
-            "confidence": 98,
-            "reason": "Printed at the top right.",
+            "confidence": None,
+            "check": False,
+            "reason": "",
         }
     ],
     "line_item_columns": [
         {"key": "description", "label": "Description"},
         {"key": "hsn_code", "label": "HSN/SAC"},
-        {"key": "quantity", "label": "Qty"},
-        {"key": "gst_rate", "label": "GST"},
+        {"key": "quantity", "label": "Quantity"},
+        {"key": "tax_rate", "label": "GST rate"},
         {"key": "amount", "label": "Amount (₹)"},
     ],
     "line_items": [
@@ -131,9 +129,9 @@ def gemini() -> FakeGemini:
 def make_worker(
     db: Session, database_url: str, tmp_path: Path, gemini: FakeGemini
 ) -> Callable[[str | None], Celery]:
-    def make(key: str | None) -> Celery:
+    def make(key: str | None, **changes: object) -> Celery:
         config = settings(database_url, REDIS, tmp_path).model_copy(
-            update={"gemini_api_key": None if key is None else SecretStr(key)}
+            update={"gemini_api_key": None if key is None else SecretStr(key), **changes}
         )
         processor = Processor(
             sessionmaker(db.get_bind(), expire_on_commit=False),
@@ -186,10 +184,12 @@ def test_required_fields_are_always_in_the_result(
             header_fields=[
                 {"key": "supplier_gstin", "label": "Supplier GSTIN"},
                 {"key": "invoice_number", "label": "Invoice no."},
+                {"key": "vendor_code", "label": "Vendor code"},
             ],
             line_fields=[
-                {"key": "quantity", "label": "Quantity"},
+                {"key": "quantity", "label": "Qty"},
                 {"key": "discount", "label": "Discount"},
+                {"key": "pack_size", "label": "Pack size"},
             ],
             created_by=member.user_id,
         )
@@ -204,22 +204,28 @@ def test_required_fields_are_always_in_the_result(
     assert [(f["key"], f["label"], f["value"]) for f in result["fields"]] == [
         ("supplier_gstin", "Supplier GSTIN", None),
         ("invoice_number", "Invoice no.", "INV-1"),
+        ("vendor_code", "Vendor code", None),
     ]
     assert result["fields"][0]["confidence"] is None
     assert [(c["key"], c["label"]) for c in result["line_item_columns"]] == [
         ("description", "Description"),
         ("hsn_code", "HSN/SAC"),
-        ("quantity", "Quantity"),
-        ("gst_rate", "GST"),
+        ("quantity", "Qty"),
+        ("tax_rate", "GST rate"),
         ("amount", "Amount (₹)"),
         ("discount", "Discount"),
+        ("pack_size", "Pack size"),
     ]
-    assert result["line_items"] == [{**EXTRACTION["line_items"][0], "discount": None}]
+    assert result["line_items"] == [
+        {**EXTRACTION["line_items"][0], "discount": None, "pack_size": None}
+    ]
 
-    # The model learns the keys, so it can use them, but writes nothing for the missing ones.
+    # The model learns the names no code stands for, so it can use them, but writes nothing
+    # for the missing ones. A key with a code (supplier_gstin is sg) needs no words.
     text = json.loads(gemini.requests[0].content)["input"][0]["content"][1]["text"]
     assert text.startswith("Read the invoice.")
-    assert "supplier_gstin (Supplier GSTIN)" in text and "discount (Discount)" in text
+    assert "vendor_code (Vendor code)" in text and "pack_size (Pack size)" in text
+    assert "supplier_gstin" not in text and "discount" not in text
 
 
 def test_an_invoice_from_upload_to_result(
@@ -854,3 +860,91 @@ def test_a_retry_keeps_what_the_earlier_read_cost(
     assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
     assert seen["cost_usd"] == pytest.approx(2 * (100 * 1.50 + 42 * 7.50) / 1_000_000)
     assert boss.get("/api/v1/admin/usage").json()["totals"]["input_tokens"] == 200
+
+
+FIRST = "gemini-3.1-flash-lite"
+CHEAP = (100 * 0.25 + 42 * 1.50) / 1_000_000
+CAREFUL = (100 * 1.50 + 42 * 7.50) / 1_000_000
+DOUBTED = ANSWER.replace("no\tINV-1", "no\tINV-l\t? The last character is faint.")
+
+
+@pytest.fixture
+def two_models(queue: Queue, make_worker: Callable[..., Celery]) -> Queue:
+    queue.worker = make_worker(KEY, gemini_first_model=FIRST)
+    queue.worker.send_task = queue.send_task
+    return queue
+
+
+def read(client: TestClient, admin: Account, queue: Queue) -> dict:
+    invoice = uploaded(client)
+    queue.run_all()
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+    return boss.get(f"/api/v1/admin/invoices/{invoice['id']}").json()
+
+
+def models(gemini: FakeGemini) -> list[str]:
+    return [json.loads(request.content)["model"] for request in gemini.requests]
+
+
+def test_a_reading_with_nothing_to_doubt_costs_one_cheap_read(
+    client: TestClient, member: Account, admin: Account, two_models: Queue, gemini: FakeGemini
+) -> None:
+    seen = read(client, admin, two_models)
+    assert (seen["status"], seen["result"]) == ("done", EXTRACTION)
+    assert models(gemini) == [FIRST]
+    body = json.loads(gemini.requests[0].content)
+    assert body["generation_config"] == {"thinking_level": "minimal"}
+    assert seen["model"] == FIRST and seen["cost_usd"] == pytest.approx(CHEAP)
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        FakeGemini.completed(DOUBTED),  # the model doubts a value
+        FakeGemini.completed("not in the format"),
+        FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n"),  # nothing found
+        FakeGemini.completed("FIELDS\n", status="incomplete"),
+        # Our check: the GSTIN's last character is wrong.
+        FakeGemini.completed(ANSWER.replace("note\t", "sg\t27AAPFU0939F1ZW")),
+    ],
+)
+def test_a_doubtful_or_failed_reading_is_read_again_by_the_careful_model(
+    client: TestClient,
+    member: Account,
+    admin: Account,
+    two_models: Queue,
+    gemini: FakeGemini,
+    first: httpx2.Response,
+) -> None:
+    gemini.answers = [first, FakeGemini.completed(ANSWER)]
+    seen = read(client, admin, two_models)
+    assert (seen["status"], seen["result"]) == ("done", EXTRACTION)
+    assert models(gemini) == [FIRST, "gemini-4-hydrogen"]
+    # Both answers were billed, each at its model's prices.
+    assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
+    assert seen["cost_usd"] == pytest.approx(CHEAP + CAREFUL)
+
+
+def test_when_the_careful_model_fails_the_first_reading_is_kept_and_marked(
+    client: TestClient, member: Account, admin: Account, two_models: Queue, gemini: FakeGemini
+) -> None:
+    gemini.answers = [FakeGemini.completed(DOUBTED), httpx2.Response(500, json={"error": {}})]
+    seen = read(client, admin, two_models)
+    assert seen["status"] == "done"
+    [number] = seen["result"]["fields"]
+    assert (number["value"], number["check"]) == ("INV-l", True)
+    assert number["reason"] == "The last character is faint."
+    assert seen["cost_usd"] == pytest.approx(CHEAP)
+
+
+def test_when_both_models_find_nothing_both_reads_are_billed(
+    client: TestClient, member: Account, admin: Account, two_models: Queue, gemini: FakeGemini
+) -> None:
+    gemini.answers = [FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n")]
+    seen = read(client, admin, two_models)
+    assert (seen["status"], seen["failure_reason"]) == (
+        "failed",
+        "No invoice data was found in this PDF.",
+    )
+    assert seen["cost_usd"] == pytest.approx(CHEAP + CAREFUL)

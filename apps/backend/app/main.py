@@ -50,10 +50,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.cookie_secure = settings.cookie_secure
     app.state.queue = create_queue(settings)
     app.state.storage = FileStorage(settings.storage_dir)
-    app.state.prices = Prices(
-        model=settings.gemini_model,
-        input_per_million=float(settings.ai_price_input_per_million),
-        output_per_million=float(settings.ai_price_output_per_million),
+    # The model that reads every invoice; the careful one reads only some again (ADR-0020).
+    app.state.prices = (
+        Prices(
+            model=settings.gemini_first_model,
+            input_per_million=float(settings.ai_first_price_input_per_million),
+            output_per_million=float(settings.ai_first_price_output_per_million),
+        )
+        if settings.gemini_first_model
+        else Prices(
+            model=settings.gemini_model,
+            input_per_million=float(settings.ai_price_input_per_million),
+            output_per_million=float(settings.ai_price_output_per_million),
+        )
     )
     app.add_middleware(RequestIdMiddleware)
     problems.install(app)

@@ -10,6 +10,10 @@ x-backend-environment: &backend-environment
   # Plain HTTP on this machine only. Leave it out anywhere else.
   PAPERPILOT_COOKIE_SECURE: "false"
   # The workers price each read; the API shows the prices in force on the Usage page.
+  # A cheap model reads every invoice; GEMINI_MODEL reads again when that fails a check (ADR-0020).
+  PAPERPILOT_GEMINI_FIRST_MODEL: ${GEMINI_FIRST_MODEL-gemini-3.1-flash-lite}
+  PAPERPILOT_AI_FIRST_PRICE_INPUT_PER_MILLION: ${AI_FIRST_PRICE_INPUT_PER_MILLION:-0.25}
+  PAPERPILOT_AI_FIRST_PRICE_OUTPUT_PER_MILLION: ${AI_FIRST_PRICE_OUTPUT_PER_MILLION:-1.50}
   PAPERPILOT_GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
   PAPERPILOT_AI_PRICE_INPUT_PER_MILLION: ${AI_PRICE_INPUT_PER_MILLION:-1.50}
   PAPERPILOT_AI_PRICE_OUTPUT_PER_MILLION: ${AI_PRICE_OUTPUT_PER_MILLION:-7.50}

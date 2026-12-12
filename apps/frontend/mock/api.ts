@@ -49,15 +49,15 @@ const LINES: string[][] = [
 
 const extraction = (number: string, supplier: string): Extraction => ({
   fields: [
-    { key: 'invoice_number', label: 'Invoice number', value: number, confidence: 98, reason: 'Printed next to "Invoice no." in the header' },
-    { key: 'supplier', label: 'Supplier', value: supplier, confidence: 97, reason: 'Largest name at the top, repeated in the footer' },
-    { key: 'invoice_date', label: 'Invoice date', value: '2026-11-28', confidence: 96, reason: 'Printed as "28 November 2026"' },
-    { key: 'due_date', label: 'Due date', value: '2026-12-28', confidence: 82, reason: 'Printed, and 30 days after the invoice date' },
-    { key: 'country', label: 'Country', value: 'United Kingdom', confidence: 96, reason: 'Supplier address and VAT number format' },
-    { key: 'po_number', label: 'PO number', value: 'PO-7712', confidence: 54, reason: 'The last two digits are smudged and could also read 17' },
-    { key: 'net_total', label: 'Net total', value: '16,125.00', confidence: 97, reason: 'Equals the sum of the four line items' },
-    { key: 'vat', label: 'VAT', value: '20%, 3,225.00', confidence: 97, reason: 'Tax amount matches 20% of the net total' },
-    { key: 'total', label: 'Total due', value: 'GBP 19,350.00', confidence: 99, reason: 'Printed in bold as "Total due"; net plus VAT gives the same' },
+    { key: 'invoice_number', label: 'Invoice number', value: number, confidence: null, check: false, reason: '' },
+    { key: 'supplier', label: 'Supplier', value: supplier, confidence: null, check: false, reason: '' },
+    { key: 'invoice_date', label: 'Invoice date', value: '2026-11-28', confidence: null, check: false, reason: '' },
+    { key: 'due_date', label: 'Due date', value: '2026-12-28', confidence: null, check: false, reason: '' },
+    { key: 'country', label: 'Country', value: 'United Kingdom', confidence: null, check: false, reason: '' },
+    { key: 'po_number', label: 'PO number', value: 'PO-7712', confidence: null, check: true, reason: 'The last two digits are smudged and could also read 17' },
+    { key: 'net_total', label: 'Net total', value: '16,125.00', confidence: null, check: false, reason: '' },
+    { key: 'vat', label: 'VAT', value: '20%, 3,225.00', confidence: null, check: false, reason: '' },
+    { key: 'total', label: 'Total due', value: 'GBP 19,350.00', confidence: null, check: false, reason: '' },
   ],
   line_item_columns: COLUMNS,
   // An empty cell is left out of its line, as the API does.
@@ -95,7 +95,7 @@ const PROMPT = [
   '- net total, VAT and total due, with the currency',
   '',
   'Write dates as YYYY-MM-DD.',
-  'Give a confidence from 0 to 100 and one short reason for every field.',
+  'Mark a value you are unsure of, with a short reason.',
   'If a value is hard to read, say why instead of guessing.',
 ]
 const prompts = new Map<string, Prompt[]>(

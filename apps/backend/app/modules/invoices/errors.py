@@ -28,9 +28,10 @@ class Spent:
 class PermanentError(Exception):
     """Trying again would fail the same way. The message is shown to the client."""
 
-    def __init__(self, message: str, spent: Spent | None = None) -> None:
+    def __init__(self, message: str, spent: Spent | tuple[Spent, ...] = ()) -> None:
         super().__init__(message)
-        self.spent = spent
+        # Every answer of this try, first and careful read, billed even though of no use.
+        self.spent = (spent,) if isinstance(spent, Spent) else spent
 
 
 class TemporaryError(Exception):

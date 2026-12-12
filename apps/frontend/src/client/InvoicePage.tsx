@@ -7,7 +7,6 @@ import { messageFor } from '../api/messages'
 import type { Extraction, Invoice } from '../api/types'
 import { Button } from '../ui/Button'
 import { buttonClass } from '../ui/button-class'
-import { levelOf } from '../ui/confidence-level'
 import { duration } from '../ui/format'
 import { LoadError, Problem } from '../ui/states'
 import { Tabs } from '../ui/Tabs'
@@ -116,7 +115,7 @@ function OneInvoice({ id }: { id: string }) {
 const WORK: Partial<Record<Invoice['status'], [title: string, text: string]>> = {
   queued: ['Waiting for its turn', 'Your invoice has arrived and is in line.'],
   checking: ['Checking the file', 'Making sure the PDF opens and can be read.'],
-  extracting: ['Reading your invoice', 'Finding every field and line item, with a reason for each value.'],
+  extracting: ['Reading your invoice', 'Finding every field and line item, then checking the GSTINs and totals.'],
 }
 
 function Working({ status }: { status: Invoice['status'] }) {
@@ -151,7 +150,7 @@ function Working({ status }: { status: Invoice['status'] }) {
 
 export function Result({ invoice, result, from }: { invoice: Invoice; result: Extraction; from: RefObject<HTMLElement | null> | null }) {
   const { fields, line_items, line_item_columns } = result
-  const doubtful = fields.filter(({ confidence }) => confidence !== null && levelOf(confidence) === 'check')
+  const doubtful = fields.filter(({ check }) => check)
   const read = fields.filter(({ value }) => value !== null).length
   const absent = fields.filter(({ value }) => value === null)
   const [tab, setTab] = useState('fields')

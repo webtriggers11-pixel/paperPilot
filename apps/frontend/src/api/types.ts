@@ -59,9 +59,11 @@ export type ExtractedField = {
   label: string
   /** Null for a required field the invoice does not print. */
   value: string | null
-  /** 0 to 100; null when there is no value. */
+  /** 0 to 100 on results read before December 2026; null on newer ones (they carry `check`). */
   confidence: number | null
-  /** Empty when the model is sure. */
+  /** The model doubts the value, or our checks (GSTIN, totals) found it wrong. */
+  check: boolean
+  /** Why to check it; empty when there is nothing to check. */
   reason: string
 }
 /** A column of the invoice's own line-item table, in printed order. */

@@ -19,9 +19,9 @@ const done: Invoice = {
   finished_at: at(14),
   result: {
     fields: [
-      { key: 'number', label: 'Invoice number', value: 'INV-10482', confidence: 98, reason: 'Printed in the header' },
-      { key: 'po', label: 'PO number', value: '<img src=x onerror=alert(1)>', confidence: 54, reason: 'Smudged print' },
-      { key: 'supplier_gstin', label: 'Supplier GSTIN', value: null, confidence: null, reason: '' },
+      { key: 'number', label: 'Invoice number', value: 'INV-10482', confidence: null, check: false, reason: '' },
+      { key: 'po', label: 'PO number', value: '<img src=x onerror=alert(1)>', confidence: null, check: true, reason: 'Smudged print' },
+      { key: 'supplier_gstin', label: 'Supplier GSTIN', value: null, confidence: null, check: false, reason: '' },
     ],
     // The invoice's own columns, in its order; a required one it does not print is null.
     line_item_columns: [
@@ -86,9 +86,11 @@ test('shows the real page and exactly the stage the API reports, then the values
   await later(1)
   expect(screen.getByRole('heading', { name: '2 values read in 14 seconds' })).toBeInTheDocument()
   expect(screen.getByText('INV-10482')).toBeInTheDocument()
-  expect(screen.getByText('Printed in the header')).toBeInTheDocument()
-  expect(screen.getByText(/98%/)).toHaveTextContent('98% Clear')
-  expect(screen.getByText(/54%/)).toHaveTextContent('54% Check this')
+  // No percentage on new results: a value is clear, or to check with the reason.
+  expect(screen.getByText('Clear')).toBeInTheDocument()
+  expect(screen.getByText('Check this')).toBeInTheDocument()
+  expect(screen.getByText('Smudged print')).toBeInTheDocument()
+  expect(screen.queryByText(/% (Clear|Likely|Check)/)).toBeNull()
   expect(screen.getByText(/One value needs a check/)).toHaveTextContent('PO number')
   expect(animate).toHaveBeenCalledTimes(2)
 })

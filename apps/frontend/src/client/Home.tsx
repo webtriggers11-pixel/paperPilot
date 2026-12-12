@@ -104,7 +104,7 @@ function Numbers({ total, done, in_progress, failed, average_seconds }: Omit<Cli
 const STEPS: [title: string, text: string, Icon: LucideIcon][] = [
   ['Upload', 'Drop a PDF invoice on the upload area, or choose one from your computer.', FileUp],
   ['Watch', 'PaperPilot checks the file and reads every field and line item.', ScanLine],
-  ['Use the data', 'Each value comes with a confidence and a reason. Copy it or download it as JSON.', Braces],
+  ['Use the data', 'Values to check are marked, with the reason. Copy the data or download it as JSON.', Braces],
 ]
 
 function Steps() {

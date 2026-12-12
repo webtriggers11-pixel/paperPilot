@@ -77,15 +77,16 @@ class Processor:
             invoice.finished_at = datetime.now(UTC)
             invoice.result = reading.extraction.with_required(header, line).model_dump()
             invoice.search_text = f"{invoice.file_name}\n{reading.extraction.words()}"
-            invoice.record(reading.spent)
+            for spent in reading.spent:
+                invoice.record(spent)
             self._audit(invoice, job, "invoice.done")
 
-    def fail(self, job: Job, reason: str, spent: Spent | None = None) -> None:
+    def fail(self, job: Job, reason: str, spent: tuple[Spent, ...] = ()) -> None:
         with self._waiting(job, "queued", "checking", "extracting") as invoice:
             if invoice is not None:
                 invoice.fail(reason)
-                if spent is not None:  # the AI service answered and billed it, uselessly
-                    invoice.record(spent)
+                for each in spent:  # the AI service answered and billed it, uselessly
+                    invoice.record(each)
                 self._audit(invoice, job, "invoice.failed", reason=reason)
 
     @contextmanager
