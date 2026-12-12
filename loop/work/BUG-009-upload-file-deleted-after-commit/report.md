@@ -34,3 +34,9 @@ Both save paths treated any exception as "nothing was saved". An error raised by
 - `FileStorage.save` fsyncs the folder after the rename; `delete` also removes `.part`.
 
 **Lesson:** none new.
+
+## V2 lows
+
+1. A fresh read may run before a just-sent COMMIT is visible (a window of milliseconds). Accepted: checking the transaction status (`pg_xact_status`) is a later hardening if it is ever seen.
+2. Added `test_an_upload_whose_commit_fails_leaves_no_file`. It guards the delete side; it passes with the fix because it pins behaviour that already existed.
+3. The import no longer asks the database when nothing was saved.

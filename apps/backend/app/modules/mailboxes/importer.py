@@ -307,7 +307,7 @@ class Importer:
                 committing = True
         except BaseException:
             # An error from the commit may come after PostgreSQL saved the rows (BUG-009).
-            kept = self._saved_rows(saved) if committing else set()
+            kept = self._saved_rows(saved) if committing and saved else set()
             for invoice_id in saved:
                 if invoice_id not in kept:
                     self._storage.delete(invoice_id)

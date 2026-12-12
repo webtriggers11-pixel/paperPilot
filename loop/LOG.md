@@ -464,3 +464,7 @@ Tags: event=adr adr=ADR-0023 item=BUG-008
 ## 2026-12-12 — BUG-007 round-2 low fixed, V1
 keep(latest=True) from the worker's temporary path; new test red first ('gemini-4-hydrogen' == 'gemini-3.1-flash-lite'). Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (324 backend, 100 frontend).
 Tags: V1:pass attempts=2 item=BUG-007
+
+## 2026-12-12 — BUG-009 V2 lows addressed, V1
+Upload test for a truly failed commit (no row, no file); importer skips the check when nothing was saved; the COMMIT-visibility window accepted and noted. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (325 backend, 100 frontend).
+Tags: V1:pass attempts=1 item=BUG-009

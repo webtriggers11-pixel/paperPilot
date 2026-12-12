@@ -1206,3 +1206,25 @@ def test_a_retry_that_fails_for_a_while_names_its_own_model(
 
     seen = admin_view(client, admin, invoice)
     assert seen["status"] == "failed" and seen["model"] == FIRST
+
+
+def test_an_upload_whose_commit_fails_leaves_no_file(
+    client: TestClient,
+    member: Account,
+    db: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BUG-009 review: when nothing was saved, the file no row points to is removed.
+    async def refused(self: AsyncSession) -> None:
+        raise ConnectionResetError("connection lost")
+
+    monkeypatch.setattr(AsyncSession, "commit", refused)
+    assert upload(client).status_code == 500
+    monkeypatch.undo()
+
+    assert (
+        db.scalars(select(Invoice).where(Invoice.organization_id == member.organization_id)).all()
+        == []
+    )
+    assert list(tmp_path.glob("*.pdf")) == [] and list(tmp_path.glob("*.part")) == []
