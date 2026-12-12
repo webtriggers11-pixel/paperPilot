@@ -139,6 +139,13 @@ the AI said apart from what people changed, so every change can be tracked.
   - Focus moves into the popup. Escape or Cancel closes it and puts focus back on the row.
   - The row's "Edit" button still edits in place (AC17) and opens no popup.
 
+- [ ] AC25 (added 2026-12-12, the human: "make pdf more in size, right now it is too small"): On a finished invoice, the PDF is shown as large as the screen allows, on both portals.
+  - **Wider page:** at 1440x900 and wider, the PDF column takes three fifths of the width (it was half).
+  - **Fitted to the width:** at the fit zoom the page fills the column's width (less its padding), no longer its height. A page taller than the view scrolls inside the PDF panel. Zooming and centring a field (AC23) work from that size.
+  - **Smaller progress track:** it is replaced by one line, "Read in 12 seconds", with the full track on hover/focus or a "Details" button. While an invoice is being read, the full track stays as it is.
+  - **Same controls:** "Add field" and the zoom controls stay in one row under the page.
+  - **Measurement:** at 1440x900 the page is at least 600 px wide (it was about 260 px), and at 1280x680 at least 480 px. Nothing overflows (L-003).
+
 **Unchanged**
 - [ ] AC20: Retry of failed or stuck invoices is unchanged. A new "Read again" action on a `done` invoice (human, Q4) asks for confirmation, shows the cost, and then reads the invoice again. Its cost is added to the invoice (ADR-0019). The new read replaces `prediction`. In `moderated`, edited fields (`is_edited: true`) and user rows and columns are kept by key, and everything else comes from the new read (Q4b, agreed). The history records the re-read.
 - [ ] AC21: A page with no text layer (a scan) is read by local OCR in the worker, never by the model. Its words and boxes are stored with the invoice, so the PDF view can highlight and box-select on scans as on text PDFs. Proposed library (stack research, 2026-12-12, Confidence: Medium): **OCRmyPDF 17.x with Tesseract 5** (MPL-2.0 / Apache-2.0, CPU only, runs in the worker).

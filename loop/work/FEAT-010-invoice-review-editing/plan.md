@@ -140,6 +140,19 @@ where the invoice prints "28 November 2026". The human chose to fix this inside 
 - **T10 also covers currency codes** (correction of AC22). `value_variants` and `valueVariants`
   add a needle with a leading or trailing currency code or sign removed: `GBP INR USD EUR Rs Rs. ₹
   $ € £`, case folded.
+- **Task T14** (added after T10; the human: "make pdf more in size"): a larger PDF (AC25).
+  - **`InvoicePage.Review`:** the grid is `xl:grid-cols-[3fr_2fr]` when the invoice is done; while
+    it is being read, it stays `1fr 1fr`.
+  - **`ScanTable`:**
+    - A `fitTo: 'height' | 'width'` choice; the review screen passes `width` for a done invoice.
+    - With `width`, `fit` is `box.width * 0.96`, and the scroller lets the page scroll vertically
+      even at zoom 1 (`overflow-y-auto`).
+    - Zoom steps multiply that width, so `focus` (T12) centres within the taller page as before.
+  - **`StageTrack`:** a `compact` form for a done invoice: one line ("Read in N seconds") plus a
+    "Details" toggle that shows the full track. The track during a read is unchanged.
+  - **Admin page:** the same props, through `Review`.
+  - **Screenshots** at 1440x900 and 1280x680, light and dark, go in the LOG with the page widths
+    measured.
 - **Task T11** (added with it): a crash the human found. Clicking a second field in the right
   panel shows "This page could not be shown", because a Highlights effect returns
   `scrollIntoView`'s Promise as its clean-up. It gets a failing test first, then a block-body

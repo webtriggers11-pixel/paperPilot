@@ -16,7 +16,7 @@ Per-task fields (the planner fills them; the orchestrator uses them to fan out):
 - wave 1: T1 ‖ T2
 - wave 2: T3 ‖ T4 ‖ T5 ‖ T6
 - wave 3: T7 ‖ T8
-- wave 3b: T11 (crash on a second field click), T12 (zoom to and centre a chosen field), T13 (then open its popup), then T10 (dates in their printed forms); all added after the first approval
+- wave 3b: T11 (crash on a second field click), T12 (zoom to and centre a chosen field), T13 (then open its popup), T10, then T14 (a larger PDF) (dates in their printed forms); all added after the first approval
 - wave 4: T9 (orchestrator)
 
 **At approval (orchestrator, before T1):** move `adr-0025-draft.md` and `adr-0026-draft.md` to
@@ -504,6 +504,30 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC22 (dates and currency codes), AC3, AC14
 
+- [ ] T14: A larger PDF on a finished invoice (AC25).
+  - `InvoicePage.tsx` (Review grid 3fr/2fr when done), `ScanTable.tsx` (`fitTo: 'width'`, vertical
+    scroll at zoom 1), `StageTrack.tsx` (`compact` with "Details").
+  - Tests:
+    - **`ScanTable.test.tsx`:**
+      - with `fitTo="width"` the page is `0.96 ×` the space's width and the scroller scrolls
+        vertically at 100%;
+      - focus still centres (the computed offsets).
+    - **`StageTrack.test.tsx`:**
+      - `compact` shows one line "Read in N seconds";
+      - "Details" shows the four stages and is reachable by keyboard.
+    - **`InvoicePage.test.tsx` / `AdminInvoicePage.test.tsx`:** a done invoice uses the wide
+      layout and the compact track; while reading, the full track.
+  - Live: screenshots at 1440x900 and 1280x680, light and dark, with page widths of at least
+    600 px and 480 px. LOG them.
+  - depends: T13
+  - files:
+    - `fe/src/client/InvoicePage.tsx`, `fe/src/client/InvoicePage.test.tsx`
+    - `fe/src/client/ScanTable.tsx`, `fe/src/client/ScanTable.test.tsx`
+    - `fe/src/client/StageTrack.tsx`, `fe/src/client/StageTrack.test.tsx`
+    - `fe/src/admin/AdminInvoicePage.tsx`, `fe/src/admin/AdminInvoicePage.test.tsx`
+  - parallel: no
+  - covers: AC25, AC19 (layout)
+
 - [ ] T9: Integration, docs and live checks (the orchestrator, after merging wave 3).
   - **`api-contract.md`** (FEAT-003): the v3 result, PATCH and its ops, edits, read-again, and
     `cost_usd` on the client.
@@ -524,7 +548,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
     (AC19). Also ask for code-reviewer, security-reviewer (the edit API, input never echoed, CSRF)
     and test-auditor (size L).
   - Then run `bash scripts/verify.sh` and `bash scripts/v3.sh`.
-  - depends: T7, T8, T10, T11, T12, T13
+  - depends: T7, T8, T10, T11, T12, T13, T14
   - files:
     - `loop/work/FEAT-003-web-portals/api-contract.md`
     - `STACK.md`
