@@ -87,6 +87,31 @@ services:
     # Lets a running extraction finish before the container stops.
     stop_grace_period: 150s
 
+  # Checks the Gmail connectors: imports new PDF attachments as invoices (ADR-0021).
+  worker-mail:
+    <<: *worker
+    command: ["python", "-m", "app.worker", "mail.check", "--concurrency", "2"]
+    environment:
+      <<: [*worker-environment, *mail-environment]
+      PAPERPILOT_MAILBOX_CHECK_SECONDS: ${MAILBOX_CHECK_SECONDS:-120}
+      PAPERPILOT_MAILBOX_DAILY_LIMIT: ${MAILBOX_DAILY_LIMIT:-500}
+      PAPERPILOT_MAILBOX_SINCE_DAYS: ${MAILBOX_SINCE_DAYS:-30}
+    # Lets a running check finish (it stops taking messages after 480 s) before the container stops.
+    stop_grace_period: 150s
+
+  # Sends one check per due connector to mail.check. Needs no Google secret and no files.
+  mail-scheduler:
+    build: apps/backend
+    command: ["python", "-m", "app.mail_scheduler"]
+    environment:
+      <<: *backend-environment
+      PAPERPILOT_MAILBOX_CHECK_SECONDS: ${MAILBOX_CHECK_SECONDS:-120}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
   # Runs once on every start: brings the tables up to date and creates missing first accounts.
   migrate:
     build: apps/backend
