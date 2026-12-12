@@ -395,3 +395,7 @@ Tags: item=FEAT-004 reviewer=code-reviewer V2:approve V1:pass attempts=2
 ## 2026-12-12 — Session end: FEAT-004 built and reviewed, waiting on BUG-001 and Google credentials
 FEAT-004 done T1–T5 by four implementer agents (T1, then T4 ‖ T2 ‖ T3) and the orchestrator; V2 by four reviewers (all approve after one fix round); V3 blocked by BUG-001. Disk filled during worktree installs; build cache cleared. Lessons L-006 (worktree base, linked deps) and L-007 (case-only file names) added. HANDOFF updated.
 Tags: event=session-end item=FEAT-004 lesson=L-006 lesson=L-007
+
+## 2026-12-12 — FEAT-004: Gmail set-up guide for the human
+Human saw "Email import is not configured." (checked without reading values: client ID, secret and key empty; redirect has its default) and asked for one file with what is needed and the steps 0 to 10. Added important/gmail-email-import-setup.md: requirements, Internal vs External, Google Cloud steps, key, .env, restart, connect, test, troubleshooting, key rotation.
+Tags: item=FEAT-004 event=docs
