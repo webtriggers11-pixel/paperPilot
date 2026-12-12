@@ -4,14 +4,14 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from kombu.exceptions import OperationalError as QueueError
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, Date, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.http import Database, Page, Paging
+from app.core.http import Cursor, CursorPage, Database, read_page
 from app.core.queue import CHECK_INVOICE
 from app.core.storage import FileStorage
 from app.modules.audit import log
@@ -119,6 +119,7 @@ async def upload_invoice(
         organization_id=member.organization.id,
         uploaded_by=member.user.id,
         file_name=_clean_name(file.filename),
+        search_text=_clean_name(file.filename),
         file_size=file.size,
     )
     db.add(invoice)
@@ -134,22 +135,52 @@ async def upload_invoice(
     return await _invoice_out(db, invoice)
 
 
-@client_router.get("/invoices")
-async def list_invoices(
-    member: Member, db: Database, paging: Paging, status: InvoiceStatus | None = None
-) -> Page[InvoiceSummary]:
-    matches = [Invoice.organization_id == member.organization.id]
+class _Search(BaseModel):
+    search: str = Query(
+        "",
+        max_length=200,
+        description="Words that must all appear in the file name or in a value read "
+        "from the invoice (supplier, invoice number, an item...).",
+    )
+    uploaded_after: AwareDatetime | None = Query(None, description="Uploaded at or after.")
+    uploaded_before: AwareDatetime | None = Query(None, description="Uploaded before.")
+
+
+Search = Annotated[_Search, Depends()]
+
+
+def _matching(search: _Search, status: InvoiceStatus | None) -> list[ColumnElement[bool]]:
+    matches: list[ColumnElement[bool]] = []
     if status:
         matches.append(Invoice.status == status)
-    invoices = await db.scalars(
-        select(Invoice)
-        .where(*matches)
-        .order_by(Invoice.id.desc())
-        .limit(paging.limit)
-        .offset(paging.offset)
+    # Each word on its own, so "kaveri 0912" finds the supplier's invoice number 0912.
+    for word in search.search.split()[:10]:
+        matches.append(Invoice.search_text.icontains(word, autoescape=True))
+    if search.uploaded_after:
+        matches.append(Invoice.created_at >= search.uploaded_after)
+    if search.uploaded_before:
+        matches.append(Invoice.created_at < search.uploaded_before)
+    return matches
+
+
+@client_router.get("/invoices")
+async def list_invoices(
+    member: Member,
+    db: Database,
+    cursor: Cursor,
+    search: Search,
+    status: InvoiceStatus | None = None,
+) -> CursorPage[InvoiceSummary]:
+    query = select(Invoice).where(
+        Invoice.organization_id == member.organization.id, *_matching(search, status)
     )
-    total = await db.scalar(select(func.count()).select_from(Invoice).where(*matches))
-    return Page(items=[InvoiceSummary.model_validate(i) for i in invoices], total=total or 0)
+    rows, after, total, limited = await read_page(db, query, Invoice.id, cursor)
+    return CursorPage(
+        items=[InvoiceSummary.model_validate(invoice) for (invoice,) in rows],
+        next=after,
+        total=total,
+        total_is_limited=limited,
+    )
 
 
 @client_router.get("/invoices/{invoice_id}")
@@ -199,24 +230,20 @@ async def client_summary(member: Member, db: Database) -> ClientSummary:
 async def list_all_invoices(
     _: Admin,
     db: Database,
-    paging: Paging,
+    cursor: Cursor,
+    search: Search,
     organization_id: UUID | None = None,
     status: InvoiceStatus | None = None,
-) -> Page[AdminInvoice]:
-    matches = []
+) -> CursorPage[AdminInvoice]:
+    matches = _matching(search, status)
     if organization_id:
         matches.append(Invoice.organization_id == organization_id)
-    if status:
-        matches.append(Invoice.status == status)
-    rows = await db.execute(
+    query = (
         select(Invoice, Organization.name)
         .join(Organization, Organization.id == Invoice.organization_id)
         .where(*matches)
-        .order_by(Invoice.id.desc())
-        .limit(paging.limit)
-        .offset(paging.offset)
     )
-    total = await db.scalar(select(func.count()).select_from(Invoice).where(*matches))
+    rows, after, total, limited = await read_page(db, query, Invoice.id, cursor)
     items = [
         AdminInvoice(
             **InvoiceSummary.model_validate(invoice).model_dump(),
@@ -226,7 +253,7 @@ async def list_all_invoices(
         )
         for invoice, name in rows
     ]
-    return Page(items=items, total=total or 0)
+    return CursorPage(items=items, next=after, total=total, total_is_limited=limited)
 
 
 @admin_router.get("/invoices/{invoice_id}")

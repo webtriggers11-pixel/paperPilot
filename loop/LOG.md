@@ -231,3 +231,15 @@ Tags: item=CHORE-002 event=opened size=M
 ## 2026-12-12 — BUG-003 fixed: the Activity organization picker finds any organization
 Reproduced in `Admin.test.tsx` (typing a name never reached the API; red, then green). The `<select>` filled from `limit=100` is replaced by a combobox (`OrganizationPicker`) that searches names on the server, 8 at a time, with arrow keys, Enter, Escape, a clear button and "N more. Type more of the name.". The chosen organization stays in the address.
 Tags: item=BUG-003 V1:pass attempts=4
+
+## 2026-12-12 — CHORE-002 T1, T3 done: PaperPilot runs on the Oracle server
+`/production/paperpilot/deploy.sh` (root) pulls `main` into `/production/paperpilot/app`, writes the override `compose.prod.yaml` (frontend only on 127.0.0.1:3030, no other host ports, `PAPERPILOT_COOKIE_SECURE=true`, origin `https://paperpilot.webtriggers.online`), builds with `--pull` while the old containers serve, then `up -d --wait`. Secrets in `/etc/paperpilot/compose.env` (root 600, generated once, Gemini key empty). First run on ARM64: build fine, all 7 services healthy, `/api/v1/health/ready` 200 through host nginx. `deploy paperpilot [branch]` and `deploy status` added (`/usr/local/bin/deploy.bak-20261212` kept); Mac shortcut `~/server-deploy/deploy-paperpilot.sh`; server DEPLOY.md / SERVER-PATHS.md updated. At the human's request a second super admin (the human's own address) was created with the seed's `PAPERPILOT_SEED_ADMIN_*` variables; sign-in checked, 200. T2 (HTTPS) waits for the DNS A record `paperpilot` → 140.238.167.251. Deployed code is GitHub `main` e9bb50e; local `main` is 8 commits ahead, not pushed.
+Tags: item=CHORE-002 task=T1,T3 V1:n/a-server-only
+
+## 2026-12-12 — CHORE-002 T2 done: HTTPS live
+DNS A record added by the human. `certbot --nginx -d paperpilot.webtriggers.online --redirect` issued the certificate (auto-renews). From outside: `/` 200, `/admin` 200, `/api/v1/health/ready` 200, http → 301 https.
+Tags: item=CHORE-002 task=T2
+
+## 2026-12-12 — FEAT-002 T8 done: cursor paging, capped counts, status indexes, invoice search
+Invoices (client and admin) and activity page by `before=<last id>`; only the first page is counted, up to 10,000. Migration 0004 adds pg_trgm, `search_text` (file name plus every value read, back-filled) and the status indexes; applied to the running database, and `EXPLAIN` shows the status filter and the search using their indexes. Search matches every word anywhere; dates need a time zone. ADR-0017. The list response shape changed, so the frontend moves in FEAT-003 T11.
+Tags: item=FEAT-002 task=T8 V1:pass attempts=3 decision=ADR-0017

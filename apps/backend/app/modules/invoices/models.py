@@ -39,6 +39,8 @@ class Invoice(Record):
     checking_at: Mapped[datetime | None]
     extracting_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+    # The file name and every value read, so a search finds an invoice by what it says.
+    search_text: Mapped[str] = mapped_column(server_default="")
 
     __table_args__ = (
         CheckConstraint(
@@ -49,6 +51,16 @@ class Invoice(Record):
             "(status = 'failed') = (failure_reason IS NOT NULL)", name="failed_has_reason"
         ),
         Index("ix_invoices_organization_id_id", "organization_id", "id"),
+        # Newest first within a status, for one organization or for all of them.
+        Index("ix_invoices_status_id", "status", "id"),
+        Index("ix_invoices_organization_id_status_id", "organization_id", "status", "id"),
+        # Trigrams let "contains" searches use an index.
+        Index(
+            "ix_invoices_search_text",
+            "search_text",
+            postgresql_using="gin",
+            postgresql_ops={"search_text": "gin_trgm_ops"},
+        ),
     )
 
     @property

@@ -500,7 +500,12 @@ def test_other_organizations_see_nothing(
     sign_in(colleague, "client", make_member(member.organization_id))
     url = f"{INVOICES}/{invoice['id']}"
 
-    assert stranger.get(INVOICES).json() == {"items": [], "total": 0}
+    assert stranger.get(INVOICES).json() == {
+        "items": [],
+        "next": None,
+        "total": 0,
+        "total_is_limited": False,
+    }
     assert stranger.get("/api/v1/client/summary").json()["total"] == 0
     hidden = [stranger.get(url), stranger.get(f"{url}/file"), stranger.post(f"{url}/retry")]
     assert [r.status_code for r in hidden] == [404, 404, 404]
@@ -700,3 +705,77 @@ def test_every_step_is_audited_without_contents(
     ]
     assert events[3].request_id == events[2].request_id == "retry-request"
     assert "INV-1" not in str([e.details for e in events])
+
+
+def test_lists_page_by_cursor_and_count_once(
+    client: TestClient,
+    member: Account,
+    admin: Account,
+    queue: Queue,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    made = [uploaded(client)["id"] for _ in range(5)][::-1]  # newest first
+
+    first = client.get(f"{INVOICES}?limit=2").json()
+    assert [i["id"] for i in first["items"]] == made[:2]
+    assert (first["total"], first["total_is_limited"], first["next"]) == (5, False, made[1])
+
+    # A new upload does not shift the pages already being read: the cursor is an id, not a count.
+    uploaded(client)
+    second = client.get(f"{INVOICES}?limit=2&before={first['next']}").json()
+    assert [i["id"] for i in second["items"]] == made[2:4]
+    assert second["total"] is None  # only the first page is counted
+    last = client.get(f"{INVOICES}?limit=2&before={second['next']}").json()
+    assert [i["id"] for i in last["items"]] == made[4:] and last["next"] is None
+
+    # Past the limit, counting stops and says so.
+    monkeypatch.setattr("app.core.http.COUNT_LIMIT", 3)
+    capped = client.get(f"{INVOICES}?limit=2").json()
+    assert (capped["total"], capped["total_is_limited"]) == (3, True)
+
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+    everything = boss.get(f"/api/v1/admin/invoices?limit=4&before={made[0]}").json()
+    assert [i["id"] for i in everything["items"]] == made[1:5]
+    events = boss.get("/api/v1/admin/audit-events?limit=2").json()
+    older = boss.get(f"/api/v1/admin/audit-events?limit=2&before={events['next']}").json()
+    assert {e["id"] for e in events["items"]}.isdisjoint(e["id"] for e in older["items"])
+    assert older["items"][0]["id"] < events["items"][-1]["id"]
+
+
+def test_invoices_are_found_by_name_by_what_they_say_and_by_upload_date(
+    client: TestClient, member: Account, admin: Account, queue: Queue, db: Session
+) -> None:
+    def found(query: str, browser: TestClient = client, base: str = INVOICES) -> list[str]:
+        response = browser.get(f"{base}?{query}")
+        assert response.status_code == 200, response.text
+        return [item["id"] for item in response.json()["items"]]
+
+    response = upload(client, name="Kaveri march.pdf")
+    kaveri = response.json()["id"]
+    queue.run_all()  # read: INV-1, Paper, 4802...
+    other = upload(client, name="other.pdf").json()["id"]
+
+    assert found("search=kaveri") == [kaveri]
+    assert found("search=inv-1") == [kaveri]  # a value read from the invoice
+    assert found("search=4802 MARCH") == [kaveri]  # every word, anywhere, any case
+    assert found("search=4802 other") == []
+    assert found("search=%25") == []  # % and _ are plain characters
+    assert found("search=") == [other, kaveri]
+    assert client.get(f"{INVOICES}?search={'x' * 201}").status_code == 422
+
+    db.execute(
+        update(Invoice)
+        .where(Invoice.id == UUID(kaveri))
+        .values(created_at=datetime(2026, 3, 10, 9, tzinfo=UTC))
+    )
+    db.commit()
+    assert found("uploaded_after=2026-03-10T00:00:00%2B05:30") == [other, kaveri]
+    assert found("uploaded_before=2026-03-11T00:00:00Z") == [kaveri]
+    assert found("uploaded_after=2026-03-11T00:00:00Z") == [other]
+    # A date without a time zone is refused rather than guessed.
+    assert client.get(f"{INVOICES}?uploaded_after=2026-03-10T00:00:00").status_code == 422
+
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+    assert found("search=inv-1", boss, "/api/v1/admin/invoices") == [kaveri]

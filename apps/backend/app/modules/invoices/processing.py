@@ -76,6 +76,7 @@ class Processor:
             invoice.status = "done"
             invoice.finished_at = datetime.now(UTC)
             invoice.result = reading.extraction.with_required(header, line).model_dump()
+            invoice.search_text = f"{invoice.file_name}\n{reading.extraction.words()}"
             invoice.model = reading.model
             invoice.input_tokens = reading.input_tokens
             invoice.output_tokens = reading.output_tokens

@@ -57,6 +57,12 @@ class Extraction(BaseModel):
             data = {**data, "line_item_columns": [{"key": k, "label": label_for(k)} for k in keys]}
         return data
 
+    def words(self) -> str:
+        """Every value read, one per line, for searching: supplier, invoice number, items..."""
+        values = [field.value for field in self.fields]
+        values += [value for line in self.line_items for value in line.values()]
+        return "\n".join(value for value in values if value)
+
     def with_required(
         self, header: list[dict[str, Any]], line: list[dict[str, Any]]
     ) -> "Extraction":

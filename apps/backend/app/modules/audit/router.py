@@ -4,9 +4,9 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import select
 
-from app.core.http import Database, Page, Paging
+from app.core.http import Cursor, CursorPage, Database, read_page
 from app.modules.audit.models import AuditEvent
 from app.modules.auth.access import Admin
 from app.modules.organizations.models import Organization, User
@@ -28,20 +28,19 @@ router = APIRouter(prefix="/admin/audit-events", tags=["audit log"])
 
 @router.get("")
 async def list_events(
-    _: Admin, db: Database, paging: Paging, organization_id: UUID | None = None
-) -> Page[AuditEventOut]:
+    _: Admin, db: Database, cursor: Cursor, organization_id: UUID | None = None
+) -> CursorPage[AuditEventOut]:
     filters = [AuditEvent.organization_id == organization_id] if organization_id else []
-    rows = await db.execute(
+    query = (
         select(AuditEvent, User.email, Organization.name)
         .outerjoin(User, User.id == AuditEvent.actor_id)
         .outerjoin(Organization, Organization.id == AuditEvent.organization_id)
         .where(*filters)
-        .order_by(AuditEvent.id.desc())
-        .limit(paging.limit)
-        .offset(paging.offset)
     )
-    total = await db.scalar(select(func.count()).select_from(AuditEvent).where(*filters))
-    return Page(
+    rows, after, total, limited = await read_page(db, query, AuditEvent.id, cursor)
+    return CursorPage(
+        next=after,
+        total_is_limited=limited,
         items=[
             AuditEventOut(
                 id=event.id,
@@ -55,5 +54,5 @@ async def list_events(
             )
             for event, email, organization in rows
         ],
-        total=total or 0,
+        total=total,
     )
