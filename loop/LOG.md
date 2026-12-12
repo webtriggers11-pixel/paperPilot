@@ -566,3 +566,7 @@ Tags: V2:approve V3:pass sha=4ced713 regression-guard:proven
 ## 2026-12-12 — FEAT-005 planned (awaiting the human's approve)
 Planner wrote plan.md, tasks.md (T1-T6 in 4 waves; T2, T4 and T5 in parallel) and the ADR-0024 draft (nightly pg_dump on a volume; Confidence Medium, Judgment call; amends ADR-0019 for backup pruning). No new dependency and no migration. Open decisions Q1-Q4 are put to the human with the plan.
 Tags: item=FEAT-005
+
+## 2026-12-12 — FEAT-005 plan approved; ADR-0024 accepted
+The human typed `approve FEAT-005` (plan 1030e1871d79). Status: planned. ADR-0024 (nightly pg_dump backups on a volume; amends ADR-0019 for backup pruning) accepted (confidence: Medium, depth: Judgment call). Active item: FEAT-005.
+Tags: item=FEAT-005 adr=0024

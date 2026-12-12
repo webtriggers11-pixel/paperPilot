@@ -1,6 +1,6 @@
 # Plan FEAT-005 — Backups, restore and log rotation
 
-**Derived from:** spec.md · **Approved by:** <who> on <date>
+**Derived from:** spec.md · **Approved by:** Nishant Shedage on 2026-12-12
 
 ## Technical approach
 

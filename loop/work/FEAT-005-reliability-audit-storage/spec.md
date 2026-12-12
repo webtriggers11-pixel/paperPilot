@@ -1,6 +1,6 @@
 # FEAT-005 — Backups, restore and log rotation
 
-**Status:** specced · **Priority:** P1 · **Size:** M · **Owner:** Nishant Shedage · **Opened:** 2026-12-12
+**Status:** planned · **Priority:** P1 · **Size:** M · **Owner:** Nishant Shedage · **Opened:** 2026-12-12
 
 Split on 2026-12-12 from the reliability review (`review.md` in this folder). The human agreed to the split.
 The other parts are FEAT-006 (stuck-invoice recovery and health), FEAT-007 (audit trail), FEAT-008 (Gmail

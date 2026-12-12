@@ -24,7 +24,7 @@
 | BUG-006 | Retrying an invoice wipes what its earlier read cost | in-review | P2 | 2026-12-12 | — | loop/work/BUG-006-retry-wipes-spend/ | ADR-0019 |
 | CHORE-002 | Deploy PaperPilot to the Oracle server (paperpilot.webtriggers.online) | in-progress | P1 | 2026-12-12 | — | loop/work/CHORE-002-deploy-oracle/ | — |
 | FEAT-004 | Gmail connectors: pull invoice PDFs from several Gmail accounts per organization | in-review | P1 | 2026-12-12 | — | loop/work/FEAT-004-gmail-connectors/ | ADR-0021 |
-| FEAT-005 | Backups, restore and log rotation (split from the reliability review) | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-005-reliability-audit-storage/ | — |
+| FEAT-005 | Backups, restore and log rotation (split from the reliability review) | planned | P1 | 2026-12-12 | — | loop/work/FEAT-005-reliability-audit-storage/ | — |
 | BUG-007 | Billed AI cost is lost on temporary failures and duplicate deliveries | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-007-billed-cost-lost-on-temporary-failure/ | — |
 | BUG-008 | Invoices stay checking/extracting with no reason after a hard time limit, crash loop or DB error | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-008-invoices-stuck-without-reason/ | ADR-0022, ADR-0023 |
 | BUG-009 | An ambiguous upload commit can delete the PDF of a saved invoice | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-009-upload-file-deleted-after-commit/ | — |
