@@ -19,7 +19,7 @@ from pypdf import PdfWriter
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.queue import CHECK_INVOICE, EXTRACT_INVOICE
+from app.core.queue import CHECK_INVOICE, EXTRACT_INVOICE, create_queue
 from app.core.storage import FileStorage
 from app.models import AuditEvent, Invoice, Prompt
 from app.modules.invoices.extraction import GeminiExtractor
@@ -1062,3 +1062,20 @@ def test_a_duplicate_delivery_that_also_read_is_billed(
     assert seen["status"] == "done"
     assert len(gemini.requests) == 2
     assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
+
+
+def test_a_killed_job_is_dead_lettered_and_two_reads_fit_the_time_limit(
+    database_url: str, tmp_path: Path
+) -> None:
+    # BUG-008: a job killed at the hard limit was acknowledged and vanished.
+    conf = create_queue(settings(database_url, REDIS, tmp_path)).conf
+    assert conf.task_acks_on_failure_or_timeout is False
+    # The careful read may follow the first: two calls of up to 120 s each, then saving.
+    assert conf.task_soft_time_limit >= 2 * 120 + 30
+    assert conf.task_time_limit > conf.task_soft_time_limit
+
+
+def test_a_malformed_job_goes_to_the_dead_letter_queue(queue: Queue) -> None:
+    # BUG-008: it was acknowledged and dropped, seen only in the worker's log.
+    queue.run((EXTRACT_INVOICE, ("not-an-id", 1, "r")))
+    assert queue.dead == 1

@@ -78,7 +78,7 @@ check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
 - `apps/backend/app/core/` — shared by every module: config, connections, error format, request IDs
 - `apps/backend/app/modules/<name>/` — one folder per module, its `router.py` included in `app/main.py`
 - `apps/backend/app/worker.py` — the background workers; queues are in `app/core/queue.py`
-- `apps/backend/app/mail_scheduler.py` — sends a `mailboxes.check` job for each due Gmail connector (ADR-0021)
+- `apps/backend/app/mail_scheduler.py` — fails invoices whose work stopped (ADR-0022), then sends a `mailboxes.check` job for each due Gmail connector (ADR-0021); keep it running even without Gmail
 - `apps/backend/migrations/` — database changes, applied by the `migrate` container
 - `apps/backend/tests/` — mirrors `app/`; uses the throwaway PostgreSQL and Redis from `compose.test.yaml`, which the tests start themselves
 - `apps/frontend/src/` — tests sit next to the file they test; `api/client.ts` is the only place that calls `fetch`

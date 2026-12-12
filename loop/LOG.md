@@ -411,3 +411,15 @@ Tags: event=triage items=FEAT-005,BUG-007,BUG-008,BUG-009,BUG-010
 ## 2026-12-12 — BUG-007 reproduced
 Four tests in apps/backend/tests/modules/test_invoices.py fail for the right reason: retried unusable answers `assert (100, 42) == (300, 126)`; until the dead-letter queue `assert (None, None) == (500, 210)`; busy careful model `assert 8.8e-05 == 0.000176`; duplicate delivery `assert (100, 42) == (200, 84)`. FakeGemini gained a `meanwhile` hook to run a second delivery while the first waits for its answer. Decision/lesson check: same family as BUG-005 and BUG-006 (spend kept on failure, ADR-0019 keeps spend); no ADR is wrong, the temporary path was never given the spend.
 Tags: event=reproduced item=BUG-007
+
+## 2026-12-12 — BUG-007 fixed, V1
+Root cause: TemporaryError had no spent; outdated deliveries returned without recording. Fix in errors.py, extraction.py, processing.py (Processor.keep), worker.py. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (312 backend, 100 frontend). Commit 603196b.
+Tags: V1:pass attempts=1 item=BUG-007
+
+## 2026-12-12 — BUG-008 reproduced
+Three tests fail for the right reason: `task_acks_on_failure_or_timeout` is True (a hard-limit kill is acknowledged and lost); stuck checking/extracting invoices stay `('checking', None)` after the scheduler runs; a malformed job is not dead-lettered (`queue.dead == 0`). Decision check: ADR-0008 (queues) chose late acks and the delivery limit but not what happens to an invoice whose job is lost; fix adds a sweep, recorded as ADR-0022.
+Tags: event=reproduced item=BUG-008
+
+## 2026-12-12 — ADR-0022 accepted (confidence: Medium, depth: Quick check)
+Stopped invoices are failed by a sweep in the scheduler loop; killed jobs are dead-lettered (task_acks_on_failure_or_timeout=False); limits 300/330 s; LOST_IN_WORK 35 min. For BUG-008.
+Tags: event=adr adr=ADR-0022 item=BUG-008

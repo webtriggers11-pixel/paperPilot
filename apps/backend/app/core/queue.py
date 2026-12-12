@@ -68,9 +68,12 @@ def create_queue(settings: Settings) -> Celery:
         task_acks_late=True,
         task_reject_on_worker_lost=True,
         worker_prefetch_multiplier=1,
-        # Raises inside the job, which then counts as a temporary failure.
-        task_soft_time_limit=180,
-        task_time_limit=210,
+        # Raises inside the job, which then counts as a temporary failure. A read may make two
+        # calls of up to 120 s each (ADR-0020), then save.
+        task_soft_time_limit=300,
+        task_time_limit=330,
+        # A job killed at the hard limit goes to the dead-letter queue instead of vanishing.
+        task_acks_on_failure_or_timeout=False,
         broker_transport_options={"confirm_publish": True},
         broker_connection_timeout=3,
         broker_connection_retry_on_startup=True,

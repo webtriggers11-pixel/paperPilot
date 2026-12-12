@@ -92,7 +92,11 @@ def _mail_task(importer: Importer, worker: Celery) -> Callable[..., None]:
 
 def _task(step: Callable[[Job], None], processor: Processor) -> Callable[..., None]:
     def run(task: Task, invoice_id: str, attempt: int, request_id: str) -> None:
-        job = Job(UUID(invoice_id), attempt, request_id)
+        try:
+            job = Job(UUID(invoice_id), int(attempt), str(request_id))
+        except (TypeError, ValueError) as error:
+            logger.error("malformed %s job moved to %s", task.name, DEAD)
+            raise Reject(type(error).__name__, requeue=False) from None
         logger.info(
             "%s invoice=%s try=%s request_id=%s",
             task.name,

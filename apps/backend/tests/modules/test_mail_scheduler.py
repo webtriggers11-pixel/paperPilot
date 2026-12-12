@@ -13,7 +13,8 @@ from app.core.config import Settings
 from app.core.queue import CHECK_MAILBOX, MAIL_CHECK, create_queue
 from app.core.storage import FileStorage
 from app.mail_scheduler import run, run_once
-from app.models import Mailbox, Organization
+from app.models import AuditEvent, Invoice, Mailbox, Organization
+from app.modules.invoices.models import LOST_IN_WORK
 from app.modules.mailboxes.importer import Importer
 from app.worker import MAIL_SOFT_TIME_LIMIT, MAIL_TIME_LIMIT, create_processor, create_worker
 from tests.conftest import REDIS, Account, MakeMember, settings
@@ -191,3 +192,47 @@ def test_due_selection_uses_the_scheduler_interval(
     db.expire_all()
     next_check = db.scalar(select(Mailbox.next_check_at).where(Mailbox.id == mailbox.id))
     assert next_check == now + timedelta(seconds=600)
+
+
+STOPPED = "Reading stopped before it finished. Try again."
+
+
+def stalled_invoice(db: Session, member: Account, status: str, started: datetime) -> Invoice:
+    invoice = Invoice(
+        organization_id=member.organization_id,
+        uploaded_by=member.user_id,
+        file_name="stuck.pdf",
+        search_text="stuck.pdf",
+        file_size=10,
+        status=status,
+        queued_at=started,
+        checking_at=started,
+        extracting_at=started if status == "extracting" else None,
+    )
+    db.add(invoice)
+    db.commit()
+    return invoice
+
+
+def test_invoices_whose_work_stopped_are_failed_with_a_reason(
+    db: Session, sessions: sessionmaker[Session], config: Settings, member: Account
+) -> None:
+    # BUG-008: a killed or dead-lettered job left its invoice in progress for ever.
+    now = datetime.now(UTC)
+    long_ago = now - LOST_IN_WORK - timedelta(minutes=1)
+    stopped = [
+        stalled_invoice(db, member, "checking", long_ago),
+        stalled_invoice(db, member, "extracting", long_ago),
+    ]
+    working = stalled_invoice(db, member, "extracting", now - timedelta(minutes=5))
+
+    run_once(sessions, Sent(), config, now=now)
+
+    db.expire_all()
+    for invoice in stopped:
+        failed = db.get(Invoice, invoice.id)
+        assert (failed.status, failed.failure_reason) == ("failed", STOPPED)
+        assert failed.can_retry
+        [event] = db.scalars(select(AuditEvent).where(AuditEvent.target_id == invoice.id))
+        assert (event.action, event.details) == ("invoice.failed", {"reason": STOPPED})
+    assert db.get(Invoice, working.id).status == "extracting"

@@ -1,5 +1,7 @@
 """Sends the Gmail connector checks: `python -m app.mail_scheduler` (AC9, ADR-0021).
 
+Each run first fails the invoices whose work stopped (BUG-008, ADR-0022).
+
 Every PAPERPILOT_MAILBOX_CHECK_SECONDS it moves the due active connectors of active organizations
 forward and sends one `mailboxes.check` job each to the `mail.check` queue. Any number of copies
 may run: the rows are claimed with SKIP LOCKED, and the check's own lease stops overlaps. A
@@ -21,6 +23,7 @@ import app.models  # noqa: F401 - foreign keys need every table
 from app.core.config import Settings
 from app.core.queue import CHECK_MAILBOX, create_queue
 from app.modules.invoices.intake import TaskSender
+from app.modules.invoices.stopped import fail_stopped
 from app.modules.mailboxes.models import ACTIVE, Mailbox
 from app.modules.organizations.models import Organization
 
@@ -37,8 +40,17 @@ def run_once(
     settings: Settings,
     now: datetime | None = None,
 ) -> list[UUID]:
-    """Claims the due connectors, then sends their checks. Returns the IDs that were sent."""
+    """Fails stopped invoices, claims the due connectors, then sends their checks.
+
+    Returns the IDs of the connectors whose checks were sent.
+    """
     now = now or datetime.now(UTC)
+    try:
+        if stopped := fail_stopped(sessions, now):
+            logger.warning("failed %s invoices whose work stopped", stopped)
+    except Exception as error:
+        # The type only, as below; the connectors are still checked.
+        logger.warning("stopped invoice sweep failed: %s", type(error).__name__)
     due = (
         select(Mailbox.id)
         .join(Organization, Organization.id == Mailbox.organization_id)
