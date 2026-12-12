@@ -16,7 +16,7 @@ Per-task fields (the planner fills them; the orchestrator uses them to fan out):
 - wave 1: T1 ‖ T2
 - wave 2: T3 ‖ T4 ‖ T5 ‖ T6
 - wave 3: T7 ‖ T8
-- wave 3b: T11 (crash on a second field click), T12 (zoom to and centre a chosen field), then T10 (dates in their printed forms); all added after the first approval
+- wave 3b: T11 (crash on a second field click), T12 (zoom to and centre a chosen field), T13 (then open its popup), then T10 (dates in their printed forms); all added after the first approval
 - wave 4: T9 (orchestrator)
 
 **At approval (orchestrator, before T1):** move `adr-0025-draft.md` and `adr-0026-draft.md` to
@@ -460,6 +460,31 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC23, AC16
 
+- [ ] T13: Choosing a field opens its edit popup after the scroll (AC24).
+  - `Highlights.tsx`: `data-field-key` on each box.
+  - `ScanTable.tsx`: an `onFocused` callback once the scroll has settled (`scrollend`, or 500 ms).
+  - `InvoicePage.tsx`: `select(key, row)` focuses, then opens FieldEditor `{mode:'edit', key}`. The
+    anchor is the box, or the row when there is no box.
+  - `FieldList.tsx`: `onSelect(key, row)`. The Edit button stops propagation.
+  - Tests:
+    - **`InvoicePage.test.tsx`:**
+      - clicking Total on page 2 zooms, then opens the popup with the label and value of Total;
+      - Escape closes it and focus is back on the row;
+      - a field with no page opens the popup at the row;
+      - Enter on a row does the same as a click;
+      - the Edit button edits in place with no popup.
+    - **`ScanTable.test.tsx`:** `onFocused` is called on `scrollend`, and by the 500 ms fallback
+      when no `scrollend` comes.
+    - **`FieldList.test.tsx`:** onSelect gets the row; Edit does not call onSelect.
+  - depends: T12
+  - files:
+    - `fe/src/client/Highlights.tsx`, `fe/src/client/ScanTable.tsx`, `fe/src/client/ScanTable.test.tsx`
+    - `fe/src/client/InvoicePage.tsx`, `fe/src/client/InvoicePage.test.tsx`
+    - `fe/src/client/FieldList.tsx`, `fe/src/client/FieldList.test.tsx`
+    - `fe/src/admin/AdminInvoicePage.test.tsx`
+  - parallel: no
+  - covers: AC24, AC15, AC17
+
 - [ ] T10: Dates match their printed forms (AC22), in the backend and the browser alike.
   - **`pages.py`:** add `value_variants`; `_pages_with` and the line-item vote use it.
   - **`findValue.ts`:** add `valueVariants`; `findBox` tries each needle in order.
@@ -471,12 +496,13 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
     - `findValue.test.ts`: `findBox` finds `2026-11-28` in runs that print "28 Nov 2026".
     - A value that isn't a date still matches only its own text.
     - Amounts `1250` and `1,25,000` match as before.
+    - `GBP 19,350.00`, `Rs. 19,350` and `19,350.00 INR` match a printed `19,350.00`.
   - depends: T3, T7
   - files:
     - `be/app/modules/invoices/pages.py`, `be/tests/modules/test_pages.py`
     - `fe/src/client/findValue.ts`, `fe/src/client/findValue.test.ts`
   - parallel: no
-  - covers: AC22, AC3, AC14
+  - covers: AC22 (dates and currency codes), AC3, AC14
 
 - [ ] T9: Integration, docs and live checks (the orchestrator, after merging wave 3).
   - **`api-contract.md`** (FEAT-003): the v3 result, PATCH and its ops, edits, read-again, and
@@ -498,7 +524,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
     (AC19). Also ask for code-reviewer, security-reviewer (the edit API, input never echoed, CSRF)
     and test-auditor (size L).
   - Then run `bash scripts/verify.sh` and `bash scripts/v3.sh`.
-  - depends: T7, T8, T10, T11, T12
+  - depends: T7, T8, T10, T11, T12, T13
   - files:
     - `loop/work/FEAT-003-web-portals/api-contract.md`
     - `STACK.md`

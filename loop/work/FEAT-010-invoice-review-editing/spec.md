@@ -118,7 +118,8 @@ the AI said apart from what people changed, so every change can be tracked.
     - `November 28, 2026`, `Nov 28 2026` and `2026-11-28`;
     - days and months without a leading zero (`1/2/2026`);
     - `Sept` for September.
-  - An amount needs nothing new: the existing rules already match `1250`, `1,250.00` and `₹ 1,25,000`. A test pins this.
+  - Amounts: a value with a currency code or sign before or after it also matches without it. Codes: `GBP`, `INR`, `USD`, `EUR`, `Rs`, `Rs.`, `₹`, `$`, `€`, `£`. So `GBP 19,350.00`, `Rs. 19,350` and `19,350.00 INR` all match a printed `19,350.00`. Correction of 2026-12-12: this was first written as "amounts need nothing new"; the live check showed "Total due: GBP 19,350.00" was not found.
+  - The existing amount rules stay: `1250`, `1,250.00` and `₹ 1,25,000` keep matching, and a test pins this.
   - The browser and the backend use the same list, pinned by shared test vectors.
   - A value that isn't a date is matched exactly as before.
 
@@ -131,6 +132,12 @@ the AI said apart from what people changed, so every change can be tracked.
   - A field with no box still turns to its page, at the zoom it has, with no scroll.
   - A field with no page does nothing on the PDF.
   - Scrolling is smooth unless the user prefers reduced motion.
+
+- [ ] AC24 (added 2026-12-12, the human: "on click scroll and open pop-up"): Choosing a field in the right panel, by clicking its row or pressing Enter on it, or through a "needs a check" link, does the focus of AC23 and then opens the edit popup of AC15.
+  - With a box, the popup is anchored to the field's highlight box on the PDF. It opens once the scroll has settled, or after 500 ms at most.
+  - With no box, or with page null, it is anchored to the field's row in the right panel.
+  - Focus moves into the popup. Escape or Cancel closes it and puts focus back on the row.
+  - The row's "Edit" button still edits in place (AC17) and opens no popup.
 
 **Unchanged**
 - [ ] AC20: Retry of failed or stuck invoices is unchanged. A new "Read again" action on a `done` invoice (human, Q4) asks for confirmation, shows the cost, and then reads the invoice again. Its cost is added to the invoice (ADR-0019). The new read replaces `prediction`. In `moderated`, edited fields (`is_edited: true`) and user rows and columns are kept by key, and everything else comes from the new read (Q4b, agreed). The history records the re-read.

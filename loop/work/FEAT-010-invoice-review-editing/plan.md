@@ -122,6 +122,24 @@ where the invoice prints "28 November 2026". The human chose to fix this inside 
   - **`Highlights`:** its own scrollIntoView stays, for a box clicked on the PDF.
   - **No new dependency.** Scans need nothing extra, because the OCR copy already gives pdf.js a
     text layer (ADR-0026).
+- **Task T13** (added after T12; the human: "on click scroll and open pop-up"): choosing a field
+  also opens the edit popup (AC24).
+  - **`Highlights`:** every box button gets `data-field-key`.
+  - **`InvoicePage.select(key, row)`:**
+    - It runs the focus of T12.
+    - If the field has a box, it waits for the scroller's `scrollend`, with a fallback timer of
+      500 ms, so it also works with reduced motion and in browsers without `scrollend`.
+    - It then finds the box inside the paper, `[data-field-key=…]`, sets it as the anchor and sets
+      `target = {mode: 'edit', key}`.
+    - With no box it anchors to the row.
+    - `ScanTable` gets an `onFocused()` callback for "the scroll has settled".
+  - **`FieldList`:** `onSelect` also passes the row element. The Edit button stops propagation, so
+    it does not also choose the field.
+  - **FieldEditor stays as it is.** Its focus return already goes to the anchor if it is a button,
+    otherwise to the element that had focus. The row is focusable, so focus goes back to the row.
+- **T10 also covers currency codes** (correction of AC22). `value_variants` and `valueVariants`
+  add a needle with a leading or trailing currency code or sign removed: `GBP INR USD EUR Rs Rs. ₹
+  $ € £`, case folded.
 - **Task T11** (added with it): a crash the human found. Clicking a second field in the right
   panel shows "This page could not be shown", because a Highlights effect returns
   `scrollIntoView`'s Promise as its clean-up. It gets a failing test first, then a block-body
