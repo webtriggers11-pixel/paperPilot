@@ -1,5 +1,6 @@
-import { X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useId, useState } from 'react'
 import type { Invoice } from '../api/types'
 import { duration } from '../ui/format'
 import { Logo } from '../ui/Logo'
@@ -13,7 +14,38 @@ const LAND = { type: 'spring', duration: 0.7, bounce: 0 } as const
  * The flight of one invoice through the system. Everything here comes from the API: the stage from
  * `status`, the times from its timestamps. A stage nobody saw (polls can miss one) still counts as passed.
  */
-export function StageTrack({ invoice }: { invoice: Invoice }) {
+export function StageTrack({ invoice, compact = false }: { invoice: Invoice; compact?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const { status, created_at, finished_at } = invoice
+  // A finished invoice under review: one line, so the PDF keeps the room (AC25). The full track on demand.
+  if (compact && status === 'done') {
+    const seconds = finished_at ? (Date.parse(finished_at) - Date.parse(created_at)) / 1000 : null
+    return (
+      <div>
+        <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 text-sm">
+          <span>{seconds === null ? 'Read' : `Read in ${duration(seconds)}`}</span>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen(!open)}
+            className="inline-flex min-h-11 items-center gap-1 font-bold underline-offset-4 hover:underline"
+          >
+            Details
+            <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+        <div id={id} hidden={!open} className="pt-2">
+          {open && <Track invoice={invoice} />}
+        </div>
+      </div>
+    )
+  }
+  return <Track invoice={invoice} />
+}
+
+function Track({ invoice }: { invoice: Invoice }) {
   const { status, created_at, checking_at, extracting_at, finished_at } = invoice
   const stages = [
     { status: 'queued', now: 'Waiting', past: 'Received', from: created_at, to: checking_at },

@@ -201,13 +201,19 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
     openEditor(key, box ?? row)
   }
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
-      <div className={`hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 ${pdfClass}`}>
+    // A finished invoice gives the PDF three fifths of the width; while it is read, half (AC25).
+    <div
+      className={`grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 ${
+        invoice.status === 'done' ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'xl:grid-cols-2'
+      }`}
+    >
+      <div className={`hero flex flex-col p-5 xl:sticky xl:top-0 ${invoice.status === 'done' ? 'sm:p-4' : 'sm:p-7'} ${pdfClass}`}>
         <ScanTable
           invoice={invoice}
           paper={paper}
           revealing={revealing}
           base={base}
+          fitTo={invoice.status === 'done' ? 'width' : 'height'}
           page={review.page}
           onPage={review.setPage}
           onText={review.setRuns}

@@ -504,7 +504,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC22 (dates and currency codes), AC3, AC14
 
-- [ ] T14: A larger PDF on a finished invoice (AC25).
+- [x] T14: A larger PDF on a finished invoice (AC25).
   - `InvoicePage.tsx` (Review grid 3fr/2fr when done), `ScanTable.tsx` (`fitTo: 'width'`, vertical
     scroll at zoom 1), `StageTrack.tsx` (`compact` with "Details").
   - Tests:

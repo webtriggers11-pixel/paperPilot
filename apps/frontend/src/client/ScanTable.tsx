@@ -29,6 +29,8 @@ type Props = {
 
 /** For reviewing a finished invoice: all optional, so a page that only shows the PDF leaves them out. */
 type Review = {
+  /** `width`: the page fills the width and scrolls up and down (a finished invoice under review, AC25). */
+  fitTo?: 'height' | 'width'
   /** The page that is shown, when the caller turns the pages (a field clicked in the right panel). */
   page?: number
   onPage?: (page: number) => void
@@ -85,7 +87,8 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const fit = Math.floor(Math.min(box.width * 0.86, box.height / ratio))
+  const wide = review.fitTo === 'width'
+  const fit = Math.floor(wide ? box.width * 0.96 : Math.min(box.width * 0.86, box.height / ratio))
   const zoom = useZoom()
   const width = Math.floor(fit * zoom.level)
   const height = Math.round(width * ratio)
@@ -95,7 +98,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
     const focus = review.focus
     if (!focus || focus.at === focused.current) return
     focused.current = focus.at
-    if (focus.box && reviewing) zoom.focus(focus.box, paper, () => review.onFocused?.())
+    if (focus.box && reviewing) zoom.focus(focus.box, paper, () => review.onFocused?.(), wide ? 1 : FOCUS_STEP)
   })
 
   const blank = <BlankInvoice className="h-full" />
@@ -111,7 +114,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
         <div
           ref={zoom.scroller}
           className={`absolute inset-0 ${
-            zoom.level === 1 ? 'overflow-hidden' : `overflow-auto overscroll-contain ${adding ? '' : 'cursor-grab active:cursor-grabbing'}`
+            zoom.level === 1 ? (wide ? 'overflow-x-hidden overflow-y-auto overscroll-contain' : 'overflow-hidden') : `overflow-auto overscroll-contain ${adding ? '' : 'cursor-grab active:cursor-grabbing'}`
           }`}
           // In add mode a drag draws a box instead of moving the page.
           onPointerDown={adding ? undefined : zoom.grab}
@@ -237,7 +240,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
           </a>
       </div>
       <div className="shrink-0">
-        <StageTrack invoice={invoice} />
+        <StageTrack invoice={invoice} compact={wide} />
       </div>
     </div>
   )
@@ -311,7 +314,8 @@ function settled(element: HTMLElement, done: () => void) {
   const timer = setTimeout(finish, SETTLE_MS)
 }
 
-/** The zoom step a chosen field is shown at, at least: its value is readable there. */
+/** The zoom step a chosen field is shown at, at least, on a page fitted to its height: its value is readable
+ * there. A page fitted to the width is larger already: 150% (step 1) does. */
 const FOCUS_STEP = 2
 
 function useZoom() {
@@ -365,9 +369,9 @@ function useZoom() {
   return {
     level: ZOOMS[step],
     scroller,
-    focus: (box: Box, paper: RefObject<HTMLDivElement | null>, done: () => void) => {
+    focus: (box: Box, paper: RefObject<HTMLDivElement | null>, done: () => void, least = FOCUS_STEP) => {
       target.current = { box, paper, done }
-      if (step < FOCUS_STEP) setStep(FOCUS_STEP)
+      if (step < least) setStep(least)
       else show()
     },
     in: () => go(step + 1),

@@ -702,3 +702,11 @@ Tags: V1:pass attempts=2 item=FEAT-010
 ## 2026-12-12 — FEAT-010 plan change: a larger PDF (AC25, T14)
 The human, with a screenshot: the PDF is too small (about 260 px wide at 1440x900) and values were not highlighted. Highlights are fixed by T10. Added AC25 and T14: PDF column 3fr/2fr on a done invoice, page fitted to the width with vertical scroll, and a compact progress track ("Read in N seconds" plus Details). Targets: page at least 600 px wide at 1440x900 and 480 px at 1280x680. This changes plan.md; the approval of 0fb825657ba0 is void until the human approves again.
 Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan with T14 approved
+The human typed `approve FEAT-010` (plan c17f03311ec3). Next: T14, then T9.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T14 done: a larger PDF on a finished invoice
+A done invoice uses a 3fr/2fr grid. ScanTable fitTo="width" fits the page to 96% of the column width and scrolls it vertically at 100%; a chosen field zooms to 150% (step 1) instead of 200%, because the page is already large. StageTrack compact shows "Read in N seconds" plus a Details toggle (aria-expanded/controls). The panel padding drops from sm:p-7 to sm:p-4 on a done invoice; the plan does not name it, and it is needed to reach the 600 px target (589 px before). Tests: StageTrack compact and while-reading, ScanTable width fit and 150% focus, admin 480/720 px and Details, page 150%. Two existing tests pinned the old sizes (430/645 px and 200%) and were updated on purpose. Live on the mock: page 611 px wide at 1440 and 520 px at 1280, no sideways overflow, light and dark checked, choosing Supplier gives 150% with the box in view and the popup beside it, no console errors. Screenshots: screenshot-1797098268338-11, -12, -13, -14. Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 202).
+Tags: V1:pass attempts=2 item=FEAT-010

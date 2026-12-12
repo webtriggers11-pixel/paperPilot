@@ -20,12 +20,12 @@ const { RUNS } = vi.hoisted(() => ({
 }))
 // The PDF itself is not drawn in tests: the stand-in reports two pages and the fixture text.
 vi.mock('./PdfPage', () => ({
-  PdfPage: ({ page, onPages, onText }: { page: number; onPages: (count: number) => void; onText: (pages: Run[][]) => void }) => {
+  PdfPage: ({ page, width, onPages, onText }: { page: number; width: number; onPages: (count: number) => void; onText: (pages: Run[][]) => void }) => {
     useEffect(() => {
       onPages(2)
       onText(RUNS)
     }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once per document, as the real one
-    return <div>Page {page} of the PDF</div>
+    return <div data-width={width}>Page {page} of the PDF</div>
   },
 }))
 
@@ -144,7 +144,7 @@ test('AC18: in add mode a drag on the page draws a box instead of moving the pag
 })
 
 /** A field chosen in the right panel, stood in for by buttons: one with a box, one without. */
-function Choosing({ onFocused }: { onFocused?: () => void }) {
+function Choosing({ onFocused, fitTo }: { onFocused?: () => void; fitTo?: 'height' | 'width' }) {
   const paper = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState<{ box: Box | null; at: number } | null>(null)
   const choose = (box: Box | null) => setFocus((last) => ({ box, at: (last?.at ?? 0) + 1 }))
@@ -160,13 +160,14 @@ function Choosing({ onFocused }: { onFocused?: () => void }) {
         selected="total"
         focus={focus}
         onFocused={onFocused}
+        fitTo={fitTo}
       />
     </>
   )
 }
 const BOX: Box = { x: 0.6, y: 0.1, w: 0.2, h: 0.02 }
 
-function showChoosing(onFocused?: () => void) {
+function showChoosing(onFocused?: () => void, fitTo?: 'height' | 'width') {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
   // The page fills a 1000 x 1414 area at the view's top left corner, scrolled to its start.
@@ -177,7 +178,7 @@ function showChoosing(onFocused?: () => void) {
   HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
   stubApi({ 'GET /client/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }) })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter([{ path: '/', element: <Choosing onFocused={onFocused} /> }])
+  const router = createMemoryRouter([{ path: '/', element: <Choosing onFocused={onFocused} fitTo={fitTo} /> }])
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -249,4 +250,18 @@ test('AC24: the view counts as settled when the scroll ends, or after half a sec
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('AC25: a page fitted to the width fills it, scrolls up and down at 100%, and a chosen field shows at 150%', async () => {
+  const scrollTo = showChoosing(undefined, 'width')
+  await screen.findByRole('button', { name: 'Total: 1200' })
+  const page = screen.getByText('Page 1 of the PDF')
+  // 96% of the 600 wide space, whatever the space's height.
+  expect(page).toHaveAttribute('data-width', '576')
+  expect(page.closest('.overflow-y-auto')).not.toBeNull()
+  expect(screen.getByText('100%')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Choose the total' }))
+  expect(await screen.findByText('150%')).toBeInTheDocument()
+  expect(scrollTo).toHaveBeenLastCalledWith({ left: 400, top: expect.closeTo(155.54 - 400, 1), behavior: 'smooth' })
 })
