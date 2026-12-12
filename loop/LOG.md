@@ -460,3 +460,7 @@ Tags: V1:pass attempts=4 item=BUG-008
 ## 2026-12-12 — ADR-0023 accepted (confidence: Medium, depth: Quick check)
 The scheduler drains the dead-letter queue and fails the invoices of jobs RabbitMQ gave up on; supersedes ADR-0022.
 Tags: event=adr adr=ADR-0023 item=BUG-008
+
+## 2026-12-12 — BUG-007 round-2 low fixed, V1
+keep(latest=True) from the worker's temporary path; new test red first ('gemini-4-hydrogen' == 'gemini-3.1-flash-lite'). Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (324 backend, 100 frontend).
+Tags: V1:pass attempts=2 item=BUG-007

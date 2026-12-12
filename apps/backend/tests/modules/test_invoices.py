@@ -1179,3 +1179,30 @@ def test_storage_makes_the_rename_durable_and_deletes_unfinished_files(
     (tmp_path / f"{invoice_id}.part").write_bytes(b"half")
     storage.delete(invoice_id)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_retry_that_fails_for_a_while_names_its_own_model(
+    client: TestClient,
+    member: Account,
+    admin: Account,
+    queue: Queue,
+    gemini: FakeGemini,
+    make_worker: Callable[..., Celery],
+) -> None:
+    # BUG-007 review: the read of a temporary failure is the newest, not a late one.
+    gemini.answers = [FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n")]
+    invoice = uploaded(client)
+    queue.run_all()
+    assert admin_view(client, admin, invoice)["model"] == "gemini-4-hydrogen"
+
+    queue.worker = make_worker(KEY, gemini_first_model=FIRST)
+    queue.worker.send_task = queue.send_task
+    gemini.answers = [
+        FakeGemini.completed("not in the format"),  # billed, by the cheap model
+        httpx2.Response(503, json={"error": {}}),  # then busy until the dead-letter queue
+    ]
+    assert client.post(f"{INVOICES}/{invoice['id']}/retry").status_code == 202
+    queue.run_all()
+
+    seen = admin_view(client, admin, invoice)
+    assert seen["status"] == "failed" and seen["model"] == FIRST

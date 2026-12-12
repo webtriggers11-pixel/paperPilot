@@ -93,15 +93,19 @@ class Processor:
                 return
         self.keep(job.invoice_id, spent)
 
-    def keep(self, invoice_id: UUID, spent: tuple[Spent, ...]) -> None:
-        """Adds what billed answers cost, whatever became of the job: the AI service charged it."""
+    def keep(self, invoice_id: UUID, spent: tuple[Spent, ...], *, latest: bool = False) -> None:
+        """Adds what billed answers cost, whatever became of the job: the AI service charged it.
+
+        `latest` when these are the newest reads of the invoice (a temporary failure), not those
+        of a late delivery whose result was not used.
+        """
         if not spent:
             return
         with self._sessions.begin() as db:
             invoice = db.get(Invoice, invoice_id, with_for_update=True)
             if invoice is not None:
                 for each in spent:
-                    invoice.record(each, latest=False)
+                    invoice.record(each, latest=latest)
 
     @contextmanager
     def _waiting(self, job: Job, *statuses: str) -> Iterator[Invoice | None]:

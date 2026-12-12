@@ -112,7 +112,7 @@ def _task(step: Callable[[Job], None], processor: Processor) -> Callable[..., No
             logger.warning("temporary failure, invoice=%s: %s", invoice_id, type(error).__name__)
             if isinstance(error, TemporaryError):
                 try:
-                    processor.keep(job.invoice_id, error.spent)  # billed, though tried again
+                    processor.keep(job.invoice_id, error.spent, latest=True)  # billed, tried again
                 except Exception as lost:
                     # The retry or the dead-letter queue below matters more than the spend.
                     logger.error(
