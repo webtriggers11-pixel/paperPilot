@@ -33,7 +33,13 @@ from app.modules.invoices.intake import (
     send_check,
 )
 from app.modules.invoices.models import Invoice
-from app.modules.mailboxes.gmail import Google, GoogleError, GoogleRefused, GoogleUnavailable
+from app.modules.mailboxes.gmail import (
+    Google,
+    GoogleError,
+    GoogleRefused,
+    GoogleUnavailable,
+    UnreadableAttachment,
+)
 from app.modules.mailboxes.gmail import decode_data as decode_gmail_data
 from app.modules.mailboxes.models import ACTIVE, RUNNING, Mailbox, SeenMessage
 from app.modules.mailboxes.secrets import TokenBox, TokenUnreadable
@@ -135,6 +141,7 @@ class Importer:
         self._storage = storage
         self._google = google
         self._box = box
+        self._window = timedelta(days=settings.mailbox_since_days)
         self._interval = timedelta(seconds=settings.mailbox_check_seconds)
         self._daily_limit = settings.mailbox_daily_limit
         self._clock = clock
@@ -202,17 +209,20 @@ class Importer:
         checked: Checked,
     ) -> None:
         access = google.refresh(self._token(box, lease))
-        unseen, checked.cut_short = self._unseen(google, lease, access)
+        after = self._after(lease)
+        unseen, checked.cut_short = self._unseen(google, lease, access, after)
         for message_id in unseen:
             if self._clock() - started > TAKE_MESSAGES_FOR:
                 break
             try:
-                message = self._read(google, access, message_id, lease.since)
+                message = self._read(google, access, message_id, after)
             except GoogleError as error:
-                if type(error) is not GoogleError:
-                    raise  # Google unavailable or the sign-in refused: the whole check stops
-                # Refused for this message alone (e.g. deleted since it was listed): skipped and
-                # seen, so it no longer holds back newer mail (BUG-010).
+                if not _gone(error):
+                    # Unavailable, the sign-in refused, a quota or a policy: about the account,
+                    # not this message. The check stops and the message stays unseen.
+                    raise
+                # Deleted since it was listed: skipped and seen, so it no longer holds back
+                # newer mail (BUG-010).
                 logger.warning(
                     "mailbox=%s message skipped: HTTP %s", lease.mailbox_id, error.status
                 )
@@ -239,15 +249,25 @@ class Importer:
             logger.info("mailbox=%s token sealed with the current key", lease.mailbox_id)
         return token
 
-    def _unseen(self, google: Google, lease: _Lease, access: str) -> tuple[list[str], bool]:
-        """The oldest unseen messages that match, at most MESSAGES_PER_CHECK, and whether the
-        listing was cut short before the oldest match.
+    def _after(self, lease: _Lease) -> datetime:
+        """The oldest mail a check lists: the start date, but at most the window before the
+        newest mail already seen. A connector stopped for longer than the window still gets
+        what it missed (the newest seen is from before it stopped), and a long-lived one does
+        not list everything since its start date on every check (BUG-010)."""
+        with self._sessions() as db:
+            newest = db.scalar(
+                select(func.max(SeenMessage.received_at)).where(
+                    SeenMessage.mailbox_id == lease.mailbox_id
+                )
+            )
+        return lease.since if newest is None else max(lease.since, newest - self._window)
 
-        From the connector's start date, however long ago: the window limits only the date an
-        admin may choose, so mail missed while the connector was stopped is still imported
-        (BUG-010, ADR-0021's `after:<since>`).
-        """
-        query = f"has:attachment filename:pdf after:{int(lease.since.timestamp())}"
+    def _unseen(
+        self, google: Google, lease: _Lease, access: str, after: datetime
+    ) -> tuple[list[str], bool]:
+        """The oldest unseen messages that match, at most MESSAGES_PER_CHECK, and whether the
+        listing was cut short before the oldest match."""
+        query = f"has:attachment filename:pdf after:{int(after.timestamp())}"
         if lease.filter:
             query += f" ({lease.filter})"
         # Gmail lists newest first.
@@ -613,10 +633,22 @@ def _parts(payload: dict[str, Any]) -> Iterator[dict[str, Any]]:
             yield part
 
 
+def _gone(error: GoogleError) -> bool:
+    """Gmail no longer has this message or attachment: about it alone, not the account."""
+    return type(error) is GoogleError and error.status == 404
+
+
 def _content(google: Google, access: str, message_id: str, body: dict[str, Any]) -> bytes | None:
     attachment_id = body.get("attachmentId")
     if isinstance(attachment_id, str) and attachment_id:
-        return google.attachment(access, message_id, attachment_id)
+        try:
+            return google.attachment(access, message_id, attachment_id)
+        except UnreadableAttachment:
+            return None  # skipped, like a part that is not a PDF
+        except GoogleError as error:
+            if _gone(error):
+                return None
+            raise
     data = body.get("data")
     if isinstance(data, str):
         try:

@@ -218,7 +218,7 @@ def test_a_pdf_goes_from_gmail_through_the_upload_path_to_a_result(
     assert (checked.actor_id, checked.target_id) == (None, mailbox.id)
 
 
-def test_the_query_has_the_window_and_the_filter(
+def test_the_query_has_the_start_date_and_the_filter(
     db: Session, make_importer: MakeImporter, mailbox: Mailbox, fake: FakeGoogle
 ) -> None:
     clock = Clock()
@@ -506,8 +506,8 @@ def test_temporary_errors_keep_the_connector_and_back_off_up_to_an_hour(
     assert row.next_check_at - clock.now == INTERVAL
 
 
-# A refused message ("get") is skipped instead: see the BUG-010 test below.
-@pytest.mark.parametrize(("operation", "status"), [("list", 404), ("refresh", 400)])
+# A message Gmail no longer has ("get" 404) is skipped instead: see the BUG-010 tests below.
+@pytest.mark.parametrize(("operation", "status"), [("list", 404), ("get", 400), ("refresh", 400)])
 def test_other_refusals_are_recorded_the_same_way(
     operation: str, status: int, db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
 ) -> None:
@@ -766,6 +766,7 @@ def test_mail_missed_while_stopped_longer_than_the_window_is_still_imported(
     assert (checked.imported, checked.skipped) == (1, 0)
 
 
+# The text the connector shows, pinned here on purpose.
 TOO_MANY = (
     "More emails match than one check can list, so the oldest may not be imported. "
     "Narrow the filter or choose a later start date."
@@ -790,16 +791,72 @@ def test_a_listing_cut_short_is_shown_on_the_connector(
     assert (row.last_error, row.failed_checks) == (TOO_MANY, 0)
 
 
-@pytest.mark.parametrize("status", [400, 404])
 def test_a_message_gmail_refuses_is_skipped_and_newer_mail_still_imported(
-    status: int, db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
 ) -> None:
     # BUG-010: one message Gmail keeps refusing stopped every check before the newer mail.
     gone = fake.add_message(BOX, FakeAttachment("gone.pdf", unique_pdf(1)))
     fake.add_message(BOX, FakeAttachment("new.pdf", unique_pdf(2)))
-    fake.fail("get", status)
+    fake.fail("get", 404)  # deleted since it was listed
     checked = importer.check(mailbox.id, "r", Sent())
     assert (checked.imported, checked.skipped) == (1, 1)
     assert [invoice.file_name for invoice in invoices(db)] == ["new.pdf"]
     assert gone.id in seen(db, mailbox)
     assert fresh(db, mailbox).failed_checks == 0
+
+
+def test_a_quota_or_policy_refusal_on_a_message_fails_the_check_and_skips_nothing(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    # BUG-010 security review: a 403 for quota or policy is not about the message; skipping it
+    # would mark good mail seen for ever.
+    message = fake.add_message(BOX, FakeAttachment("a.pdf", unique_pdf(1)))
+    fake.fail("get", 403)
+    assert importer.check(mailbox.id, "r", Sent()).stopped == "failed"
+    assert message.id not in seen(db, mailbox)
+    assert fresh(db, mailbox).failed_checks == 1
+
+
+def test_the_cutoff_slides_with_the_newest_mail_already_seen(
+    db: Session, make_importer: MakeImporter, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    # BUG-010 review: without the window every check listed all mail since the start date.
+    clock = Clock()
+    db.execute(
+        update(Mailbox).where(Mailbox.id == mailbox.id).values(since=clock.now - timedelta(days=60))
+    )
+    db.add(
+        SeenMessage(
+            mailbox_id=mailbox.id,
+            gmail_message_id="old",
+            received_at=clock.now - timedelta(days=10),
+        )
+    )
+    db.commit()
+    make_importer(clock=clock, mailbox_since_days=30).check(mailbox.id, "r", Sent())
+    after = int((clock.now - timedelta(days=40)).timestamp())
+    assert fake.queries == [f"has:attachment filename:pdf after:{after}"]
+
+
+@pytest.mark.parametrize("outcome", [500, "rate_limit", "network"])
+def test_a_message_google_cannot_give_now_stays_unseen(
+    outcome: int | str, db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    message = fake.add_message(BOX, FakeAttachment("a.pdf", unique_pdf(1)))
+    fake.fail("get", outcome)
+    assert importer.check(mailbox.id, "r", Sent()).stopped == "failed"
+    assert message.id not in seen(db, mailbox)
+    assert fresh(db, mailbox).failed_checks == 1
+
+
+def test_an_attachment_gmail_no_longer_has_skips_that_pdf_only(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    # BUG-010 review: one missing attachment threw away its message's other PDFs.
+    fake.add_message(
+        BOX, FakeAttachment("gone.pdf", unique_pdf(1)), FakeAttachment("kept.pdf", unique_pdf(2))
+    )
+    fake.fail("attachment", 404)
+    checked = importer.check(mailbox.id, "r", Sent())
+    assert (checked.imported, checked.skipped) == (1, 1)
+    assert [invoice.file_name for invoice in invoices(db)] == ["kept.pdf"]

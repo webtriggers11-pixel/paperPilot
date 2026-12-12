@@ -41,3 +41,15 @@ Found by the whole-app reliability review (2026-12-12), recorded in loop/work/FE
 - A plain `GoogleError` (not unavailable, not a refused sign-in) on one message marks it seen with one skipped part, and the check goes on.
 
 **Lesson:** none new.
+
+## V2 round 1 (code-reviewer request-changes, security-reviewer approve with a low) and changes
+
+1. HIGH: without the window, every check listed all mail since the start date, for ever, and `TOO_MANY` would stay on old connectors. The cutoff now slides with no migration: the start date, but at most the window before the newest mail already seen. A connector stopped for longer than the window still gets what it missed, because the newest seen mail is from before it stopped. Test: `test_the_cutoff_slides_with_the_newest_mail_already_seen`.
+2. HIGH (both reviewers): a quota or policy 403, or any plain refusal, was skipped per message, marking good mail seen for ever. Only a 404 (Gmail no longer has it) is now skipped; everything else stops the check and leaves the message unseen.
+   - `test_a_quota_or_policy_refusal_on_a_message_fails_the_check_and_skips_nothing`
+   - `("get", 400)` is back in `test_other_refusals_are_recorded_the_same_way`
+   - `test_a_message_google_cannot_give_now_stays_unseen` (500, rate limit, network)
+3. MEDIUM: a missing attachment threw away its message's other PDFs, and an unreadable attachment body blocked every newer message. A 404 or unreadable attachment (`UnreadableAttachment`) now skips that PDF only. Test: `test_an_attachment_gmail_no_longer_has_skips_that_pdf_only`.
+4. LOW: the query test was renamed `test_the_query_has_the_start_date_and_the_filter`, and the pinned `TOO_MANY` text is commented. `max_pages=0` is now respected.
+
+Not changed: reconnecting keeps the old start date. With the sliding cutoff, a reconnect lists at most the window before the newest seen mail.

@@ -97,6 +97,13 @@ def decode_data(data: str) -> bytes:
         raise ValueError("The attachment is not valid base64url.") from None
 
 
+class UnreadableAttachment(GoogleError):
+    """Gmail answered, but without attachment data that can be decoded: that PDF is skipped."""
+
+    def __str__(self) -> str:
+        return "Gmail sent an attachment that cannot be read."
+
+
 class Listing(list[str]):
     """Message IDs, newest first. `complete` is False when the pages ran out before the matches:
     the oldest matches are then not in it (BUG-010)."""
@@ -192,7 +199,7 @@ class Google:
         """IDs of the messages matching `query`, in Gmail's order (newest first), across pages."""
         ids = Listing()
         page_token: str | None = None
-        for _ in range(max_pages or MAX_PAGES):
+        for _ in range(MAX_PAGES if max_pages is None else max_pages):
             params: dict[str, Any] = {"q": query, "maxResults": page_size}
             if page_token:
                 params["pageToken"] = page_token
@@ -215,11 +222,13 @@ class Google:
 
     def attachment(self, access_token: str, message_id: str, attachment_id: str) -> bytes:
         path = f"/messages/{quote(message_id, safe='')}/attachments/{quote(attachment_id, safe='')}"
-        answer = self._gmail(access_token, path)
+        data = self._gmail(access_token, path).get("data")
         try:
-            return decode_data(self._text(answer, "data"))
+            if not isinstance(data, str) or not data:
+                raise ValueError
+            return decode_data(data)
         except ValueError:
-            raise GoogleUnavailable from None
+            raise UnreadableAttachment from None
 
     # Transport
 

@@ -487,3 +487,16 @@ Tags: V1:pass attempts=1 item=BUG-007
 ## 2026-12-12 — BUG-008 round-2 lows addressed, V1
 Database asked before taking letters; step-specific waiting statuses; protocol-2 reader test; accept json only. Two tests red first (['read'] == []; a dead check failed an extracting invoice). Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (332 backend, 100 frontend).
 Tags: V1:pass attempts=1 item=BUG-008
+
+## 2026-12-12 — BUG-007 and BUG-008 follow-ups: approve
+Reviewer: VERIFY: PASS steps=9 mode=full shuffle=off (332 backend, 100 frontend); regression guards proven (BUG-007 model relabel; BUG-008 'failed' == 'extracting' and ['read'] == []). Remaining lows on BUG-008 (a duplicate check letter while extract is queued; the accept=json path untested) are optional and noted.
+TAGS: V2:approve cats=none
+TAGS: V2:approve cats=correctness,weak-test
+Tags: V2:approve item=BUG-007
+Tags: V2:approve item=BUG-008
+
+## 2026-12-12 — BUG-010 V2 round 1: code-reviewer request-changes, security-reviewer approve; fixed
+Code reviewer: VERIFY: PASS (332 backend); regression guard proven (5 tests red without the fix). HIGH: unbounded listing without the window; HIGH: plain refusals (quota/policy 403) skipped per message. MEDIUM: attachment errors drop sibling PDFs; an unreadable body blocks newer mail. Security: approve, same 403 low. Fixed: cutoff slides with the newest seen mail (no migration); only 404 skips a message; per-attachment 404/unreadable skips that PDF only. Four tests red first. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (338 backend, 100 frontend).
+TAGS: V2:request-changes cats=correctness,adr-violation,error-handling,missing-test,convention regression-guard:proven
+TAGS: V2:approve cats=security
+Tags: V1:pass attempts=3 item=BUG-010
