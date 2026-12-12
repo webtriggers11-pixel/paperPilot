@@ -88,6 +88,36 @@ def test_doubts_keys_asked_for_repeats_and_empty_values() -> None:
     assert result.line_items == [{"quantity": "2", "pack_size": "10"}]
 
 
+def test_printed_values_without_a_code_are_kept_and_required_ones_are_always_there() -> None:
+    # FEAT-010 AC4: two labels that are no code become fields under snake_case keys.
+    result = parse_answer(
+        answer(
+            "FIELDS",
+            f"no{T}INV-7",
+            f"Vehicle Permit No.{T}MH-12-4471",
+            f"Order Ref / Date{T}OR-9 / 01.12.2026",
+            "COLUMNS",
+            "desc",
+            "LINES",
+            "Paper",
+        )
+    ).with_required(
+        [
+            {"key": "invoice_number", "label": "Invoice no."},
+            {"key": "supplier_gstin", "label": "Supplier GSTIN"},
+        ],
+        [],
+    )
+
+    assert [(f.key, f.label, f.value) for f in result.fields] == [
+        ("invoice_number", "Invoice no.", "INV-7"),
+        # Required but not printed: there, as null.
+        ("supplier_gstin", "Supplier GSTIN", None),
+        ("vehicle_permit_no", "Vehicle Permit No.", "MH-12-4471"),
+        ("order_ref_date", "Order Ref / Date", "OR-9 / 01.12.2026"),
+    ]
+
+
 def test_one_column_per_line_and_trailing_empty_cells_are_read() -> None:
     result = parse_answer(answer("COLUMNS", "desc", "qty", "LINES", f"Paper{T}{T}"))
     assert [c.key for c in result.line_item_columns] == ["description", "quantity"]

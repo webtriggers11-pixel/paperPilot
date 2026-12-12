@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -25,7 +26,7 @@ from app.modules.invoices.intake import (
     send_check,
 )
 from app.modules.invoices.models import FINISHED, Invoice, InvoiceStatus
-from app.modules.invoices.result import Extraction
+from app.modules.invoices.stored import StoredResult, read_stored
 from app.modules.organizations.models import Organization, Prompt, User
 
 logger = logging.getLogger(__name__)
@@ -56,9 +57,12 @@ class InvoiceOut(InvoiceSummary):
     checking_at: datetime | None
     extracting_at: datetime | None
     can_retry: bool
-    result: Extraction | None
+    # Always the current shape, whatever shape is stored (ADR-0025).
+    result: StoredResult | None
     prompt_version: int | None = None
     model: str | None
+    # What every read of this invoice cost so far, in US dollars, shown before a Read again.
+    cost_usd: float | None
 
 
 class OrganizationRef(BaseModel):
@@ -306,9 +310,8 @@ async def get_any_invoice(invoice_id: UUID, _: Admin, db: Database) -> AdminInvo
         )
     ).one()
     return AdminInvoiceOut(
-        **out.model_dump(),
+        **{**dict(out), **dict(Cost.model_validate(invoice))},
         organization=OrganizationRef(id=invoice.organization_id, name=organization),
-        **Cost.model_validate(invoice).model_dump(),
         uploaded_by=uploader,
     )
 
@@ -399,9 +402,17 @@ async def _find_any(db: AsyncSession, invoice_id: UUID) -> Invoice:
     return invoice
 
 
+def _pdf_to_show(storage: FileStorage, invoice_id: UUID) -> Path | None:
+    """The OCR'd copy when there is one, so scans have a text layer (ADR-0026); else the upload."""
+    for path in (storage.text_copy_path(invoice_id), storage.path(invoice_id)):
+        if path.is_file():
+            return path
+    return None
+
+
 async def _file_response(storage: FileStorage, invoice: Invoice) -> FileResponse:
-    path = storage.path(invoice.id)
-    if not await asyncio.to_thread(path.is_file):
+    path = await asyncio.to_thread(_pdf_to_show, storage, invoice.id)
+    if path is None:
         logger.error("the file of invoice %s is missing", invoice.id)
         raise HTTPException(404, "The file of this invoice is missing.")
     return FileResponse(
@@ -415,7 +426,13 @@ async def _file_response(storage: FileStorage, invoice: Invoice) -> FileResponse
 
 async def _invoice_out(db: AsyncSession, invoice: Invoice) -> InvoiceOut:
     await db.refresh(invoice)
-    out = InvoiceOut.model_validate(invoice)
+    facts = {
+        name: getattr(invoice, name)
+        for name in InvoiceOut.model_fields
+        if name not in {"result", "prompt_version"}
+    }
+    result = None if invoice.result is None else read_stored(invoice.result, invoice)
+    out = InvoiceOut(**facts, result=result)
     if invoice.prompt_id:
         out.prompt_version = await db.scalar(
             select(Prompt.version).where(Prompt.id == invoice.prompt_id)
