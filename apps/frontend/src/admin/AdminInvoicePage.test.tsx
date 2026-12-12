@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import type { AdminInvoiceDetail } from '../api/types'
-import { adminUser, invoice, openApp, stubApi } from '../test/app'
+import type { AdminInvoiceDetail, ResultEdit } from '../api/types'
+import { type Api, type Call, adminUser, invoice, openApp, stubApi } from '../test/app'
 
 // Drawing a PDF needs a real browser; the test sees the width it is drawn at.
 vi.mock('../client/PdfPage', () => ({
@@ -92,7 +92,8 @@ test('an admin sees any client invoice with who uploaded it, its cost and its re
   const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900)
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Line items (1)' }), { button: 0 })
   const items = within(await screen.findByRole('tabpanel', { name: 'Line items (1)' }))
-  expect(items.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Description', 'HSN/SAC', 'Amount (₹)'])
+  // The last header names the row controls: an admin can edit the table.
+  expect(items.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Description', 'HSN/SAC', 'Amount (₹)', 'Lines'])
   expect(items.getByText('3 columns. Scroll sideways to see them all.')).toBeInTheDocument()
   fireEvent.click(items.getByRole('button', { name: 'See the whole table' }))
   const whole = within(await screen.findByRole('dialog', { name: 'Line items (1)' }))
@@ -150,4 +151,59 @@ test('an uploaded invoice shows no sender or subject', async () => {
   expect(await screen.findByText('Uploaded by')).toBeInTheDocument()
   expect(screen.queryByText('Subject')).not.toBeInTheDocument()
   expect(screen.queryByText('Imported by')).not.toBeInTheDocument()
+})
+
+test('an admin edits a value, sees it in the history named as an admin, and can read the invoice again', async () => {
+  const answers: Api = {
+    'GET /admin/auth/me': adminUser,
+    'GET /admin/invoices/i-1': detail,
+    'GET /admin/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
+    'PATCH /admin/invoices/i-1/result': ({ body }: Call) => {
+      const { version, ops } = body as ResultEdit
+      const [op] = ops
+      const stored = detail.result!
+      const fields = stored.moderated.fields.map((field) =>
+        op.op === 'set_field' && field.key === op.key ? { ...field, value: op.value, is_edited: true } : field,
+      )
+      return { ...stored, version: version + 1, moderated: { ...stored.moderated, fields } }
+    },
+    'GET /admin/invoices/i-1/edits': {
+      items: [
+        {
+          id: 'e-1', at: '2026-12-11T10:05:00Z', version: 1, actor: { kind: 'admin', id: 'a-1', name: 'Nisha Admin' },
+          path: 'fields.invoice_number.value', before: 'KS/0912', after: 'KS/0913',
+        },
+      ],
+      next: null, total: null, total_is_limited: false,
+    },
+  }
+  const api = stubApi(answers)
+  openApp('/admin/invoices/i-1')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Invoice no.' }))
+  const input = screen.getByRole('textbox', { name: 'Invoice no.' })
+  fireEvent.change(input, { target: { value: 'KS/0913' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(await screen.findByText('KS/0913')).toBeInTheDocument()
+  expect(api.to('PATCH', '/admin/invoices/i-1/result')[0].body).toEqual({
+    version: 1,
+    ops: [{ op: 'set_field', key: 'invoice_number', value: 'KS/0913' }],
+  })
+  // The answer updates the page: the invoice is not fetched again.
+  expect(api.to('GET', '/admin/invoices/i-1')).toHaveLength(1)
+
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'History' }), { button: 0 })
+  const history = within(await screen.findByRole('tabpanel', { name: 'History' }))
+  expect(await history.findByText('Invoice no.')).toBeInTheDocument()
+  expect(history.getByRole('listitem')).toHaveTextContent('From KS/0912 to KS/0913Nisha Admin (admin)')
+
+  // The answer to Read again is the invoice without the admin's extras: they stay on the page.
+  answers['POST /admin/invoices/i-1/read-again'] = Response.json({ ...invoice, status: 'extracting', result: detail.result }, { status: 202 })
+  fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
+  const asking = await screen.findByRole('alertdialog', { name: 'Read this invoice again?' })
+  expect(asking).toHaveTextContent('Reading it has cost $0.0104 so far')
+  fireEvent.click(within(asking).getByRole('button', { name: 'Read again' }))
+  expect(await screen.findByText('Still being read. This page updates by itself.')).toBeInTheDocument()
+  expect(screen.getByText('Uploaded by').closest('dl')).toHaveTextContent('Meridian Foods')
+  expect(api.to('POST', '/admin/invoices/i-1/read-again')).toHaveLength(1)
 })

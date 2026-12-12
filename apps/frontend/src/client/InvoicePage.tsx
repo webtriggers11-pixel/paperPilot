@@ -1,21 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, RotateCw, TriangleAlert } from 'lucide-react'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, get, post } from '../api/client'
 import { messageFor } from '../api/messages'
-import type { Invoice, InvoiceResult } from '../api/types'
+import type { Box, EditOp, Invoice, InvoiceResult } from '../api/types'
 import { Button } from '../ui/Button'
 import { buttonClass } from '../ui/button-class'
 import { duration } from '../ui/format'
 import { LoadError, Problem } from '../ui/states'
 import { Tabs } from '../ui/Tabs'
 import { useTitle } from '../ui/useTitle'
+import { EditHistory } from './EditHistory'
+import { type EditorTarget, FieldEditor } from './FieldEditor'
 import { FieldList } from './FieldList'
-import { fieldId, INVOICES, invoiceKey, isFinished, SUMMARY } from './invoices'
+import { findBox } from './findValue'
+import { fieldId, fileKey, INVOICES, invoiceKey, isFinished, SUMMARY } from './invoices'
 import { JsonView } from './JsonView'
 import { LineItems } from './LineItems'
-import { visible } from './review'
+import { ReadAgain } from './ReadAgain'
+import { useEditResult, useReview, visible } from './review'
 import { ScanTable } from './ScanTable'
 
 export function InvoicePage() {
@@ -90,27 +94,134 @@ function OneInvoice({ id }: { id: string }) {
         </h1>
       </div>
       {invoice.source === 'email' && <EmailFacts invoice={invoice} className="-mt-2 mb-5" />}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
-      <div className="hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 xl:h-[calc(100dvh-7.75rem)] xl:min-h-[36rem]">
-        <ScanTable invoice={invoice} paper={paper} revealing={revealing} />
-      </div>
-
-      <div className="min-w-0 border border-line bg-white px-4 py-6 sm:px-7 xl:min-h-[calc(100dvh-7.75rem)]">
+      <Review
+        invoice={invoice}
+        paper={paper}
+        revealing={revealing}
+        pdfClass="xl:h-[calc(100dvh-7.75rem)] xl:min-h-[36rem]"
+        panelClass="xl:min-h-[calc(100dvh-7.75rem)]"
+      >
         {(query.isError || query.isPaused) && waiting && (
           <div className="mb-6">
             <Problem>The connection was lost. Trying again, and your invoice goes on meanwhile.</Problem>
           </div>
         )}
-        {status === 'done' && invoice.result ? (
-          <Result invoice={invoice} result={invoice.result} from={revealing ? paper : null} />
-        ) : isFinished(status) ? (
-          <Failed invoice={invoice} />
+        {isFinished(status) ? <Failed invoice={invoice} /> : <Working status={status} />}
+      </Review>
+    </>
+  )
+}
+
+type ReviewProps = {
+  invoice: Invoice
+  /** Where the invoice is read and edited: the client's own invoices, or an admin's view of any. */
+  base?: string
+  /** The paper on the table, where the values lift off. */
+  paper: RefObject<HTMLDivElement | null>
+  /** The result has just arrived while the user watched. */
+  revealing: boolean
+  /** Each portal's height for the PDF panel and the right panel. */
+  pdfClass: string
+  panelClass: string
+  /** The right panel while there is no result to review. */
+  children: ReactNode
+}
+
+/**
+ * The PDF beside what was read from it, on both portals. They share the page shown, the selected value,
+ * add mode and the PDF's text, so a click on either side shows the same value on the other, and every
+ * edit (popup, right panel, line items) updates both from the PATCH answer.
+ */
+export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, panelClass, children }: ReviewProps) {
+  const client = useQueryClient()
+  const review = useReview()
+  const edit = useEditResult(invoice, base)
+  const [target, setTarget] = useState<EditorTarget | null>(null)
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const result = invoice.status === 'done' ? invoice.result : null
+  const fields = useMemo(() => (result ? visible(result.moderated).fields : []), [result])
+  // Once for all pages, from their text; absent until the PDF has given it.
+  const boxes = useMemo(
+    () =>
+      review.runs.length
+        ? Object.fromEntries(
+            fields.map((field): [string, Box | null] => [
+              field.key,
+              field.page === null ? null : (field.box ?? findBox(review.runs[field.page - 1] ?? [], field.value)),
+            ]),
+          )
+        : undefined,
+    [fields, review.runs],
+  )
+
+  // A read that ends while the page is open (an upload, Try again, Read again) may have made a text copy of
+  // the PDF: fetch the file again, so the highlights can use it.
+  const [waited, setWaited] = useState(false)
+  if (!isFinished(invoice.status) && !waited) setWaited(true)
+  const turnedDone = waited && invoice.status === 'done'
+  useEffect(() => {
+    if (turnedDone) void client.invalidateQueries({ queryKey: fileKey(invoice.id) })
+  }, [turnedDone, client, invoice.id])
+
+  const close = () => {
+    setTarget(null)
+    review.setAdding(false)
+  }
+  const select = (key: string) => {
+    // A value on no known page has nothing to show on the PDF.
+    const page = fields.find((field) => field.key === key)?.page
+    if (page === null || page === undefined) return
+    review.setPage(page)
+    review.setSelected(key)
+  }
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
+      <div className={`hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 ${pdfClass}`}>
+        <ScanTable
+          invoice={invoice}
+          paper={paper}
+          revealing={revealing}
+          base={base}
+          page={review.page}
+          onPage={review.setPage}
+          onText={review.setRuns}
+          fields={fields}
+          selected={review.selected}
+          addMode={review.adding}
+          onAddMode={review.setAdding}
+          onBoxClick={(key, element) => {
+            setAnchor(element)
+            setTarget({ mode: 'edit', key })
+            review.setSelected(key)
+          }}
+          onDraw={(box, element) => {
+            setAnchor(element)
+            setTarget({ mode: 'add', page: review.page, box })
+          }}
+          onAddByKeyboard={(button) => {
+            setAnchor(button)
+            setTarget({ mode: 'add', page: null, box: null })
+          }}
+        />
+        <FieldEditor invoice={invoice} base={base} target={target} anchor={anchor} runs={review.runs} onClose={close} />
+      </div>
+
+      <div className={`min-w-0 border border-line bg-white px-4 py-6 sm:px-7 ${panelClass}`}>
+        {result ? (
+          <Result
+            invoice={invoice}
+            result={result}
+            from={revealing ? paper : null}
+            base={base}
+            boxes={boxes}
+            onSelect={select}
+            onSave={edit.mutateAsync}
+          />
         ) : (
-          <Working status={status} />
+          children
         )}
       </div>
-      </div>
-    </>
+    </div>
   )
 }
 
@@ -166,9 +277,21 @@ function Working({ status }: { status: Invoice['status'] }) {
   )
 }
 
-export function Result({ invoice, result, from }: { invoice: Invoice; result: InvoiceResult; from: RefObject<HTMLElement | null> | null }) {
+type ResultProps = {
+  invoice: Invoice
+  result: InvoiceResult
+  from: RefObject<HTMLElement | null> | null
+  base: string
+  /** Where each value is on its page, once the PDF's text is known. */
+  boxes: Record<string, Box | null> | undefined
+  /** Shows the value on the PDF. */
+  onSelect: (key: string) => void
+  onSave: (ops: EditOp[]) => Promise<unknown>
+}
+
+function Result({ invoice, result, from, base, boxes, onSelect, onSave }: ResultProps) {
   // What the invoice holds now; the JSON tab shows the whole result, the AI's reading included.
-  const { fields, line_items, line_item_columns } = visible(result.moderated)
+  const { fields, line_items } = visible(result.moderated)
   const doubtful = fields.filter(({ check }) => check)
   const read = fields.filter(({ value }) => value !== null).length
   const absent = fields.filter(({ value }) => value === null)
@@ -177,16 +300,20 @@ export function Result({ invoice, result, from }: { invoice: Invoice; result: In
 
   const show = (key: string) => {
     setTab('fields')
+    onSelect(key)
     // After the tab has opened.
     requestAnimationFrame(() => document.getElementById(fieldId(key))?.focus())
   }
   return (
     <>
-      <div role="status">
-        <h2 className="headline text-3xl sm:text-4xl">
-          {read} {read === 1 ? 'value' : 'values'} read
-          {seconds ? ` in ${duration(seconds)}` : ''}
-        </h2>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div role="status" className="min-w-0">
+          <h2 className="headline text-3xl sm:text-4xl">
+            {read} {read === 1 ? 'value' : 'values'} read
+            {seconds ? ` in ${duration(seconds)}` : ''}
+          </h2>
+        </div>
+        <ReadAgain invoice={invoice} base={base} />
       </div>
       {doubtful.length ? (
         <p className="mt-4 flex gap-2.5 text-lg">
@@ -221,8 +348,27 @@ export function Result({ invoice, result, from }: { invoice: Invoice; result: In
           value={tab}
           onChange={setTab}
           tabs={[
-            { value: 'fields', label: 'Fields', content: <FieldList fields={fields} from={from} /> },
-            { value: 'items', label: `Line items (${line_items.length})`, content: <LineItems columns={line_item_columns} items={line_items} /> },
+            {
+              value: 'fields',
+              label: 'Fields',
+              content: (
+                <FieldList
+                  fields={fields}
+                  prediction={result.prediction.fields}
+                  boxes={boxes}
+                  from={from}
+                  onSelect={onSelect}
+                  onSave={onSave}
+                />
+              ),
+            },
+            {
+              value: 'items',
+              label: `Line items (${line_items.length})`,
+              // The stored columns: removed ones still count when a new column's key is made.
+              content: <LineItems columns={result.moderated.line_item_columns} items={line_items} onSave={onSave} />,
+            },
+            { value: 'history', label: 'History', content: <EditHistory invoiceId={invoice.id} base={base} result={result} /> },
             { value: 'json', label: 'JSON', content: <JsonView data={result} fileName={invoice.file_name} /> },
           ]}
         />

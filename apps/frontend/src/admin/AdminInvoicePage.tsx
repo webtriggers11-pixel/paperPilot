@@ -4,9 +4,8 @@ import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { get } from '../api/client'
 import type { AdminInvoiceDetail } from '../api/types'
-import { EmailFacts, Result } from '../client/InvoicePage'
+import { EmailFacts, Review } from '../client/InvoicePage'
 import { isFinished } from '../client/invoices'
-import { ScanTable } from '../client/ScanTable'
 import { Monogram } from '../ui/Monogram'
 import { Status } from '../ui/Status'
 import { LoadError, LoadingRows } from '../ui/states'
@@ -103,14 +102,16 @@ export function AdminInvoicePage() {
       </dl>
       {emailed && <EmailFacts invoice={invoice} className="border-b border-line py-3" />}
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
-        <div className="hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 xl:h-[calc(100dvh-16rem)] xl:min-h-[28rem]">
-          <ScanTable invoice={invoice} paper={paper} revealing={false} base={BASE} />
-        </div>
-        <div className="min-w-0 border border-line bg-white px-4 py-6 sm:px-7">
-          {invoice.status === 'done' && invoice.result ? (
-            <Result invoice={invoice} result={invoice.result} from={null} />
-          ) : invoice.status === 'failed' ? (
+      <div className="mt-5">
+        <Review
+          invoice={invoice}
+          base={BASE}
+          paper={paper}
+          revealing={false}
+          pdfClass="xl:h-[calc(100dvh-16rem)] xl:min-h-[28rem]"
+          panelClass=""
+        >
+          {invoice.status === 'failed' ? (
             <div role="status">
               <h2 className="headline text-3xl">This invoice could not be read</h2>
               <p className="mt-4 text-lg wrap-anywhere">{invoice.failure_reason ?? 'No reason was given.'}</p>
@@ -121,7 +122,7 @@ export function AdminInvoicePage() {
               Still being read. This page updates by itself.
             </p>
           )}
-        </div>
+        </Review>
       </div>
     </>
   )
