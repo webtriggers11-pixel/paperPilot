@@ -56,6 +56,10 @@ HEADER_LIMIT = 300
 # Fixed texts for `last_error`: never Google's own.
 UNAVAILABLE = "Gmail did not answer. PaperPilot tries again later."
 DAILY_LIMIT = "Daily import limit reached."
+TOO_MANY = (
+    "More emails match than one check can list, so the oldest may not be imported. "
+    "Narrow the filter or choose a later start date."
+)
 UNEXPECTED = "The check failed. PaperPilot tries again later."
 # Why a check stopped early without an error: paused, disconnected or suspended meanwhile.
 NOT_ACTIVE = "not_active"
@@ -74,6 +78,8 @@ class Checked:
     imported: int = 0
     skipped: int = 0
     stopped: str | None = None
+    # Gmail's listing ended before the oldest matches (BUG-010).
+    cut_short: bool = False
     invoice_ids: list[UUID] = field(default_factory=list)
 
 
@@ -131,7 +137,6 @@ class Importer:
         self._box = box
         self._interval = timedelta(seconds=settings.mailbox_check_seconds)
         self._daily_limit = settings.mailbox_daily_limit
-        self._window = timedelta(days=settings.mailbox_since_days)
         self._clock = clock
 
     def check(self, mailbox_id: UUID, request_id: str, queue: TaskSender) -> Checked | None:
@@ -175,7 +180,7 @@ class Importer:
                 logger.error("mailbox=%s lease kept: %s", mailbox_id, type(also).__name__)
             raise
         else:
-            self._finish(lease, request_id, checked, error=None)
+            self._finish(lease, request_id, checked, error=TOO_MANY if checked.cut_short else None)
         logger.info(
             "mailbox=%s checked: imported=%s skipped=%s",
             mailbox_id,
@@ -197,12 +202,21 @@ class Importer:
         checked: Checked,
     ) -> None:
         access = google.refresh(self._token(box, lease))
-        after = self._after(lease, started)
-
-        for message_id in self._unseen(google, lease, access, started):
+        unseen, checked.cut_short = self._unseen(google, lease, access)
+        for message_id in unseen:
             if self._clock() - started > TAKE_MESSAGES_FOR:
                 break
-            message = self._read(google, access, message_id, after)
+            try:
+                message = self._read(google, access, message_id, lease.since)
+            except GoogleError as error:
+                if type(error) is not GoogleError:
+                    raise  # Google unavailable or the sign-in refused: the whole check stops
+                # Refused for this message alone (e.g. deleted since it was listed): skipped and
+                # seen, so it no longer holds back newer mail (BUG-010).
+                logger.warning(
+                    "mailbox=%s message skipped: HTTP %s", lease.mailbox_id, error.status
+                )
+                message = _Message(message_id, None, None, None, [], skipped=1)
             new = self._save(lease, message, checked)
             for invoice_id in new:
                 self._queue(queue, invoice_id, request_id, lease.organization_id)
@@ -225,14 +239,20 @@ class Importer:
             logger.info("mailbox=%s token sealed with the current key", lease.mailbox_id)
         return token
 
-    def _unseen(self, google: Google, lease: _Lease, access: str, now: datetime) -> list[str]:
-        """The oldest unseen messages that match, at most MESSAGES_PER_CHECK."""
-        after = self._after(lease, now)
-        query = f"has:attachment filename:pdf after:{int(after.timestamp())}"
+    def _unseen(self, google: Google, lease: _Lease, access: str) -> tuple[list[str], bool]:
+        """The oldest unseen messages that match, at most MESSAGES_PER_CHECK, and whether the
+        listing was cut short before the oldest match.
+
+        From the connector's start date, however long ago: the window limits only the date an
+        admin may choose, so mail missed while the connector was stopped is still imported
+        (BUG-010, ADR-0021's `after:<since>`).
+        """
+        query = f"has:attachment filename:pdf after:{int(lease.since.timestamp())}"
         if lease.filter:
             query += f" ({lease.filter})"
         # Gmail lists newest first.
-        listed = list(reversed(google.list_messages(access, query)))
+        listing = google.list_messages(access, query)
+        listed = list(reversed(listing))
         with self._sessions() as db:
             seen = set(
                 db.scalars(
@@ -248,11 +268,7 @@ class Importer:
                 unseen.append(message_id)
                 if len(unseen) == MESSAGES_PER_CHECK:
                     break
-        return unseen
-
-    def _after(self, lease: _Lease, now: datetime) -> datetime:
-        """The oldest mail a check may import: the connector's day, at most the window back."""
-        return max(lease.since, now - self._window)
+        return unseen, not listing.complete
 
     def _read(self, google: Google, access: str, message_id: str, after: datetime) -> _Message:
         """The message's PDF attachments, downloaded and checked like an upload."""

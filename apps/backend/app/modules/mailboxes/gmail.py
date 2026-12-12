@@ -97,6 +97,13 @@ def decode_data(data: str) -> bytes:
         raise ValueError("The attachment is not valid base64url.") from None
 
 
+class Listing(list[str]):
+    """Message IDs, newest first. `complete` is False when the pages ran out before the matches:
+    the oldest matches are then not in it (BUG-010)."""
+
+    complete: bool = True
+
+
 class Google:
     def __init__(
         self,
@@ -180,12 +187,12 @@ class Google:
         query: str,
         *,
         page_size: int = PAGE_SIZE,
-        max_pages: int = MAX_PAGES,
-    ) -> list[str]:
+        max_pages: int | None = None,
+    ) -> Listing:
         """IDs of the messages matching `query`, in Gmail's order (newest first), across pages."""
-        ids: list[str] = []
+        ids = Listing()
         page_token: str | None = None
-        for _ in range(max_pages):
+        for _ in range(max_pages or MAX_PAGES):
             params: dict[str, Any] = {"q": query, "maxResults": page_size}
             if page_token:
                 params["pageToken"] = page_token
@@ -195,8 +202,9 @@ class Google:
                     ids.append(message["id"])
             next_token = answer.get("nextPageToken")
             if not isinstance(next_token, str) or not next_token:
-                break
+                return ids
             page_token = next_token
+        ids.complete = False
         return ids
 
     def message(self, access_token: str, message_id: str) -> dict[str, Any]:

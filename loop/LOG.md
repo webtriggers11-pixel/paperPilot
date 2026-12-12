@@ -468,3 +468,14 @@ Tags: V1:pass attempts=2 item=BUG-007
 ## 2026-12-12 — BUG-009 V2 lows addressed, V1
 Upload test for a truly failed commit (no row, no file); importer skips the check when nothing was saved; the COMMIT-visibility window accepted and noted. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (325 backend, 100 frontend).
 Tags: V1:pass attempts=1 item=BUG-009
+
+## 2026-12-12 — BUG-010 reproduced and fixed, V1
+Red first for the right reasons: query after:<window> instead of after:<since>; mail missed 45 days ago `(0, 0) == (1, 0)`; cut-short listing imported 3 with no warning; a 404 message ended the check `(0, 0) == (1, 1)`. Two existing test cases that asserted the buggy behaviour were changed (the window clamp, a refused message failing the check). Fix in importer.py and gmail.py (Listing.complete). Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (328 backend, 100 frontend).
+Tags: V1:pass attempts=2 item=BUG-010
+
+## 2026-12-12 — BUG-008 V2 round 2: approve; follow-up reviews of BUG-007 (request-changes) and BUG-009 (approve)
+BUG-008: reviewer VERIFY: PASS (325 backend, 100 frontend); regression guard proven (['failed', 'failed'] == ['checking', 'extracting'] without the fix). Lows: database outage and quorum delivery limit on invoice.dead; status vs step wording; no unit test of the message reader; pass accept=json. BUG-009 follow-up approved. BUG-007 follow-up: latest=True relabels the model when a late duplicate fails temporarily; needs the attempt and status check. Reviewer's first full run had one frontend timing failure (Admin.test.tsx:108, untouched file), passed on rerun: watch for recurrence.
+TAGS: V2:approve cats=error-handling,correctness,missing-test,convention regression-guard:proven
+TAGS: V2:approve cats=none
+TAGS: V2:request-changes cats=correctness,missing-test
+Tags: V2:approve item=BUG-008

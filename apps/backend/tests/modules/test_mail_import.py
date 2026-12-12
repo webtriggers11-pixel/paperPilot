@@ -23,6 +23,7 @@ from app.models import AuditEvent, Invoice, Mailbox, Organization, SeenMessage
 from app.modules.invoices.extraction import GeminiExtractor
 from app.modules.invoices.intake import MAX_FILE_SIZE, QUEUE_FAILED
 from app.modules.invoices.processing import Processor
+from app.modules.mailboxes import gmail
 from app.modules.mailboxes.importer import (
     DAILY_LIMIT,
     NOT_ACTIVE,
@@ -231,12 +232,12 @@ def test_the_query_has_the_window_and_the_filter(
     since = int((clock.now - timedelta(days=3)).timestamp())
     assert fake.queries == [f"has:attachment filename:pdf after:{since} (from:billing@kaveri.test)"]
 
-    # Never further back than PAPERPILOT_MAILBOX_SINCE_DAYS, and no brackets without a filter.
+    # The start date even when it is further back than PAPERPILOT_MAILBOX_SINCE_DAYS (BUG-010:
+    # mail missed while stopped is still imported), and no brackets without a filter.
     db.execute(update(Mailbox).where(Mailbox.id == mailbox.id).values(filter=None))
     db.commit()
     make_importer(clock=clock, mailbox_since_days=1).check(mailbox.id, "r", Sent())
-    window = int((clock.now - timedelta(days=1)).timestamp())
-    assert fake.queries[1] == f"has:attachment filename:pdf after:{window}"
+    assert fake.queries[1] == f"has:attachment filename:pdf after:{since}"
 
 
 def test_bad_oversized_and_duplicate_pdfs_are_skipped_counted_and_never_queued(
@@ -505,7 +506,8 @@ def test_temporary_errors_keep_the_connector_and_back_off_up_to_an_hour(
     assert row.next_check_at - clock.now == INTERVAL
 
 
-@pytest.mark.parametrize(("operation", "status"), [("list", 404), ("get", 400), ("refresh", 400)])
+# A refused message ("get") is skipped instead: see the BUG-010 test below.
+@pytest.mark.parametrize(("operation", "status"), [("list", 404), ("refresh", 400)])
 def test_other_refusals_are_recorded_the_same_way(
     operation: str, status: int, db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
 ) -> None:
@@ -746,3 +748,58 @@ def test_an_import_whose_commit_fails_after_saving_keeps_the_files(
 
     [invoice] = invoices(db)
     assert files(tmp_path) == [f"{invoice.id}.pdf"]
+
+
+def test_mail_missed_while_stopped_longer_than_the_window_is_still_imported(
+    db: Session, make_importer: MakeImporter, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    # BUG-010: a connector stopped for longer than the window lost the mail it missed.
+    now = datetime.now(UTC)
+    db.execute(
+        update(Mailbox).where(Mailbox.id == mailbox.id).values(since=now - timedelta(days=60))
+    )
+    db.commit()
+    fake.add_message(
+        BOX, FakeAttachment("missed.pdf", unique_pdf(1)), received=now - timedelta(days=45)
+    )
+    checked = make_importer(mailbox_since_days=30).check(mailbox.id, "r", Sent())
+    assert (checked.imported, checked.skipped) == (1, 0)
+
+
+TOO_MANY = (
+    "More emails match than one check can list, so the oldest may not be imported. "
+    "Narrow the filter or choose a later start date."
+)
+
+
+def test_a_listing_cut_short_is_shown_on_the_connector(
+    db: Session,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BUG-010: more matches than the listing reaches; the oldest were dropped silently.
+    for number in range(3):
+        fake.add_message(BOX, FakeAttachment(f"{number}.pdf", unique_pdf(number)))
+    fake.page_size_cap = 1
+    monkeypatch.setattr(gmail, "MAX_PAGES", 2)
+    checked = importer.check(mailbox.id, "r", Sent())
+    assert checked.imported == 2
+    row = fresh(db, mailbox)
+    assert (row.last_error, row.failed_checks) == (TOO_MANY, 0)
+
+
+@pytest.mark.parametrize("status", [400, 404])
+def test_a_message_gmail_refuses_is_skipped_and_newer_mail_still_imported(
+    status: int, db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    # BUG-010: one message Gmail keeps refusing stopped every check before the newer mail.
+    gone = fake.add_message(BOX, FakeAttachment("gone.pdf", unique_pdf(1)))
+    fake.add_message(BOX, FakeAttachment("new.pdf", unique_pdf(2)))
+    fake.fail("get", status)
+    checked = importer.check(mailbox.id, "r", Sent())
+    assert (checked.imported, checked.skipped) == (1, 1)
+    assert [invoice.file_name for invoice in invoices(db)] == ["new.pdf"]
+    assert gone.id in seen(db, mailbox)
+    assert fresh(db, mailbox).failed_checks == 0
