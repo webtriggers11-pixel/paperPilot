@@ -1,0 +1,3 @@
+tests/
+pyproject.toml
+**/__pycache__

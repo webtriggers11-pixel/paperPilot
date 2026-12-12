@@ -570,3 +570,7 @@ Tags: item=FEAT-005
 ## 2026-12-12 — FEAT-005 plan approved; ADR-0024 accepted
 The human typed `approve FEAT-005` (plan 1030e1871d79). Status: planned. ADR-0024 (nightly pg_dump backups on a volume; amends ADR-0019 for backup pruning) accepted (confidence: Medium, depth: Judgment call). Active item: FEAT-005.
 Tags: item=FEAT-005 adr=0024
+
+## 2026-12-12 — FEAT-005 T1 done: backup layer, image, harness, nightly backup
+apps/backup/ (lib.sh, backup.sh, healthcheck.sh, Dockerfile on postgres:18-alpine), pytest harness against compose.test.yaml, and verify.sh steps backup-syntax/lint/format/test (the human allowed the scripts/ edit). 9 tests cover backup content, manifest, 0700/0600, dump and file failures (one line, nothing left, earlier backups untouched), the lock, config refusal and the 26 h healthcheck. Full verify: VERIFY: PASS steps=13 mode=full shuffle=off (342 backend, 9 backup, 100 frontend).
+Tags: V1:pass attempts=1 item=FEAT-005

@@ -19,7 +19,7 @@ Waves: **wave 1:** T1 · **wave 2:** T2 ‖ T4 ‖ T5 · **wave 3:** T3 · **wav
 (merge main, symlink `apps/backend/.venv`). Every test runs the scripts inside the built image
 against the `compose.test.yaml` PostgreSQL; Docker must be running.
 
-- [ ] T1: Layer, image, test harness and one nightly backup.
+- [x] T1: Layer, image, test harness and one nightly backup.
   - `bk/Dockerfile` (`FROM postgres:18-alpine`, scripts to `/opt/backup/`, `/backups` uid 70
     mode 0700, `/data/invoices` uid 10001, `USER postgres`), `bk/.dockerignore` (excludes
     `tests/`), `bk/pyproject.toml` (pytest + ruff settings only).

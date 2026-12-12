@@ -55,12 +55,17 @@ step loop python3 scripts/check_loop.py
 full_only && step hooks python3 .claude/hooks/test_hooks.py
 
 # 2. The product. ===== STACK STEPS — bootstrap replaces this block =====
-BACKEND_ORDER="-p no:randomly"; FRONTEND_ORDER=""
-[ "$SHUFFLE" = 1 ] && BACKEND_ORDER="" && FRONTEND_ORDER="--sequence.shuffle"
+BACKEND_ORDER="-p no:randomly"; FRONTEND_ORDER=""; BACKUP_ORDER="-p no:randomly"
+[ "$SHUFFLE" = 1 ] && BACKEND_ORDER="" && FRONTEND_ORDER="--sequence.shuffle" && BACKUP_ORDER=""
 # The ORDER variables are unquoted on purpose: each is zero or more arguments.
 step backend-lint apps/backend/.venv/bin/ruff check apps/backend
 step backend-format apps/backend/.venv/bin/ruff format --check apps/backend
 step backend-test apps/backend/.venv/bin/python -m pytest $BACKEND_ORDER apps/backend
+# The backup layer is POSIX shell plus pytest tests run with the backend's venv (ADR-0024).
+step backup-syntax sh -c 'for f in apps/backup/*.sh; do sh -n "$f" || exit 1; done'
+step backup-lint apps/backend/.venv/bin/ruff check apps/backup
+step backup-format apps/backend/.venv/bin/ruff format --check apps/backup
+step backup-test apps/backend/.venv/bin/python -m pytest $BACKUP_ORDER apps/backup
 step frontend-lint npm --prefix apps/frontend run lint
 step frontend-typecheck npm --prefix apps/frontend run typecheck
 step frontend-test npm --prefix apps/frontend test -- $FRONTEND_ORDER
