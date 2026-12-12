@@ -247,3 +247,7 @@ Tags: item=FEAT-002 task=T8 V1:pass attempts=3 decision=ADR-0017
 ## 2026-12-12 — FEAT-003 T11 done: invoice search and date range; lists page by cursor
 Client and admin invoice lists get a search box (every word, any value read or the file name) and an upload-date range in the user's own days; the client list keeps them in the address. Invoices and activity use `useCursorPaged` ("20 of 10,000+ shown" when the count stops). The mock API and the API contract follow the new shape. Checked on the real stack: "kaveri 0912" finds the three sample invoices and not the handwritten note; the Activity picker finds Northwind by "north"; no console errors, no page overflow.
 Tags: item=FEAT-003 task=T11 V1:pass attempts=3
+
+## 2026-12-12 — FEAT-002 T9 done: every read is priced; admin usage endpoint
+Prices per million tokens in settings (defaults US$1.50 / $7.50, the higher of the disagreeing published figures for gemini-3.6-flash); each invoice keeps its cost and the prices it was read at (migration 0005, earlier reads back-filled). Failed reads that were billed count. `GET /admin/usage?days=` gives totals, per read, per page, by model, organization and day. On the running stack: 4 reads, US$0.063 in all, about 1 cent per one-page invoice since ADR-0016 (2.8 cents before). ADR-0018.
+Tags: item=FEAT-002 task=T9 V1:pass attempts=4 decision=ADR-0018

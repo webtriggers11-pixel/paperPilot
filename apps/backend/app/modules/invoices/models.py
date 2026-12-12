@@ -1,12 +1,14 @@
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, func
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Record
+from app.modules.invoices.errors import Spent
 
 type InvoiceStatus = Literal["queued", "checking", "extracting", "done", "failed"]
 
@@ -39,6 +41,10 @@ class Invoice(Record):
     checking_at: Mapped[datetime | None]
     extracting_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+    # US dollars, from the prices in force when the AI service answered; those prices are kept too.
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(14, 8))
+    price_input_per_million: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
+    price_output_per_million: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
     # The file name and every value read, so a search finds an invoice by what it says.
     search_text: Mapped[str] = mapped_column(server_default="")
 
@@ -78,7 +84,17 @@ class Invoice(Record):
         self.queued_at = datetime.now(UTC)
         self.failure_reason = self.page_count = self.result = None
         self.prompt_id = self.model = self.input_tokens = self.output_tokens = None
+        self.cost_usd = self.price_input_per_million = self.price_output_per_million = None
         self.checking_at = self.extracting_at = self.finished_at = None
+
+    def record(self, spent: Spent) -> None:
+        """What the AI service's answer cost, useful or not."""
+        self.model = spent.model
+        self.input_tokens = spent.input_tokens
+        self.output_tokens = spent.output_tokens
+        self.price_input_per_million = spent.price_input_per_million
+        self.price_output_per_million = spent.price_output_per_million
+        self.cost_usd = spent.cost_usd
 
     def fail(self, reason: str) -> None:
         self.status = "failed"

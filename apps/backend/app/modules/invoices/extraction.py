@@ -68,15 +68,14 @@ def message(prompt: str, header: list[dict[str, Any]], line: list[dict[str, Any]
 @dataclass(frozen=True)
 class Reading:
     extraction: Extraction
-    model: str
-    input_tokens: int | None
-    output_tokens: int | None
+    spent: Spent
 
 
 class GeminiExtractor:
     def __init__(self, settings: Settings, http: httpx2.Client | None = None) -> None:
         self._model = settings.gemini_model
         self._thinking = settings.gemini_thinking_level
+        self._prices = (settings.ai_price_input_per_million, settings.ai_price_output_per_million)
         key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
         self._client = (
             genai.Client(
@@ -130,6 +129,8 @@ class GeminiExtractor:
             output_tokens=(usage.total_output_tokens or 0) + (usage.total_thought_tokens or 0)
             if usage
             else None,
+            price_input_per_million=self._prices[0],
+            price_output_per_million=self._prices[1],
         )
         if answer.status == "incomplete":
             raise PermanentError("This invoice has too much content to extract in one go.", spent)
@@ -144,12 +145,7 @@ class GeminiExtractor:
         if not extraction.fields and not extraction.line_items:
             raise PermanentError("No invoice data was found in this PDF.", spent)
 
-        return Reading(
-            extraction=extraction,
-            model=spent.model,
-            input_tokens=spent.input_tokens,
-            output_tokens=spent.output_tokens,
-        )
+        return Reading(extraction=extraction, spent=spent)
 
 
 def _explain(error: APIError) -> PermanentError | TemporaryError:

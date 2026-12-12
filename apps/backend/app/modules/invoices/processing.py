@@ -77,9 +77,7 @@ class Processor:
             invoice.finished_at = datetime.now(UTC)
             invoice.result = reading.extraction.with_required(header, line).model_dump()
             invoice.search_text = f"{invoice.file_name}\n{reading.extraction.words()}"
-            invoice.model = reading.model
-            invoice.input_tokens = reading.input_tokens
-            invoice.output_tokens = reading.output_tokens
+            invoice.record(reading.spent)
             self._audit(invoice, job, "invoice.done")
 
     def fail(self, job: Job, reason: str, spent: Spent | None = None) -> None:
@@ -87,9 +85,7 @@ class Processor:
             if invoice is not None:
                 invoice.fail(reason)
                 if spent is not None:  # the AI service answered and billed it, uselessly
-                    invoice.model = spent.model
-                    invoice.input_tokens = spent.input_tokens
-                    invoice.output_tokens = spent.output_tokens
+                    invoice.record(spent)
                 self._audit(invoice, job, "invoice.failed", reason=reason)
 
     @contextmanager

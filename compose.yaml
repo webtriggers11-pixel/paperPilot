@@ -9,6 +9,10 @@ x-backend-environment: &backend-environment
   PAPERPILOT_ALLOWED_ORIGINS: '["http://localhost:3100", "http://127.0.0.1:3100", "http://localhost:8100", "http://localhost:5180"]'
   # Plain HTTP on this machine only. Leave it out anywhere else.
   PAPERPILOT_COOKIE_SECURE: "false"
+  # The workers price each read; the API shows the prices in force on the Usage page.
+  PAPERPILOT_GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+  PAPERPILOT_AI_PRICE_INPUT_PER_MILLION: ${AI_PRICE_INPUT_PER_MILLION:-1.50}
+  PAPERPILOT_AI_PRICE_OUTPUT_PER_MILLION: ${AI_PRICE_OUTPUT_PER_MILLION:-7.50}
 
 # More workers of one kind: docker compose up -d --scale worker-extraction=3
 x-worker: &worker
@@ -65,7 +69,6 @@ services:
     environment:
       <<: *worker-environment
       PAPERPILOT_GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      PAPERPILOT_GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
     # Lets a running extraction finish before the container stops.
     stop_grace_period: 150s
 

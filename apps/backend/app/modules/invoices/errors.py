@@ -1,4 +1,7 @@
 from dataclasses import dataclass
+from decimal import Decimal
+
+MILLION = Decimal(1_000_000)
 
 
 @dataclass(frozen=True)
@@ -8,6 +11,18 @@ class Spent:
     model: str
     input_tokens: int | None
     output_tokens: int | None
+    # US dollars per million tokens at the time of the answer.
+    price_input_per_million: Decimal
+    price_output_per_million: Decimal
+
+    @property
+    def cost_usd(self) -> Decimal | None:
+        if self.input_tokens is None and self.output_tokens is None:
+            return None
+        return (
+            (self.input_tokens or 0) * self.price_input_per_million
+            + (self.output_tokens or 0) * self.price_output_per_million
+        ) / MILLION
 
 
 class PermanentError(Exception):

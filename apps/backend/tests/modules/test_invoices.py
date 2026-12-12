@@ -779,3 +779,56 @@ def test_invoices_are_found_by_name_by_what_they_say_and_by_upload_date(
     boss = new_browser(client)
     sign_in(boss, "admin", admin)
     assert found("search=inv-1", boss, "/api/v1/admin/invoices") == [kaveri]
+
+
+def test_every_read_is_priced_and_the_usage_adds_up(
+    client: TestClient,
+    member: Account,
+    admin: Account,
+    queue: Queue,
+    gemini: FakeGemini,
+    make_member: MakeMember,
+) -> None:
+    # Each answer bills 100 input and 42 output tokens (40 + 2 thinking) at $1.50 / $7.50 per 1M.
+    one_read = (100 * 1.50 + 42 * 7.50) / 1_000_000
+    uploaded(client, pdf(pages=1))
+    uploaded(client, pdf(pages=3))
+    queue.run_all()
+    gemini.answers = [FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n")]  # billed, but no data
+    failed = uploaded(client)
+    queue.run_all()
+    other = new_browser(client)
+    sign_in(other, "client", make_member())
+    uploaded(other)  # never read: costs nothing
+
+    assert client.get("/api/v1/admin/usage").status_code == 401
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+
+    seen = boss.get(f"/api/v1/admin/invoices/{failed['id']}").json()
+    assert seen["cost_usd"] == pytest.approx(one_read)
+    assert (seen["price_input_per_million"], seen["price_output_per_million"]) == (1.5, 7.5)
+    listed = boss.get("/api/v1/admin/invoices").json()["items"]
+    assert [i["cost_usd"] for i in listed][1:] == [pytest.approx(one_read)] * 3
+    assert listed[0]["cost_usd"] is None
+
+    usage = boss.get("/api/v1/admin/usage?days=7").json()
+    prices = usage["prices"]
+    assert (prices["input_per_million"], prices["output_per_million"]) == (1.5, 7.5)
+    assert prices["model"]
+    totals = usage["totals"]
+    assert (totals["reads"], totals["pages"], totals["input_tokens"], totals["output_tokens"]) == (
+        3,
+        5,
+        300,
+        126,
+    )
+    assert totals["cost_usd"] == pytest.approx(3 * one_read)
+    assert totals["cost_per_read"] == pytest.approx(one_read)
+    assert totals["cost_per_page"] == pytest.approx(3 * one_read / 5)
+    assert (usage["failed_reads"], usage["failed_cost_usd"]) == (1, pytest.approx(one_read))
+    (organization,) = usage["organizations"]
+    assert organization["id"] == str(member.organization_id) and organization["reads"] == 3
+    assert usage["other_organizations"] is None
+    assert len(usage["days"]) == 7 and usage["days"][-1]["reads"] == 3
+    assert boss.get("/api/v1/admin/usage?days=0").status_code == 422

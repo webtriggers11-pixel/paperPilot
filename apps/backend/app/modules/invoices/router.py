@@ -54,19 +54,27 @@ class OrganizationRef(BaseModel):
     name: str
 
 
-class AdminInvoice(InvoiceSummary):
-    organization: OrganizationRef
+class Cost(BaseModel):
+    """What the AI service billed for this invoice, in US dollars, at the prices of that day."""
+
+    model_config = ConfigDict(from_attributes=True)
+
     input_tokens: int | None
     output_tokens: int | None
+    cost_usd: float | None
+    price_input_per_million: float | None
+    price_output_per_million: float | None
 
 
-class AdminInvoiceOut(InvoiceOut):
+class AdminInvoice(InvoiceSummary, Cost):
+    organization: OrganizationRef
+
+
+class AdminInvoiceOut(InvoiceOut, Cost):
     """One invoice of any organization, for support: the client's view plus who and what it cost."""
 
     organization: OrganizationRef
     uploaded_by: str
-    input_tokens: int | None
-    output_tokens: int | None
 
 
 class Day(BaseModel):
@@ -247,9 +255,8 @@ async def list_all_invoices(
     items = [
         AdminInvoice(
             **InvoiceSummary.model_validate(invoice).model_dump(),
+            **Cost.model_validate(invoice).model_dump(),
             organization=OrganizationRef(id=invoice.organization_id, name=name),
-            input_tokens=invoice.input_tokens,
-            output_tokens=invoice.output_tokens,
         )
         for invoice, name in rows
     ]
@@ -270,9 +277,8 @@ async def get_any_invoice(invoice_id: UUID, _: Admin, db: Database) -> AdminInvo
     return AdminInvoiceOut(
         **out.model_dump(),
         organization=OrganizationRef(id=invoice.organization_id, name=organization),
+        **Cost.model_validate(invoice).model_dump(),
         uploaded_by=uploader,
-        input_tokens=invoice.input_tokens,
-        output_tokens=invoice.output_tokens,
     )
 
 

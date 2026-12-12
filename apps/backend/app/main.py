@@ -16,6 +16,8 @@ from app.modules.auth.router import client_router as client_auth
 from app.modules.health.router import router as health
 from app.modules.invoices.router import admin_router as admin_invoices
 from app.modules.invoices.router import client_router as client_invoices
+from app.modules.invoices.usage import Prices
+from app.modules.invoices.usage import router as usage
 from app.modules.organizations.router import router as organizations
 
 API_PREFIX = "/api/v1"
@@ -48,6 +50,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.cookie_secure = settings.cookie_secure
     app.state.queue = create_queue(settings)
     app.state.storage = FileStorage(settings.storage_dir)
+    app.state.prices = Prices(
+        model=settings.gemini_model,
+        input_per_million=float(settings.ai_price_input_per_million),
+        output_per_million=float(settings.ai_price_output_per_million),
+    )
     app.add_middleware(RequestIdMiddleware)
     problems.install(app)
 
@@ -65,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         audit,
         client_invoices,
         admin_invoices,
+        usage,
     ):
         api.include_router(router)
     app.include_router(api)
