@@ -574,3 +574,31 @@ Tags: item=FEAT-005 adr=0024
 ## 2026-12-12 — FEAT-005 T1 done: backup layer, image, harness, nightly backup
 apps/backup/ (lib.sh, backup.sh, healthcheck.sh, Dockerfile on postgres:18-alpine), pytest harness against compose.test.yaml, and verify.sh steps backup-syntax/lint/format/test (the human allowed the scripts/ edit). 9 tests cover backup content, manifest, 0700/0600, dump and file failures (one line, nothing left, earlier backups untouched), the lock, config refusal and the 26 h healthcheck. Full verify: VERIFY: PASS steps=13 mode=full shuffle=off (342 backend, 9 backup, 100 frontend).
 Tags: V1:pass attempts=1 item=FEAT-005
+
+## 2026-12-12 — FEAT-010 opened
+Invoice review: click a value on the PDF for an edit popup, click a field to highlight it on the PDF, edit on the right panel, draw a box to add a field. Result stored as JSONB {metadata, prediction, moderated}: prediction is the full AI result and never changes; moderated is a full copy that edits change (is_editable / is_edited per field). Metadata: PDF name, total pages and more. Extraction writes the page of every value. Size L: cross-layer, changes the stored result format (migration) and the answer format of ADR-0016/ADR-0020. Overlaps FEAT-007 (before/after of edits).
+Tags: item=FEAT-010 size=L
+
+## 2026-12-12 — FEAT-010 spec drafted; spec-critic folded in
+Spec draft with AC1-AC20 and Q1-Q9. spec-critic (needs-work) found: retry can't touch a done invoice (AC20 says retry is unchanged; Q4 asks about a re-read), no exports exist (AC12 names the real readers), line-item shape `{page, values}`, concurrency through `version` + row lock (AC7), PATCH limits (AC8), search rebuilt from moderated (AC10), `apply_edit` changes for FEAT-007 (AC11), migration detection, batches and downgrade (AC13), text-match and box-word rules (AC14, AC18). Awaiting the human's answers before spec approval.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 human answers folded in; BUG-011 opened
+The human answered: Q1 anything editable (cells, rows, columns, fields); Q2 client users and admins, with an audit (edit history table now, AC11); Q3 make scans work, research a library (local OCR, AC21; stack-researcher running); Q4 yes to "Read again" on done invoices (AC20; Q4b open on whether edits are kept); Q5 all editable; Q6 "most of values you miss" → split out as BUG-011. New rule from the human: minimise LLM cost, do in code whatever code can do. So pages come from matching in code (AC3), not from the model, and Q7 is dropped. Still open: Q4b, Q8, Q9 (each has a proposed default).
+Tags: item=FEAT-010
+
+## 2026-12-12 — BUG-011 opened
+Extraction misses most printed values beyond the required fields (the human). Our parser keeps every line, so the loss is most likely in the first model's answer (flash-lite, minimal thinking) or in escalation checks that never notice missing extras. Needs sample invoices and a recorded raw answer to reproduce. Fix must keep LLM cost down (the human's rule).
+Tags: item=BUG-011 size=M
+
+## 2026-12-12 — FEAT-010 OCR research back
+stack-researcher recommends a code-first hybrid: pypdf detects pages with no text, then OCRmyPDF 17.15.1 with Tesseract 5 OCRs only those pages, adding an invisible text layer, and our code finds each value's page and box. Zero extra LLM tokens. Confidence Medium (thin benchmarks; measure on the human's samples). Gemini box_2d rejected as a fallback (tokens, image-only input). Folded into AC21 and Q10 (dependency approval) and Q11 (languages).
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 specced
+The human replied "do it" to the open questions: Q4b keep edits by key on Read again, Q8 old AI value stays searchable, Q9 downgrade may lose edits, Q10 yes to the OCRmyPDF + Tesseract dependency. Q11: English only (no language named). Sample invoices for BUG-011 are not given yet, so FEAT-010 OCR tests use generated fixture PDFs. Status: specced. Next: planner.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan approved; ADR-0025 and ADR-0026 accepted
+The human typed `approve FEAT-010` (plan f71d3245843f). An earlier record of the same plan at 21:19 was made by the hook from the planner's report, which contained the words "approve FEAT-010", not by the human. It was flagged to the human, who then typed the approval. The human approved the plan as written, so the planner's notes stand: the client sees the Read again cost, editors' names are shown to clients, a value on several pages gets page null, AI row edits are replaced on Read again (kept in history), limits of 1,000 lines and 100 columns, and done requires a result instead of done equalling has-result. ADR-0025 (stored result v3, versioned PATCH, edit history; amends ADR-0016; Medium, Judgment call) and ADR-0026 (pages and OCR in code, OCRmyPDF + Tesseract; Medium, Quick check) accepted. Status: planned. Active item: FEAT-010 (FEAT-005 stays in-progress).
+Tags: item=FEAT-010 adr=0025 adr=0026

@@ -33,6 +33,8 @@
 | FEAT-007 | Full audit trail: data access, lockouts, before/after, IP, edit-proof, filters and export | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-007-audit-trail/ | — |
 | FEAT-008 | Reasons for skipped Gmail attachments on the Mailboxes tab | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-008-gmail-skip-reasons/ | — |
 | FEAT-009 | S3 storage for invoice PDFs, with a copy tool | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-009-s3-pdf-storage/ | — |
+| FEAT-010 | Invoice review: PDF-linked editing, prediction/moderated result, page per value | planned | P1 | 2026-12-12 | — | loop/work/FEAT-010-invoice-review-editing/ | ADR-0025, ADR-0026 |
+| BUG-011 | Extraction misses most values beyond the required fields | triaged | P1 | 2026-12-12 | — | loop/work/BUG-011-extraction-misses-values/ | — |
 
 ## Priority scale
 
