@@ -68,7 +68,8 @@ class Invoice(Record):
         CheckConstraint(
             "status IN ('queued', 'checking', 'extracting', 'done', 'failed')", name="status"
         ),
-        CheckConstraint("(status = 'done') = (result IS NOT NULL)", name="done_has_result"),
+        # Done means read; a Read again keeps the result it replaces until it finishes (ADR-0025).
+        CheckConstraint("status <> 'done' OR result IS NOT NULL", name="done_has_result"),
         CheckConstraint(
             "(status = 'failed') = (failure_reason IS NOT NULL)", name="failed_has_reason"
         ),
@@ -119,7 +120,9 @@ class Invoice(Record):
         self.attempt += 1
         self.status = "queued"
         self.queued_at = datetime.now(UTC)
-        self.failure_reason = self.page_count = self.result = self.prompt_id = None
+        # The result stays: a Read again merges the edits into the next one (ADR-0025). An
+        # invoice that never finished has none.
+        self.failure_reason = self.page_count = self.prompt_id = None
         # What earlier reads cost stays: it was billed (BUG-006, ADR-0019).
         self.checking_at = self.extracting_at = self.finished_at = None
 
@@ -141,3 +144,27 @@ class Invoice(Record):
         self.status = "failed"
         self.failure_reason = reason
         self.finished_at = datetime.now(UTC)
+
+
+class InvoiceEdit(Record):
+    """One change to an invoice's result, by a person or by a Read again (ADR-0025).
+
+    Rows are only ever added. `path` is relative to `moderated`, or `prediction` for a Read
+    again; `before` and `after` are the JSON values at that path, null when there was none.
+    """
+
+    __tablename__ = "invoice_edits"
+
+    invoice_id: Mapped[UUID] = mapped_column(ForeignKey("invoices.id"))
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"))
+    actor_kind: Mapped[str]
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    version: Mapped[int]
+    path: Mapped[str]
+    before: Mapped[Any] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    after: Mapped[Any] = mapped_column(JSONB(none_as_null=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("actor_kind IN ('user', 'admin')", name="actor_kind"),
+        Index("ix_invoice_edits_invoice_id_id", "invoice_id", "id"),
+    )

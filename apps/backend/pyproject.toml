@@ -11,6 +11,7 @@ dependencies = [
     "email-validator>=2.4,<3",
     "fastapi>=0.167,<0.168",
     "google-genai>=3.9,<4",
+    "ocrmypdf>=17.15,<18",
     "psycopg[binary]>=3.3,<4",
     "pypdf>=7.3,<8",
     "python-multipart>=0.0.34,<0.1",

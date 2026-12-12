@@ -13,8 +13,19 @@ class FileStorage:
     def path(self, invoice_id: UUID) -> Path:
         return self._root / f"{invoice_id}.pdf"
 
+    def text_copy_path(self, invoice_id: UUID) -> Path:
+        """The copy of a PDF with scanned pages, given a text layer by OCR (ADR-0026)."""
+        return self._root / f"{invoice_id}.ocr.pdf"
+
     def save(self, invoice_id: UUID, source: BinaryIO) -> None:
-        target = self.path(invoice_id)
+        self._write(self.path(invoice_id), source)
+
+    def save_text_copy(self, invoice_id: UUID, path: Path) -> None:
+        """Keeps the OCR'd copy made at `path`; the upload is never overwritten (ADR-0019)."""
+        with path.open("rb") as source:
+            self._write(self.text_copy_path(invoice_id), source)
+
+    def _write(self, target: Path, source: BinaryIO) -> None:
         unfinished = target.with_suffix(".part")
         with unfinished.open("wb") as file:
             while block := source.read(1024 * 1024):

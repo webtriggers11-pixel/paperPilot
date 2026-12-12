@@ -23,6 +23,7 @@ from app.models import AuditEvent, Invoice, Mailbox, Organization, SeenMessage
 from app.modules.invoices.extraction import GeminiExtractor
 from app.modules.invoices.intake import MAX_FILE_SIZE, QUEUE_FAILED
 from app.modules.invoices.processing import Processor
+from app.modules.invoices.stored import read_stored
 from app.modules.mailboxes import gmail
 from app.modules.mailboxes.importer import (
     DAILY_LIMIT,
@@ -48,7 +49,7 @@ from tests.modules.google_fake import (
     make_google,
     make_mailbox,
 )
-from tests.modules.test_invoices import EXTRACTION, FakeGemini, Queue, pdf
+from tests.modules.test_invoices import SIDES, FakeGemini, Queue, pdf
 
 BOX = "invoices@gmail.com"
 INTERVAL = timedelta(seconds=120)
@@ -201,7 +202,11 @@ def test_a_pdf_goes_from_gmail_through_the_upload_path_to_a_result(
     queue.run_all()
 
     [invoice] = invoices(db)
-    assert (invoice.status, invoice.result, invoice.page_count) == ("done", EXTRACTION, 2)
+    assert (invoice.status, invoice.page_count) == ("done", 2)
+    # Read as the third shape, whichever shape the worker stored (ADR-0025).
+    result = read_stored(invoice.result, invoice)
+    assert (result.model_dump(mode="json")["prediction"], result.moderated.model_dump()) == SIDES
+    assert (result.metadata.source, result.metadata.page_count) == ("email", 2)
     assert invoice.file_name == "Invoice 7.pdf"
     assert (invoice.mailbox_id, invoice.uploaded_by) == (mailbox.id, admin.user_id)
     assert invoice.source == "email"

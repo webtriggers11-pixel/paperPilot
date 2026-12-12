@@ -70,6 +70,26 @@ EXTRACTION = {
         {"description": "Paper\nA4, 75 GSM", "hsn_code": "4802", "quantity": "2", "amount": "10.00"}
     ],
 }
+# How the API answers EXTRACTION (ADR-0025): the AI's reading, and the reviewed copy nobody has
+# reviewed yet. A blank PDF has no text, so no value is found on a page.
+PREDICTION = {
+    "fields": [{**field, "page": None} for field in EXTRACTION["fields"]],
+    "line_item_columns": EXTRACTION["line_item_columns"],
+    "line_items": [{"page": None, "values": line} for line in EXTRACTION["line_items"]],
+}
+UNREVIEWED = {"is_edited": False, "source": "ai"}
+MODERATED = {
+    "fields": [
+        {**field, "box": None, "is_editable": True, **UNREVIEWED} for field in PREDICTION["fields"]
+    ],
+    "line_item_columns": [{**column, **UNREVIEWED} for column in PREDICTION["line_item_columns"]],
+    "line_items": [{**line, **UNREVIEWED} for line in PREDICTION["line_items"]],
+}
+SIDES = (PREDICTION, MODERATED)
+
+
+def sides(result: dict) -> tuple[dict, dict]:
+    return result["prediction"], result["moderated"]
 
 
 def pdf(pages: int = 1, password: str | None = None) -> bytes:
@@ -209,7 +229,7 @@ def test_required_fields_are_always_in_the_result(
 
     invoice = uploaded(client)
     queue.run_all()
-    result = get(client, invoice)["result"]
+    result = get(client, invoice)["result"]["prediction"]
 
     # Not printed: null. Printed: the value, under the organization's label. Then the rest.
     assert [(f["key"], f["label"], f["value"]) for f in result["fields"]] == [
@@ -227,7 +247,7 @@ def test_required_fields_are_always_in_the_result(
         ("discount", "Discount"),
         ("pack_size", "Pack size"),
     ]
-    assert result["line_items"] == [
+    assert [line["values"] for line in result["line_items"]] == [
         {**EXTRACTION["line_items"][0], "discount": None, "pack_size": None}
     ]
 
@@ -263,7 +283,7 @@ def test_an_invoice_from_upload_to_result(
 
     queue.run_all()
     done = get(client, invoice)
-    assert (done["status"], done["result"]) == ("done", EXTRACTION)
+    assert (done["status"], sides(done["result"])) == ("done", SIDES)
     assert (done["prompt_version"], done["model"]) == (2, "gemini-4-hydrogen")
     times = [done[f] for f in ("created_at", "checking_at", "extracting_at", "finished_at")]
     assert times == sorted(times)
@@ -555,7 +575,7 @@ def test_an_admin_can_open_any_invoice_and_its_pdf(
 
     sign_in(client, "admin", admin)
     seen = client.get(admin_url).json()
-    assert (seen["status"], seen["result"]) == ("done", EXTRACTION)
+    assert (seen["status"], sides(seen["result"])) == ("done", SIDES)
     assert seen["organization"]["id"] == str(member.organization_id)
     assert seen["uploaded_by"] and (seen["input_tokens"], seen["output_tokens"]) == (100, 42)
     assert client.get(f"{admin_url}/file").content == content
@@ -594,7 +614,7 @@ def test_the_answer_is_plain_text_and_old_results_still_open(
 ) -> None:
     invoice = uploaded(client)
     queue.run_all()
-    assert get(client, invoice)["result"] == EXTRACTION
+    assert sides(get(client, invoice)["result"]) == SIDES
 
     body = json.loads(gemini.requests[0].content)
     assert "response_format" not in body  # no JSON from the model: it costs output tokens
@@ -609,14 +629,57 @@ def test_the_answer_is_plain_text_and_old_results_still_open(
         .values(result={"fields": [], "line_items": [old]})
     )
     db.commit()
-    result = get(client, invoice)["result"]
-    assert result["line_items"] == [old]
+    seen = get(client, invoice)
+    result = seen["result"]["moderated"]
+    assert [line["values"] for line in result["line_items"]] == [old]
     assert [c["label"] for c in result["line_item_columns"]] == [
         "Description",
         "Quantity",
         "Unit price",
         "Amount",
     ]
+
+    # An old shape is answered in the current one (AC12): the AI's reading and the reviewed
+    # copy are both the old result, with no pages, and the metadata comes from the row.
+    two_fields = {
+        "fields": [
+            {"key": "invoice_number", "label": "Invoice no.", "value": "7", "confidence": 41},
+            {"key": "supplier_name", "label": "Supplier", "value": "Kaveri", "confidence": 98},
+        ],
+        "line_items": [old],
+    }
+    for field in two_fields["fields"]:
+        field["reason"] = ""
+    db.execute(update(Invoice).where(Invoice.id == UUID(invoice["id"])).values(result=two_fields))
+    db.commit()
+    seen = get(client, invoice)
+    result = seen["result"]
+    prediction, moderated = sides(result)
+    assert [(f["value"], f["page"], f["check"]) for f in prediction["fields"]] == [
+        ("7", None, True),  # a confidence below 70 is a doubt
+        ("Kaveri", None, False),
+    ]
+    assert [line["page"] for line in prediction["line_items"]] == [None]
+    assert moderated["fields"] == [
+        {**f, "box": None, "is_editable": True, **UNREVIEWED} for f in prediction["fields"]
+    ]
+    assert moderated["line_items"] == [{**line, **UNREVIEWED} for line in prediction["line_items"]]
+    assert result["version"] == 1
+    assert result["metadata"] == {
+        "file_name": "a.pdf",
+        "file_size": seen["file_size"],
+        "page_count": 1,
+        "source": "upload",
+        "uploaded_at": seen["created_at"],
+        "extracted_at": seen["finished_at"],
+        "model": seen["model"],
+        "prompt_id": result["metadata"]["prompt_id"],
+        "edited_by": None,
+        "edited_by_name": None,
+        "edited_at": None,
+    }
+    row = db.get(Invoice, UUID(invoice["id"]))
+    assert result["metadata"]["prompt_id"] == str(row.prompt_id)
 
 
 def test_the_pdf_can_be_downloaded(client: TestClient, member: Account, queue: Queue) -> None:
@@ -628,6 +691,37 @@ def test_the_pdf_can_be_downloaded(client: TestClient, member: Account, queue: Q
     assert response.content == content
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"].startswith("inline")
+
+
+def test_the_copy_with_a_text_layer_is_shown_when_there_is_one(
+    client: TestClient, member: Account, admin: Account, queue: Queue, tmp_path: Path
+) -> None:
+    content = pdf()
+    invoice = uploaded(client, content)
+    storage = FileStorage(tmp_path)
+    made = tmp_path / "made-by-ocr.pdf"
+    made.write_bytes(copy := pdf(pages=2))
+    storage.save_text_copy(UUID(invoice["id"]), made)
+
+    # The OCR'd copy sits beside the upload, which is never overwritten (ADR-0019, ADR-0026).
+    assert storage.text_copy_path(UUID(invoice["id"])).name == f"{invoice['id']}.ocr.pdf"
+    assert storage.path(UUID(invoice["id"])).read_bytes() == content
+    assert not list(tmp_path.glob("*.part"))
+    assert client.get(f"{INVOICES}/{invoice['id']}/file").content == copy
+    sign_in(boss := new_browser(client), "admin", admin)
+    assert boss.get(f"/api/v1/admin/invoices/{invoice['id']}/file").content == copy
+
+
+def test_a_client_sees_what_the_reads_cost_so_far(
+    client: TestClient, member: Account, queue: Queue
+) -> None:
+    invoice = uploaded(client)
+    assert invoice["cost_usd"] is None
+    queue.run_all()
+
+    # Shown before a Read again (FEAT-010 plan, note 10).
+    seen = get(client, invoice)
+    assert seen["cost_usd"] == pytest.approx((100 * 1.50 + 42 * 7.50) / 1_000_000)
 
 
 def test_lists_and_summaries(
@@ -902,7 +996,7 @@ def test_a_reading_with_nothing_to_doubt_costs_one_cheap_read(
     client: TestClient, member: Account, admin: Account, two_models: Queue, gemini: FakeGemini
 ) -> None:
     seen = read(client, admin, two_models)
-    assert (seen["status"], seen["result"]) == ("done", EXTRACTION)
+    assert (seen["status"], sides(seen["result"])) == ("done", SIDES)
     assert models(gemini) == [FIRST]
     body = json.loads(gemini.requests[0].content)
     assert body["generation_config"] == {"thinking_level": "minimal"}
@@ -930,7 +1024,7 @@ def test_a_doubtful_or_failed_reading_is_read_again_by_the_careful_model(
 ) -> None:
     gemini.answers = [first, FakeGemini.completed(ANSWER)]
     seen = read(client, admin, two_models)
-    assert (seen["status"], seen["result"]) == ("done", EXTRACTION)
+    assert (seen["status"], sides(seen["result"])) == ("done", SIDES)
     assert models(gemini) == [FIRST, "gemini-4-hydrogen"]
     # Both answers were billed, each at its model's prices.
     assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
@@ -943,7 +1037,7 @@ def test_when_the_careful_model_fails_the_first_reading_is_kept_and_marked(
     gemini.answers = [FakeGemini.completed(DOUBTED), httpx2.Response(500, json={"error": {}})]
     seen = read(client, admin, two_models)
     assert seen["status"] == "done"
-    [number] = seen["result"]["fields"]
+    [number] = seen["result"]["moderated"]["fields"]
     assert (number["value"], number["check"]) == ("INV-l", True)
     assert number["reason"] == "The last character is faint."
     assert seen["cost_usd"] == pytest.approx(CHEAP)
