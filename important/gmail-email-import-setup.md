@@ -102,7 +102,7 @@ MAILBOX_DAILY_LIMIT=500      # PDFs imported per organization per day
 MAILBOX_SINCE_DAYS=30        # how far back a mailbox's start date may be set
 ```
 
-`MAILBOX_SINCE_DAYS` also sets how far each check looks back from the newest email already imported. An older email that only starts matching later (a label added afterwards, or moved out of spam) is therefore not imported.
+`MAILBOX_SINCE_DAYS` also sets how far each check looks back from the newest email already checked. An older email that only starts matching later (a label added afterwards, or moved out of spam) is therefore not imported.
 
 ### Step 8: Restart PaperPilot
 
