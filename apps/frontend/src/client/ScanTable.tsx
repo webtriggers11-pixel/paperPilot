@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, ExternalLink, SquareDashedMousePointer, ZoomIn, ZoomOut } from 'lucide-react'
-import { type MouseEvent, type PointerEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useViewTransitionState } from 'react-router'
 import { fileUrl, getFile } from '../api/client'
 import type { Box, Invoice, ModeratedField } from '../api/types'
@@ -38,6 +38,8 @@ type Review = {
   fields?: ModeratedField[]
   /** The key of the field whose box stands out. */
   selected?: string | null
+  /** A field chosen in the right panel: zoom in to its box and centre it. A new `at` focuses again. */
+  focus?: { box: Box | null; at: number } | null
   onBoxClick?: (key: string, box: HTMLElement) => void
   /** Dragging on the page draws a box for a new value; zooming by dragging is off meanwhile. */
   addMode?: boolean
@@ -85,6 +87,14 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
   const zoom = useZoom()
   const width = Math.floor(fit * zoom.level)
   const height = Math.round(width * ratio)
+  // Only a new choice moves the view: zooming or panning afterwards is the reader's.
+  const focused = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    const focus = review.focus
+    if (!focus || focus.at === focused.current) return
+    focused.current = focus.at
+    if (focus.box && reviewing) zoom.focus(focus.box, paper)
+  })
 
   const blank = <BlankInvoice className="h-full" />
   const unreadable = (
@@ -282,11 +292,30 @@ function PageButton({ label, ...rest }: { label: string } & React.ComponentProps
 }
 
 /** Zoom about the middle of the view; drag the page to move around it. */
+/** The zoom step a chosen field is shown at, at least: its value is readable there. */
+const FOCUS_STEP = 2
+
 function useZoom() {
   const [step, setStep] = useState(0)
   const scroller = useRef<HTMLDivElement>(null)
   // The share of the page at the middle of the view, kept while the size changes.
   const centre = useRef<[number, number] | null>(null)
+  // A box to centre once the page has its size at the new zoom.
+  const target = useRef<{ box: Box; paper: RefObject<HTMLDivElement | null> } | null>(null)
+  const show = () => {
+    const element = scroller.current
+    const sheet = target.current?.paper.current
+    const box = target.current?.box
+    target.current = null
+    if (!element || !sheet || !box) return
+    const view = element.getBoundingClientRect()
+    const page = sheet.getBoundingClientRect()
+    // Where the box's middle is inside the scrolled content.
+    const x = page.left - view.left + element.scrollLeft + (box.x + box.w / 2) * page.width
+    const y = page.top - view.top + element.scrollTop + (box.y + box.h / 2) * page.height
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    element.scrollTo({ left: x - element.clientWidth / 2, top: y - element.clientHeight / 2, behavior: still ? 'auto' : 'smooth' })
+  }
   const dragging = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
 
   const go = (next: number) => {
@@ -307,10 +336,19 @@ function useZoom() {
     element.scrollTop = y * element.scrollHeight - element.clientHeight / 2
     centre.current = null
   }, [step])
+  // After a zoom for a chosen field, the page has its new size here: centre the box.
+  useLayoutEffect(() => {
+    if (target.current) show()
+  })
 
   return {
     level: ZOOMS[step],
     scroller,
+    focus: (box: Box, paper: RefObject<HTMLDivElement | null>) => {
+      target.current = { box, paper }
+      if (step < FOCUS_STEP) setStep(FOCUS_STEP)
+      else show()
+    },
     in: () => go(step + 1),
     out: () => go(step - 1),
     reset: () => go(0),

@@ -167,12 +167,16 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
     setTarget(null)
     review.setAdding(false)
   }
+  // A field chosen in the right panel: the PDF zooms to its box and centres it (AC23). `at` counts the
+  // choices, so choosing the same field again focuses it again.
+  const [focus, setFocus] = useState<{ box: Box | null; at: number } | null>(null)
   const select = (key: string) => {
     // A value on no known page has nothing to show on the PDF.
     const page = fields.find((field) => field.key === key)?.page
     if (page === null || page === undefined) return
     review.setPage(page)
     review.setSelected(key)
+    setFocus((last) => ({ box: boxes?.[key] ?? null, at: (last?.at ?? 0) + 1 }))
   }
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
@@ -187,6 +191,7 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
           onText={review.setRuns}
           fields={fields}
           selected={review.selected}
+          focus={focus}
           addMode={review.adding}
           onAddMode={review.setAdding}
           onBoxClick={(key, element) => {

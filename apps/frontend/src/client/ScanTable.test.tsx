@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useEffect, useRef, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import type { Invoice, ModeratedField } from '../api/types'
+import type { Box, Invoice, ModeratedField } from '../api/types'
 import { invoice as queued, stubApi } from '../test/app'
 import type { Run } from './findValue'
 import { ScanTable } from './ScanTable'
@@ -141,4 +141,85 @@ test('AC18: in add mode a drag on the page draws a box instead of moving the pag
     { x: expect.closeTo(0.1), y: expect.closeTo(0.0875), w: expect.closeTo(0.45), h: expect.closeTo(0.0375) },
     expect.any(HTMLElement),
   )
+})
+
+/** A field chosen in the right panel, stood in for by buttons: one with a box, one without. */
+function Choosing() {
+  const paper = useRef<HTMLDivElement>(null)
+  const [focus, setFocus] = useState<{ box: Box | null; at: number } | null>(null)
+  const choose = (box: Box | null) => setFocus((last) => ({ box, at: (last?.at ?? 0) + 1 }))
+  return (
+    <>
+      <button type="button" onClick={() => choose(BOX)}>Choose the total</button>
+      <button type="button" onClick={() => choose(null)}>Choose a field with no box</button>
+      <ScanTable
+        invoice={done}
+        paper={paper}
+        revealing={false}
+        fields={FIELDS}
+        selected="total"
+        focus={focus}
+      />
+    </>
+  )
+}
+const BOX: Box = { x: 0.6, y: 0.1, w: 0.2, h: 0.02 }
+
+function showChoosing() {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
+  // The page fills a 1000 x 1414 area at the view's top left corner, scrolled to its start.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    left: 0, top: 0, width: 1000, height: 1414, right: 1000, bottom: 1414, x: 0, y: 0, toJSON: () => ({}),
+  } as DOMRect)
+  const scrollTo = vi.fn()
+  HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
+  stubApi({ 'GET /client/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }) })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createMemoryRouter([{ path: '/', element: <Choosing /> }])
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return scrollTo
+}
+
+test('AC23: choosing a field zooms in to a readable size and centres its box', async () => {
+  const scrollTo = showChoosing()
+  await screen.findByRole('button', { name: 'Total: 1200' })
+  expect(screen.getByText('100%')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Choose the total' }))
+  expect(await screen.findByText('200%')).toBeInTheDocument()
+  // The box's middle (700, 155.54) is put at the middle of the 600 x 800 view.
+  expect(scrollTo).toHaveBeenLastCalledWith({ left: 400, top: expect.closeTo(155.54 - 400, 1), behavior: 'smooth' })
+
+  // Choosing it again focuses it again, without zooming further.
+  fireEvent.click(screen.getByRole('button', { name: 'Choose the total' }))
+  expect(scrollTo).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('200%')).toBeInTheDocument()
+})
+
+test('AC23: a field with no box leaves the zoom and the view alone', async () => {
+  const scrollTo = showChoosing()
+  await screen.findByRole('button', { name: 'Total: 1200' })
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a field with no box' }))
+  expect(screen.getByText('100%')).toBeInTheDocument()
+  expect(scrollTo).not.toHaveBeenCalled()
+})
+
+test('AC23: with reduced motion the view jumps to the box instead of gliding', async () => {
+  const matchMedia = vi.fn().mockReturnValue({ matches: true })
+  vi.stubGlobal('matchMedia', matchMedia)
+  try {
+    const scrollTo = showChoosing()
+    await screen.findByRole('button', { name: 'Total: 1200' })
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the total' }))
+    await screen.findByText('200%')
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'auto' }))
+    expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

@@ -440,7 +440,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC16
 
-- [ ] T12: Choosing a field zooms to it and centres its box (AC23), on digital and scanned PDFs.
+- [x] T12: Choosing a field zooms to it and centres its box (AC23), on digital and scanned PDFs.
   - `ScanTable.tsx`: `useZoom().focus(box)` and the `focusBox` prop (plan, Task T12).
   - `InvoicePage.tsx`: the field choice sets the page, the selection and `focusBox`.
   - Tests:

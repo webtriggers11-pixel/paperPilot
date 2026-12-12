@@ -670,3 +670,13 @@ Tags: item=FEAT-010
 ## 2026-12-12 — FEAT-010 T11 done: no crash on a second field click
 The test in Highlights.test.tsx stubs scrollIntoView to return a Promise. It failed before the fix (the second selection threw AggregateError, from React's destroy-is-not-a-function) and passes after it: a block-body effect in Highlights.tsx. Written under the approval of plan 6fd9aaf7a1aa, before T12 changed the plan. Searched src/ for other expression-body effects: Plane.tsx and PaperScene.tsx:92 return clean-up functions (fine); PaperScene.tsx:130 returns invalidate() (void today, older code outside FEAT-010, left as is). Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 182). Lesson candidate: an effect never uses an expression body; a lint rule could enforce it.
 Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan with T12 approved
+The human typed `approve FEAT-010` (plan 1d4ce8cb94af): AC22/T10, AC23/T12, T11. Next: T12, then T10, then T9.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T12 built: choosing a field zooms to its box and centres it
+ScanTable has a `focus` prop and `useZoom().focus(box, paper)`: zoom to step 2 at least, then after layout scrollTo the box centre (smooth unless reduced motion). InvoicePage sends the same box the highlights use. Tests: 3 in ScanTable.test.tsx (zoom and centre with computed offsets, refocus, no box, reduced motion) and AC23 checks added to the AC16 page test. Live on the mock: choosing VAT gave 200% and the VAT box in view, with no console errors. Found live: "Total due: GBP 19,350.00" is not found on the page, because currency codes (GBP, INR, USD, Rs) are not stripped. AC22 wrongly said amounts need nothing new. Put to the human as a change to T10 before T10 starts. Full verify is running.
+Tags: item=FEAT-010
+Verify after T12: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 185).
+Tags: V1:pass attempts=1 item=FEAT-010

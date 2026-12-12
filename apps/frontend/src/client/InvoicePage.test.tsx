@@ -401,9 +401,14 @@ test('AC16: a field on page 2 turns the PDF to page 2 and selects its box; a fie
   await waitFor(() => expect(document.getElementById('field-total')).toHaveTextContent('Page 2'))
   expect(document.getElementById('field-notes')).toHaveTextContent('Not found on the page')
 
+  const scrollTo = vi.fn()
+  HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
   fireEvent.click(fields.getByText('Total'))
   expect(await screen.findByText('Page 2 of the PDF')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Total: 1,200.00' })).toHaveAttribute('aria-current', 'true')
+  // AC23: zoomed in to a readable size, and the view moved to the box.
+  expect(screen.getByText('200%')).toBeInTheDocument()
+  expect(scrollTo).toHaveBeenCalledTimes(1)
 
   fireEvent.click(fields.getByText('Notes'))
   await later(1)
