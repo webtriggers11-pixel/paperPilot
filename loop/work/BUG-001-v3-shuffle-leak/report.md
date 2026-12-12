@@ -27,6 +27,6 @@ Each one expected `shuffle=off` from a test project.
 
 ## Root cause and fix
 
-`sh()` in `test_hooks.py` passed the whole outer environment to the small test projects. v3.sh's second pass sets `VERIFY_SHUFFLE=1`, so their own verify runs shuffled. `sh()` now leaves `VERIFY_SHUFFLE` out unless a test sets it itself. The human agreed to the change of this protected file on 2026-12-12 ("yes").
+`sh()` in `test_hooks.py` passed the whole outer environment to the small test projects. v3.sh's second pass sets `VERIFY_SHUFFLE=1`, so their own verify runs shuffled. `sh()` now leaves `VERIFY_SHUFFLE` out unless a test or v3.sh sets it itself. The human agreed to the change of this protected file on 2026-12-12 ("yes").
 
 After the change, the same command gives `HOOKS: PASS failures=0`, and so does the unshuffled run. The red shuffled run is the regression test: v3.sh runs it on every close.

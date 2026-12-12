@@ -522,3 +522,8 @@ Tags: size=M item=FEAT-006
 Tags: size=L item=FEAT-007
 Tags: size=S item=FEAT-008
 Tags: size=L item=FEAT-009
+
+## 2026-12-12 — BUG-001 V2: approve
+Reviewer: VERIFY: PASS steps=9 mode=full shuffle=off (342 backend, 100 frontend); shuffled hooks HOOKS: PASS failures=0. Regression guard proven: the pre-fix file under VERIFY_SHUFFLE=1 gives HOOKS: FAIL failures=3 (the three reported tests). Nit fixed in report.md. V3 on 9dda9b9: V3: PASS sha=9dda9b9 counts=0 test,100 passed,15 passed,342 passed.
+TAGS: V2:approve cats=convention regression-guard:proven
+Tags: V2:approve item=BUG-001
