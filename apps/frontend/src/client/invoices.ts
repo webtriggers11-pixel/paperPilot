@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { upload } from '../api/client'
 import { messageFor } from '../api/messages'
-import { usePaged } from '../api/paged'
+import { useCursorPaged } from '../api/paged'
 import type { Invoice, InvoiceStatus, InvoiceSummary } from '../api/types'
 
 export const INVOICES = '/client/invoices'
@@ -16,8 +16,8 @@ export const fieldId = (key: string) => `field-${key}`
 
 export const isFinished = (status: InvoiceStatus) => status === 'done' || status === 'failed'
 
-export function useInvoices(status = '') {
-  return usePaged<InvoiceSummary>(INVOICES, { status }, (items) =>
+export function useInvoices(status = '', filters: Record<string, string> = {}) {
+  return useCursorPaged<InvoiceSummary>(INVOICES, { status, ...filters }, (items) =>
     items.some((item) => !isFinished(item.status)) ? 3000 : false,
   )
 }

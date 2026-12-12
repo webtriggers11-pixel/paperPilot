@@ -1,6 +1,6 @@
 import { Activity, Building2, FileText, KeyRound, type LucideIcon, PenLine, UserRound } from 'lucide-react'
 import { useSearchParams } from 'react-router'
-import { usePaged } from '../api/paged'
+import { useCursorPaged } from '../api/paged'
 import type { AuditEvent } from '../api/types'
 import { OrganizationPicker } from './OrganizationPicker'
 import { dayOf, fullTime } from '../ui/format'
@@ -36,7 +36,7 @@ export function ActivityPage() {
   useTitle('Activity')
   const [search, setSearch] = useSearchParams()
   const organizationId = search.get('organization') ?? ''
-  const events = usePaged<AuditEvent>('/admin/audit-events', { organization_id: organizationId })
+  const events = useCursorPaged<AuditEvent>('/admin/audit-events', { organization_id: organizationId })
   const days = new Map<string, AuditEvent[]>()
   for (const event of events.items ?? []) days.set(dayOf(event.at), [...(days.get(dayOf(event.at)) ?? []), event])
 

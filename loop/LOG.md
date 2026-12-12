@@ -243,3 +243,7 @@ Tags: item=CHORE-002 task=T2
 ## 2026-12-12 — FEAT-002 T8 done: cursor paging, capped counts, status indexes, invoice search
 Invoices (client and admin) and activity page by `before=<last id>`; only the first page is counted, up to 10,000. Migration 0004 adds pg_trgm, `search_text` (file name plus every value read, back-filled) and the status indexes; applied to the running database, and `EXPLAIN` shows the status filter and the search using their indexes. Search matches every word anywhere; dates need a time zone. ADR-0017. The list response shape changed, so the frontend moves in FEAT-003 T11.
 Tags: item=FEAT-002 task=T8 V1:pass attempts=3 decision=ADR-0017
+
+## 2026-12-12 — FEAT-003 T11 done: invoice search and date range; lists page by cursor
+Client and admin invoice lists get a search box (every word, any value read or the file name) and an upload-date range in the user's own days; the client list keeps them in the address. Invoices and activity use `useCursorPaged` ("20 of 10,000+ shown" when the count stops). The mock API and the API contract follow the new shape. Checked on the real stack: "kaveri 0912" finds the three sample invoices and not the handwritten note; the Activity picker finds Northwind by "north"; no console errors, no page overflow.
+Tags: item=FEAT-003 task=T11 V1:pass attempts=3

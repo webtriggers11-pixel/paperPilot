@@ -107,19 +107,22 @@ test('a cancelled upload is not an error', async () => {
   expect(within(table).queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('the list filters by status and loads more', async () => {
+test('the list filters by status and loads more by cursor', async () => {
   const { to } = stubApi(
     homeApi({
       'GET /client/invoices': ({ search }: { search: URLSearchParams }) => {
-        const offset = Number(search.get('offset'))
-        const count = offset ? 1 : 20
-        const items = Array.from({ length: count }, (_, index) => ({
+        const later = search.has('before')
+        const start = later ? 20 : 0
+        const items = Array.from({ length: later ? 1 : 20 }, (_, index) => ({
           ...invoice,
           status: 'done',
-          id: `i-${offset + index}`,
-          file_name: `${search.get('status') ?? 'any'}-${offset + index}.pdf`,
+          id: `i-${start + index}`,
+          file_name: `${search.get('status') ?? 'any'}-${start + index}.pdf`,
         }))
-        return { items, total: 21 }
+        // Only the first page is counted, and only up to a limit.
+        return later
+          ? { items, next: null, total: null, total_is_limited: false }
+          : { items, next: 'i-19', total: 10_000, total_is_limited: true }
       },
     }),
   )
@@ -129,11 +132,47 @@ test('the list filters by status and loads more', async () => {
   fireEvent.click(screen.getByRole('radio', { name: 'Ready' }))
   expect(await screen.findByText('done-0.pdf')).toBeInTheDocument()
   expect(app.address()).toBe('/invoices?status=done')
+  expect(screen.getByText('20 of 10,000+ shown')).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
   expect(await screen.findByText('done-20.pdf')).toBeInTheDocument()
-  expect(to('GET', '/client/invoices').at(-1)!.search.toString()).toBe('status=done&limit=20&offset=20')
+  expect(to('GET', '/client/invoices').at(-1)!.search.toString()).toBe('status=done&limit=20&before=i-19')
   expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+})
+
+test('the list searches what invoices say and the days they were uploaded', async () => {
+  const { to } = stubApi(
+    homeApi({
+      'GET /client/invoices': ({ search }: { search: URLSearchParams }) => ({
+        items: search.get('search') === 'nothing' ? [] : [{ ...invoice, status: 'done' }],
+        next: null,
+        total: 1,
+        total_is_limited: false,
+      }),
+    }),
+  )
+  const app = openApp('/invoices?status=done')
+  await screen.findByRole('radio', { name: 'Ready' })
+
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: ' kaveri 0912 ' } })
+  await waitFor(() => expect(to('GET', '/client/invoices').at(-1)!.search.get('search')).toBe('kaveri 0912'), { timeout: 2000 })
+  expect(app.address()).toContain('status=done')
+
+  fireEvent.change(screen.getByLabelText('Uploaded from'), { target: { value: '2026-03-10' } })
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-03-10' } })
+  await waitFor(() => expect(to('GET', '/client/invoices').at(-1)!.search.has('uploaded_before')).toBe(true))
+  const sent = to('GET', '/client/invoices').at(-1)!.search
+  // The user's own day, from local midnight to the next one.
+  expect(new Date(sent.get('uploaded_after')!).getTime()).toBe(new Date('2026-03-10T00:00').getTime())
+  expect(new Date(sent.get('uploaded_before')!).getTime()).toBe(new Date('2026-03-11T00:00').getTime())
+  expect(app.address()).toContain('from=2026-03-10')
+
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'nothing' } })
+  expect(await screen.findByText(/No invoice matches this search/, {}, { timeout: 2000 })).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  await waitFor(() => expect(app.address()).toBe('/invoices?status=done'))
+  expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('')
 })
 
 test('an expired session on any request returns to the client sign-in and forgets the data', async () => {

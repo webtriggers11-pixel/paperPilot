@@ -5,6 +5,11 @@ Errors: RFC 9457 `Problem` (see `apps/frontend/src/api/client.ts`). Times: ISO 8
 
 ```ts
 type Page<T> = { items: T[]; total: number }          // query: ?limit=20 (max 100) &offset=0
+// Lists that grow without limit (ADR-0017). Query: ?limit=20 (max 100) &before=<next of the page before>.
+// Newest first; only the first page is counted, up to 10,000 (total_is_limited = "more than total").
+type CursorPage<T> = { items: T[]; next: string | null; total: number | null; total_is_limited: boolean }
+// Invoice lists also take ?search= (every word must appear in the file name or a value read, max 200 chars)
+// &uploaded_after= &uploaded_before= (ISO 8601 with a time zone; after is inclusive, before exclusive).
 
 type AdminUser  = { id: string; email: string; full_name: string }
 type ClientUser = { id: string; email: string; full_name: string
@@ -47,11 +52,11 @@ type AdminInvoice = InvoiceSummary & { organization: { id: string; name: string 
 | `PATCH /admin/users/{id}` | `{is_active}` | 200 User |
 | `GET /admin/organizations/{id}/prompts` | | 200 Page\<Prompt>, newest first |
 | `POST /admin/organizations/{id}/prompts` | `{body}` (1 to 20000 characters) | 201 Prompt |
-| `GET /admin/audit-events` | `?organization_id=` | 200 Page\<AuditEvent>, newest first |
-| `GET /admin/invoices` | `?organization_id=&status=` | 200 Page\<AdminInvoice> |
+| `GET /admin/audit-events` | `?organization_id=&before=` | 200 CursorPage\<AuditEvent>, newest first |
+| `GET /admin/invoices` | `?organization_id=&status=&search=&uploaded_after=&uploaded_before=&before=` | 200 CursorPage\<AdminInvoice> |
 | `GET /admin/summary` | | 200 `{organizations, users, invoices, done, failed, in_progress}` (numbers) and `days` |
 | `POST /client/invoices` | multipart, field `file` | 202 Invoice |
-| `GET /client/invoices` | `?status=` | 200 Page\<InvoiceSummary>, newest first |
+| `GET /client/invoices` | `?status=&search=&uploaded_after=&uploaded_before=&before=` | 200 CursorPage\<InvoiceSummary>, newest first |
 | `GET /client/invoices/{id}` | | 200 Invoice |
 | `GET /client/invoices/{id}/file` | | 200 `application/pdf` |
 | `POST /client/invoices/{id}/retry` | none | 202 Invoice |

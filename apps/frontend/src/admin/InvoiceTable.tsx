@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { usePaged } from '../api/paged'
+import { useCursorPaged } from '../api/paged'
 import type { AdminInvoice } from '../api/types'
 import { FilterPills } from '../ui/FilterPills'
+import { isSearching, NOTHING, searchFilters } from '../ui/finding'
+import { ListSearch } from '../ui/ListSearch'
 import { Monogram } from '../ui/Monogram'
 import { MoreButton } from '../ui/MoreButton'
 import { Status } from '../ui/Status'
@@ -27,12 +29,18 @@ const tokens = ({ input_tokens, output_tokens }: AdminInvoice) =>
 /** Invoices of one organization, or of all when none is given. */
 export function InvoiceTable({ organizationId = '' }: { organizationId?: string }) {
   const [status, setStatus] = useState('')
-  const invoices = usePaged<AdminInvoice>('/admin/invoices', { organization_id: organizationId, status }, (items) =>
-    items.some((item) => item.status !== 'done' && item.status !== 'failed') ? 5000 : false,
+  const [finding, setFinding] = useState(NOTHING)
+  const invoices = useCursorPaged<AdminInvoice>(
+    '/admin/invoices',
+    { organization_id: organizationId, status, ...searchFilters(finding) },
+    (items) => (items.some((item) => item.status !== 'done' && item.status !== 'failed') ? 5000 : false),
   )
   return (
     <>
-      <FilterPills label="Show" options={FILTERS} value={status} onChange={setStatus} />
+      <ListSearch value={finding} onChange={setFinding} placeholder="Supplier, invoice number, file name..." />
+      <div className="mt-4">
+        <FilterPills label="Show" options={FILTERS} value={status} onChange={setStatus} />
+      </div>
       <div className="mt-5">
         {invoices.items?.length ? (
           <>
@@ -88,7 +96,9 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
             <MoreButton list={invoices} />
           </>
         ) : invoices.items ? (
-          <p className="py-12 text-slate">{status ? 'No invoice has this status.' : 'No invoices yet.'}</p>
+          <p className="py-12 text-slate">
+            {isSearching(finding) ? 'No invoice matches this search.' : status ? 'No invoice has this status.' : 'No invoices yet.'}
+          </p>
         ) : invoices.isError ? (
           <LoadError error={invoices.error} onRetry={() => void invoices.refetch()} />
         ) : (

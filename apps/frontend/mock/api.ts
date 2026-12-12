@@ -217,9 +217,29 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   const body = request.headers['content-type']?.startsWith('application/json') ? JSON.parse(raw.toString()) : {}
   const cookies = request.headers.cookie ?? ''
   const signedIn = (portal: string) => new RegExp(`mock_${portal}=([^;]+)`).exec(cookies)?.[1]
+  const limit = Number(url.searchParams.get('limit') ?? 20)
   const paged = <T>(list: T[]) => {
     const offset = Number(url.searchParams.get('offset') ?? 0)
-    return { items: list.slice(offset, offset + Number(url.searchParams.get('limit') ?? 20)), total: list.length }
+    return { items: list.slice(offset, offset + limit), total: list.length }
+  }
+  // Like the API: newest first, the next page after the last id seen, only the first page counted.
+  const cursorPaged = <T extends { id: string }>(list: T[]) => {
+    const before = url.searchParams.get('before')
+    const start = before ? list.findIndex(({ id }) => id === before) + 1 : 0
+    const items = list.slice(start, start + limit)
+    const more = start + limit < list.length
+    return { items, next: more ? items.at(-1)!.id : null, total: before ? null : list.length, total_is_limited: false }
+  }
+  const words = (url.searchParams.get('search') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+  const after = url.searchParams.get('uploaded_after')
+  const beforeDay = url.searchParams.get('uploaded_before')
+  const found = (invoice: Invoice) => {
+    const text = `${invoice.file_name} ${JSON.stringify(invoice.result ?? '')}`.toLowerCase()
+    return (
+      words.every((word) => text.includes(word)) &&
+      (!after || invoice.created_at >= new Date(after).toISOString()) &&
+      (!beforeDay || invoice.created_at < new Date(beforeDay).toISOString())
+    )
   }
   const portal = path.split('/')[1]
   const admin = { id: 'a1', email: 'nisha@paperpilot.example', full_name: 'Nisha Admin' }
@@ -254,7 +274,8 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   if (portal === 'client') {
     const mine = stored.filter((entry) => entry.organization === own)
     if (call === 'GET /client/summary') return { total: mine.length, ...counts(mine), average_seconds: mine.length ? 11.8 : null }
-    if (call === 'GET /client/invoices') return paged(mine.filter(({ invoice }) => !status || invoice.status === status).map(summary))
+    if (call === 'GET /client/invoices')
+      return cursorPaged(mine.filter(({ invoice }) => (!status || invoice.status === status) && found(invoice)).map(summary))
     if (call === 'POST /client/invoices') {
       const start = raw.indexOf('%PDF')
       if (start < 0) throw new Failure(415, 'Not a PDF.')
@@ -287,9 +308,11 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
     return { organizations: organizations.length, users: [...users.values()].flat().length, invoices: stored.length, ...counts(stored) }
   if (call === 'GET /admin/invoices') {
     const id = url.searchParams.get('organization_id')
-    const found = stored.filter((entry) => (!id || entry.organization.id === id) && (!status || entry.invoice.status === status))
-    return paged(
-      found.map((entry): AdminInvoice => ({
+    const chosen = stored.filter(
+      (entry) => (!id || entry.organization.id === id) && (!status || entry.invoice.status === status) && found(entry.invoice),
+    )
+    return cursorPaged(
+      chosen.map((entry): AdminInvoice => ({
         ...summary(entry), organization: { id: entry.organization.id, name: entry.organization.name },
         input_tokens: entry.tokens?.[0] ?? null, output_tokens: entry.tokens?.[1] ?? null,
       })),
@@ -308,7 +331,7 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   }
   if (call === 'GET /admin/audit-events') {
     const name = organizations.find(({ id }) => id === url.searchParams.get('organization_id'))?.name
-    return paged(audit.filter((event) => !name || event.organization === name))
+    return cursorPaged(audit.filter((event) => !name || event.organization === name))
   }
   if (call === 'GET /admin/organizations') {
     const search = (url.searchParams.get('search') ?? '').toLowerCase()

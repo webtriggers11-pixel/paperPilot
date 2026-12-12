@@ -2,6 +2,9 @@
 
 export type Page<T> = { items: T[]; total: number }
 
+/** Newest first; ask for more with `before=<next>`. Only the first page is counted, up to 10,000. */
+export type CursorPage<T> = { items: T[]; next: string | null; total: number | null; total_is_limited: boolean }
+
 export type AdminUser = { id: string; email: string; full_name: string }
 export type ClientUser = AdminUser & { organization: { id: string; name: string; country: string } }
 
