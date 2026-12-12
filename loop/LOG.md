@@ -642,3 +642,7 @@ Tags: V1:pass attempts=1 item=FEAT-010
 ## 2026-12-12 — FEAT-010 T4 done: edit API, edit history, Read again endpoints
 Implementer commit f078fa1, merged into main. Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. PATCH result (lock, version 409, 422 with fixed texts, history rows and audit in the same transaction), GET edits (cursor), POST read-again (202) on both portals; 47 unit and 21 API tests, including two concurrent PATCHes. Deviations: page and box changes get their own history rows; a renamed label counts as edited; add_row is stricter than the mock; 422 texts add a reason. For T9: the read-again history row holds the whole prediction in `before`, so the History tab must not print it raw. Lesson candidates: a test that holds a row lock needs try/finally or the TRUNCATE at teardown hangs the suite; pydantic discriminator and dict-key errors echo input.
 Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T9 part 1: docs
+api-contract.md (FEAT-003) has the v3 result types, EditOp, InvoiceEdit, PATCH result, GET edits, POST read-again, cost_usd on the client and the OCR copy behind /file. STACK.md has the OCR line (OCRmyPDF 17.15 + Tesseract 5.5, worker-intake only, the <id>.ocr.pdf copy, PAPERPILOT_OCR_LANGUAGES and PAPERPILOT_OCR_TIMEOUT_SECONDS). The registry row was already in-progress but uncommitted. Live checks wait for the human (migration on local data, real Gemini read).
+Tags: item=FEAT-010

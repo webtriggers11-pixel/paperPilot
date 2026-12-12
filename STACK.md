@@ -10,6 +10,7 @@
 - **Database:** PostgreSQL 18 through SQLAlchemy 2.1 (async) and psycopg 3
 - **Cache:** Redis 8.8 · **Queues:** RabbitMQ 4.4 through Celery 5.7 (workers) and aio-pika (health check)
 - **AI:** Google Gemini (`gemini-4-hydrogen`) through google-genai 3.9; key is `GEMINI_API_KEY` in `.env`
+- **OCR (FEAT-010, ADR-0026):** OCRmyPDF 17.15 with Tesseract 5.5 (English), only in `worker-intake` (Dockerfile stage `ocr`, about 240 MB more). Only pages without text are OCR'd; the copy with a text layer is saved as `<id>.ocr.pdf` beside the original on the invoice volume, and Gemini still reads the original. Settings: `PAPERPILOT_OCR_LANGUAGES` (default `eng`, e.g. `eng+hin` once the language pack is in the image), `PAPERPILOT_OCR_TIMEOUT_SECONDS` (default 240, 10–280)
 - **Frontend libraries:** Tailwind CSS 4.3, Radix UI, Motion, TanStack Query, React Router 8, react-pdf, three.js with React Three Fiber (ADR-0013); fonts B612 and Anybody (ADR-0014)
 - **Package manager:** npm (frontend); pip with hash-locked requirements from pip-tools (backend)
 - **Test frameworks:** Vitest + Testing Library + happy-dom (frontend); pytest (backend)
