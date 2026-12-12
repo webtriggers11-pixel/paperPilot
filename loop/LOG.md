@@ -315,3 +315,19 @@ Tags: item=FEAT-001 task=T5 event=task-done
 ## 2026-12-12 — FEAT-003 T16 done: Admins page; a new organization opens on its Users tab
 Admin nav gains "Admins" (/admin/admins): list, add, disable after asking, enable; your own row says "(you)" and has no Disable. The organization user table and the admin table are one component. Creating an organization now opens it on Users with "Add user" ready (users can be added one after another, as before). Mock API answers the admin endpoints. Live: running app lists admins and refuses disabling yourself (409). Not looked at in a browser.
 Tags: item=FEAT-003 task=T16 event=task-done
+
+## 2026-12-12 — FEAT-004 — opened: Gmail connectors
+Human: an organization connects several Gmail accounts; PDF attachments are pulled and sent to the extraction queue, processed one by one by the workers; security matters; build start to end with 4–5 agents and test properly with security review. Built inside the backend as a module plus a worker (recommended and accepted). Size L: OAuth tokens (secrets), stored data, migration, possibly dependencies, new ADR.
+Tags: event=triage item=FEAT-004 size=L priority=P1
+
+## 2026-12-12 — FEAT-004 spec drafted; critic, planner and research started together
+spec.md: 15 ACs (connect with Google sign-in, read-only scope, PKCE + single-use state; several connectors per organization, one organization per address; AES-256-GCM tokens; options since/filter/active; pause, resume, soft disconnect with revoke; check every 2 minutes, no overlap, no duplicate imports, 50 messages a check; same intake/extraction queues; admin Mailboxes tab; "from email" on invoices; fake Google in tests). spec-critic, planner and a stack-researcher (Google OAuth/Gmail facts for ADR-0021) run in parallel.
+Tags: item=FEAT-004 event=spec
+
+## 2026-12-12 — FEAT-004: spec revised after spec-critic; ADR-0021 accepted (confidence: Medium, depth: Deep research)
+spec-critic VERDICT needs-work, 8 findings, all folded in: dedup key and seen table in the same transaction, row lease, oldest-first 50 a check, SHA-256 duplicates skipped, 500 a day and since ≤ 30 days (cost), callback error codes and scope check, key versioning, transition table, backoff, audit without sender/subject, escaped subject. Research (Google docs): gmail.readonly is the narrowest scope that reads attachments and is restricted (External apps need verification + yearly CASA; Internal Workspace apps exempt; Testing mode: 100 users, 7-day tokens). ADR-0021: built in, scheduler + leased checks on mail.check, PKCE, AES-256-GCM tokens, no Google libraries.
+Tags: item=FEAT-004 event=spec-revised adr=ADR-0021 critic=needs-work-folded
+
+## 2026-12-12 — FEAT-004 plan ready (planner), callback changed by orchestrator; awaiting human approval
+planner: plan.md + tasks.md, waves T1 → T2 ‖ T3 ‖ T4 → T5 (orchestrator). Planner found the admin cookie is SameSite=Strict, so Google's redirect arrives without a session; it proposed a meta-refresh bounce page. Orchestrator chose instead a portal landing page (/admin/mailboxes/return) that POSTs {state, code} same-origin: no state change on GET, cookie unchanged. Spec AC2 and ADR-0021 updated. Also: AdminNotClient (403 for clients) on mailbox routes only; organization row lock for exact daily limit and duplicates. Human sign-off needed: requests + cryptography as direct deps (already pinned), test_soft_delete allow-list gains the importer, migration 0006 (additive).
+Tags: item=FEAT-004 event=plan
