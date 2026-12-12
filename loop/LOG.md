@@ -311,3 +311,7 @@ Tags: event=triage item=FEAT-001 task=T5 also=FEAT-003/T16
 ## 2026-12-12 — FEAT-001 T5 done: admins add, disable and enable admins
 GET/POST /api/v1/admin/admins, PATCH /api/v1/admin/admins/{id}. Admins are users with role super_admin (no schema change). Nobody disables themselves; active admins are locked while one is disabled, so at least one always remains; disabling ends their sessions; admin.created/disabled/enabled are audited. 2 new tests (126 backend).
 Tags: item=FEAT-001 task=T5 event=task-done
+
+## 2026-12-12 — FEAT-003 T16 done: Admins page; a new organization opens on its Users tab
+Admin nav gains "Admins" (/admin/admins): list, add, disable after asking, enable; your own row says "(you)" and has no Disable. The organization user table and the admin table are one component. Creating an organization now opens it on Users with "Add user" ready (users can be added one after another, as before). Mock API answers the admin endpoints. Live: running app lists admins and refuses disabling yourself (409). Not looked at in a browser.
+Tags: item=FEAT-003 task=T16 event=task-done

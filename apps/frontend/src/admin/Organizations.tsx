@@ -135,8 +135,9 @@ function CreateForm() {
     mutationFn: (body: { name: string; country: string; prompt?: string }) => post<Organization>(ORGANIZATIONS, body),
     onSuccess: (created) => {
       void client.invalidateQueries({ queryKey: [ORGANIZATIONS] })
-      toast.success(`${created.name} was created.`)
-      void navigate(`${ORGANIZATIONS}/${created.id}`)
+      toast.success(`${created.name} was created. Add the people who will upload its invoices.`)
+      // Its users come next, so it opens on that tab.
+      void navigate(`${ORGANIZATIONS}/${created.id}?tab=users`)
     },
   })
   const submit = (event: FormEvent<HTMLFormElement>) => {

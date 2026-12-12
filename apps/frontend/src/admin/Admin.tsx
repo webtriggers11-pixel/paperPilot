@@ -4,6 +4,7 @@ import { Portal, RequireUser } from '../portal/Portal'
 import { NotFound } from '../ui/NotFound'
 import { ActivityPage } from './ActivityPage'
 import { AdminInvoicePage } from './AdminInvoicePage'
+import { AdminsPage } from './AdminsPage'
 import { AdminSignIn } from './AdminSignIn'
 import { OrganizationPage } from './OrganizationPage'
 import { Organizations } from './Organizations'
@@ -34,6 +35,7 @@ export function Admin() {
           <Route path="invoices/:id" element={<AdminInvoicePage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="usage" element={<UsagePage />} />
+          <Route path="admins" element={<AdminsPage />} />
           <Route path="design-system" element={
               <Suspense>
                 <DesignSystem />

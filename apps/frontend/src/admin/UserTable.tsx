@@ -14,15 +14,53 @@ import { LoadError, LoadingRows, Problem } from '../ui/states'
 import { Time } from '../ui/Time'
 import { Cell, OnOff, Row, Table } from './Table'
 
+type People = {
+  /** Lists and adds. */
+  path: string
+  /** Enables and disables one person. */
+  change: (id: string) => string
+  noun: 'user' | 'admin'
+  empty: string
+  /** Queries that count these people. */
+  counts?: string[]
+  /** The signed-in admin, who cannot disable themselves. */
+  me?: string
+}
+
+/** The people of one organization. */
 export function UserTable({ organizationId }: { organizationId: string }) {
-  const path = `/admin/organizations/${organizationId}/users`
+  return (
+    <PeopleTable
+      path={`/admin/organizations/${organizationId}/users`}
+      change={(id) => `/admin/users/${id}`}
+      noun="user"
+      empty="Nobody can sign in for this organization yet. Add its first user."
+      counts={[`/admin/organizations/${organizationId}`, '/admin/organizations']}
+    />
+  )
+}
+
+/** The people who run PaperPilot: they sign in to this admin portal. */
+export function AdminTable({ me }: { me?: string }) {
+  return (
+    <PeopleTable
+      path="/admin/admins"
+      change={(id) => `/admin/admins/${id}`}
+      noun="admin"
+      empty="No admins yet."
+      me={me}
+    />
+  )
+}
+
+function PeopleTable({ path, change, noun, empty, counts = [], me }: People) {
   const client = useQueryClient()
   const users = usePaged<User>(path)
   const [adding, setAdding] = useState(false)
   const [disabling, setDisabling] = useState<User | null>(null)
 
   const setActive = useMutation({
-    mutationFn: ({ id, is_active }: Pick<User, 'id' | 'is_active'>) => patch<User>(`/admin/users/${id}`, { is_active }),
+    mutationFn: ({ id, is_active }: Pick<User, 'id' | 'is_active'>) => patch<User>(change(id), { is_active }),
     onSuccess: (user) => {
       void client.invalidateQueries({ queryKey: [path] })
       setDisabling(null)
@@ -39,13 +77,13 @@ export function UserTable({ organizationId }: { organizationId: string }) {
       <div className="mb-4 flex justify-end">
         <Button onClick={() => setAdding(true)}>
           <Plus aria-hidden className="size-5" />
-          Add user
+          Add {noun}
         </Button>
       </div>
       {users.items?.length ? (
         <>
           <Table
-            label="Users"
+            label={noun === 'admin' ? 'Admins' : 'Users'}
             columns={[
               { label: 'Name' },
               { label: 'Sign-in' },
@@ -56,7 +94,10 @@ export function UserTable({ organizationId }: { organizationId: string }) {
             {users.items.map((user) => (
               <Row key={user.id}>
                 <Cell>
-                  <span className="font-bold wrap-anywhere">{user.full_name}</span>
+                  <span className="font-bold wrap-anywhere">
+                    {user.full_name}
+                    {user.id === me && <span className="font-normal text-slate"> (you)</span>}
+                  </span>
                   <span className="block text-sm wrap-anywhere text-slate">{user.email}</span>
                 </Cell>
                 <Cell>
@@ -66,6 +107,9 @@ export function UserTable({ organizationId }: { organizationId: string }) {
                   <Time at={user.created_at} />
                 </Cell>
                 <Cell className="text-right">
+                  {user.id === me ? (
+                    <span className="text-sm text-slate">Another admin can</span>
+                  ) : (
                   <button
                     type="button"
                     aria-label={`${user.is_active ? 'Disable' : 'Enable'} ${user.full_name}`}
@@ -78,6 +122,7 @@ export function UserTable({ organizationId }: { organizationId: string }) {
                   >
                     {user.is_active ? 'Disable' : 'Enable'}
                   </button>
+                  )}
                 </Cell>
               </Row>
             ))}
@@ -85,19 +130,23 @@ export function UserTable({ organizationId }: { organizationId: string }) {
           <MoreButton list={users} />
         </>
       ) : users.items ? (
-        <p className="py-8 text-slate">Nobody can sign in for this organization yet. Add its first user.</p>
+        <p className="py-8 text-slate">{empty}</p>
       ) : users.isError ? (
         <LoadError error={users.error} onRetry={() => void users.refetch()} />
       ) : (
         <LoadingRows label="Loading users" />
       )}
 
-      <Dialog title="Add user" discards="this user" open={adding} onClose={() => setAdding(false)}>
-        <AddForm path={path} organizationId={organizationId} onAdded={() => setAdding(false)} />
+      <Dialog title={`Add ${noun}`} discards={`this ${noun}`} open={adding} onClose={() => setAdding(false)}>
+        <AddForm path={path} noun={noun} counts={counts} onAdded={() => setAdding(false)} />
       </Dialog>
       <ConfirmDialog
         title={`Disable ${disabling?.full_name}?`}
-        text="This person cannot sign in until you enable them again. Their invoices stay."
+        text={
+          noun === 'admin'
+            ? 'This admin is signed out and cannot sign in until an admin enables them again.'
+            : 'This person cannot sign in until you enable them again. Their invoices stay.'
+        }
         open={!!disabling}
         confirm="Disable"
         cancel="Keep"
@@ -110,15 +159,13 @@ export function UserTable({ organizationId }: { organizationId: string }) {
   )
 }
 
-function AddForm({ path, organizationId, onAdded }: { path: string; organizationId: string; onAdded: () => void }) {
+function AddForm({ path, noun, counts, onAdded }: { path: string; noun: People['noun']; counts: string[]; onAdded: () => void }) {
   const client = useQueryClient()
   const add = useMutation({
     mutationFn: (body: { email: string; full_name: string; password: string }) => post<User>(path, body),
     onSuccess: (user) => {
       void client.invalidateQueries({ queryKey: [path] })
-      // The organization counts its users.
-      void client.invalidateQueries({ queryKey: [`/admin/organizations/${organizationId}`] })
-      void client.invalidateQueries({ queryKey: ['/admin/organizations'] })
+      for (const count of counts) void client.invalidateQueries({ queryKey: [count] })
       toast.success(`${user.full_name} was added.`)
       onAdded()
     },
@@ -166,11 +213,11 @@ function AddForm({ path, organizationId, onAdded }: { path: string; organization
           spellCheck={false}
           placeholder="At least 12 characters"
           error={fields.password}
-          hint="At least 12 characters. Give it to the user yourself; it cannot be shown again."
+          hint={`At least 12 characters. Give it to the ${noun} yourself; it cannot be shown again.`}
         />
       </fieldset>
       <Button type="submit" busy={add.isPending} className="w-full">
-        Add user
+        Add {noun}
       </Button>
     </form>
   )

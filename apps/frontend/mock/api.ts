@@ -78,6 +78,11 @@ const meridian = organizations[0]
 const empty = organization('Newcomer Ltd', 'IE', 0, 1)
 
 const people = ['Priya Raman', 'Tom Ashworth', 'Ingrid Solberg', 'Dev Kulkarni', 'Ana Figueira']
+/** The signed-in admin first; admins are not in any organization. */
+const admins: User[] = [
+  { id: 'a1', email: 'nisha@paperpilot.example', full_name: 'Nisha Admin', is_active: true, created_at: ago(90 * 1440) },
+  { id: randomUUID(), email: 'ravi@paperpilot.example', full_name: 'Ravi Kumar', is_active: true, created_at: ago(30 * 1440) },
+]
 const users = new Map<string, User[]>(
   organizations.map((org) => [
     org.id,
@@ -385,6 +390,21 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   if (call === 'GET /admin/audit-events') {
     const name = organizations.find(({ id }) => id === url.searchParams.get('organization_id'))?.name
     return cursorPaged(audit.filter((event) => !name || event.organization === name))
+  }
+  if (call === 'GET /admin/admins') return paged(admins)
+  if (call === 'POST /admin/admins') {
+    if ([...admins, ...[...users.values()].flat()].some(({ email }) => email === body.email)) throw new Failure(409, 'A user with this email already exists.')
+    if (body.password.length < 12) throw new Failure(422, 'Some fields are not valid.', [{ field: 'body.password', message: 'Use at least 12 characters.' }])
+    const created = { id: randomUUID(), email: body.email, full_name: body.full_name, is_active: true, created_at: ago(0) }
+    admins.push(created)
+    response.statusCode = 201
+    return created
+  }
+  if (request.method === 'PATCH' && path.startsWith('/admin/admins/')) {
+    const found = admins.find(({ id }) => path.endsWith(id))
+    if (!found) throw new Failure(404, 'This admin does not exist.')
+    if (found.id === admin.id && !body.is_active) throw new Failure(409, 'You cannot disable yourself. Ask another admin.')
+    return Object.assign(found, { is_active: body.is_active })
   }
   if (call === 'GET /admin/organizations') {
     const search = (url.searchParams.get('search') ?? '').toLowerCase()

@@ -103,7 +103,10 @@ test('creates an organization, after explaining a name that is taken', async () 
 
   answers['POST /admin/organizations'] = organization
   await click('Create organization')
-  await waitFor(() => expect(app.address()).toBe('/admin/organizations/o-1'))
+  // A new organization opens on its users, ready for the first one.
+  await waitFor(() => expect(app.address()).toBe('/admin/organizations/o-1?tab=users'))
+  expect(await screen.findByRole('tab', { name: /Users/, selected: true })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Add user' })).toBeInTheDocument()
   expect(api.to('POST', '/admin/organizations').at(-1)?.body).toEqual({ name: 'Meridian Foods', country: 'GB' })
 })
 
@@ -394,4 +397,45 @@ test('asks before removing a named key, and before an old version replaces unsav
   await click('Edit from this version')
   await click('Replace')
   expect(await screen.findByLabelText('Version 2, in use')).toHaveValue('Read it.\nGuess the dates.')
+})
+
+test('admins add admins and disable them, but never themselves', async () => {
+  const me: User = { ...user, id: adminUser.id, email: adminUser.email, full_name: adminUser.full_name }
+  let admins: User[] = [me, { ...user, id: 'a-2', email: 'ravi@paperpilot.example', full_name: 'Ravi Kumar' }]
+  const api = stubApi(
+    adminApi({
+      'GET /admin/admins': () => page(...admins),
+      'POST /admin/admins': ({ body }: Call) => {
+        const added = { ...user, ...(body as Partial<User>), id: 'a-3' }
+        admins = [...admins, added]
+        return added
+      },
+      'PATCH /admin/admins/a-2': ({ body }: Call) => (admins[1] = { ...admins[1], ...(body as Partial<User>) }),
+    }),
+  )
+  const app = openApp('/admin')
+  fireEvent.click(await screen.findByRole('link', { name: 'Admins' }))
+  await waitFor(() => expect(app.address()).toBe('/admin/admins'))
+
+  const table = within(await screen.findByRole('table', { name: 'Admins' }))
+  expect(table.getByText('(you)')).toBeInTheDocument()
+  expect(table.queryByRole('button', { name: 'Disable Nisha Admin' })).toBeNull()
+
+  await click('Add admin')
+  const form = within(screen.getByRole('dialog', { name: 'Add admin' }))
+  type('Full name', 'Lee Chan')
+  type('Email', 'lee@paperpilot.example')
+  type('Password', 'long-enough-password')
+  fireEvent.click(form.getByRole('button', { name: 'Add admin' }))
+  expect(await screen.findByText('Lee Chan')).toBeInTheDocument()
+  expect(api.to('POST', '/admin/admins')[0].body).toEqual({
+    email: 'lee@paperpilot.example',
+    full_name: 'Lee Chan',
+    password: 'long-enough-password',
+  })
+
+  await click('Disable Ravi Kumar')
+  await click('Disable')
+  expect(await screen.findByRole('button', { name: 'Enable Ravi Kumar' })).toBeInTheDocument()
+  expect(api.to('PATCH', '/admin/admins/a-2')[0].body).toEqual({ is_active: false })
 })

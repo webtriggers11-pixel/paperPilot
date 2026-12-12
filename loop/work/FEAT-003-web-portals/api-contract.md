@@ -67,3 +67,8 @@ type AdminInvoice = InvoiceSummary & { organization: { id: string; name: string 
 
 Errors to expect: 401 not signed in or wrong sign-in, 404 unknown or not yours, 409 duplicate name or email or not retryable,
 413 file over 10 MB, 415 not a PDF, 422 invalid fields (`errors[].field` like `body.email`), 429 with `Retry-After`, 503 queue down.
+
+## Admins (FEAT-001 T5)
+
+- `GET /api/v1/admin/admins` → `Page<User>`; `POST /api/v1/admin/admins` `{email, full_name, password}` → 201 `User` (409 email taken, 422 password under 12)
+- `PATCH /api/v1/admin/admins/{id}` `{is_active}` → `User`; 409 when disabling yourself or the last active admin; 404 for anyone who is not an admin
