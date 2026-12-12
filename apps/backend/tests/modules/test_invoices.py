@@ -29,6 +29,22 @@ from tests.conftest import REDIS, Account, MakeMember, new_browser, settings, si
 
 INVOICES = "/api/v1/client/invoices"
 KEY = "test-gemini-key"
+# What Gemini writes: plain text, tab-separated. Our code builds EXTRACTION from it.
+ANSWER = "\n".join(
+    [
+        "FIELDS",
+        "invoice_number\tInvoice number\tINV-1\t98\tPrinted at the top right.",
+        "notes\t\t\t100\t",
+        "COLUMNS",
+        "description\tDescription",
+        "hsn_code\tHSN/SAC",
+        "quantity\tQty",
+        "gst_rate\tGST",
+        "amount\tAmount (₹)",
+        "LINES",
+        "Paper\\nA4, 75 GSM\t4802\t2\t\t10.00",
+    ]
+)
 EXTRACTION = {
     "fields": [
         {
@@ -39,8 +55,15 @@ EXTRACTION = {
             "reason": "Printed at the top right.",
         }
     ],
+    "line_item_columns": [
+        {"key": "description", "label": "Description"},
+        {"key": "hsn_code", "label": "HSN/SAC"},
+        {"key": "quantity", "label": "Qty"},
+        {"key": "gst_rate", "label": "GST"},
+        {"key": "amount", "label": "Amount (₹)"},
+    ],
     "line_items": [
-        {"description": "Paper", "quantity": "2", "unit_price": None, "amount": "10.00"}
+        {"description": "Paper\nA4, 75 GSM", "hsn_code": "4802", "quantity": "2", "amount": "10.00"}
     ],
 }
 
@@ -61,7 +84,7 @@ class FakeGemini:
 
     def __init__(self) -> None:
         self.requests: list[httpx2.Request] = []
-        self.answers: list[httpx2.Response | Exception] = [self.completed(EXTRACTION)]
+        self.answers: list[httpx2.Response | Exception] = [self.completed(ANSWER)]
 
     @staticmethod
     def completed(value: object, status: str = "completed") -> httpx2.Response:
@@ -241,14 +264,14 @@ def test_unusable_pdfs_fail_with_a_reason(
         httpx2.Response(429, json={"error": {"message": "slow down"}}),
         httpx2.Response(503, json={"error": {"message": "overloaded"}}),
         httpx2.ReadTimeout("too slow"),
-        FakeGemini.completed("not json"),
-        FakeGemini.completed({"fields": [{"key": "only"}], "line_items": []}),
+        FakeGemini.completed("not in the format"),
+        FakeGemini.completed("FIELDS\ntotal\tTotal\t10.00\thigh\t"),
     ],
 )
 def test_temporary_failures_are_retried(
     client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, answer: object
 ) -> None:
-    gemini.answers = [answer, answer, FakeGemini.completed(EXTRACTION)]
+    gemini.answers = [answer, answer, FakeGemini.completed(ANSWER)]
 
     invoice = uploaded(client)
     queue.run_all()
@@ -280,7 +303,7 @@ def test_after_the_last_retry_the_job_goes_to_the_dead_letter_queue(
         (httpx2.Response(400, json={"error": {}}), "The AI service could not use this PDF."),
         (FakeGemini.completed("{", status="incomplete"), "too much content"),
         (FakeGemini.completed("", status="failed"), "could not process"),
-        (FakeGemini.completed({"fields": [], "line_items": []}), "No invoice data"),
+        (FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n"), "No invoice data"),
     ],
 )
 def test_refusals_fail_at_once(
@@ -373,7 +396,7 @@ def test_a_job_interrupted_by_a_crash_is_finished_when_it_returns(
 def test_retry_runs_again_and_ignores_the_old_job(
     client: TestClient, member: Account, queue: Queue, gemini: FakeGemini
 ) -> None:
-    gemini.answers = [httpx2.Response(400, json={"error": {}}), FakeGemini.completed(EXTRACTION)]
+    gemini.answers = [httpx2.Response(400, json={"error": {}}), FakeGemini.completed(ANSWER)]
     invoice = uploaded(client)
     old = queue.jobs[0]
     queue.run_all()
@@ -448,6 +471,36 @@ def test_no_client_endpoint_is_open_to_visitors_or_admins(
     assert statuses() == {401}
     sign_in(client, "admin", admin)
     assert statuses() == {401}
+
+
+def test_the_answer_is_plain_text_and_old_results_still_open(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, db: Session
+) -> None:
+    invoice = uploaded(client)
+    queue.run_all()
+    assert get(client, invoice)["result"] == EXTRACTION
+
+    body = json.loads(gemini.requests[0].content)
+    assert "response_format" not in body  # no JSON from the model: it costs output tokens
+    assert body["generation_config"] == {"thinking_level": "low"}
+    assert "COLUMNS" in body["system_instruction"]
+
+    # Saved before the columns became open: four fixed columns, null when not printed.
+    old = {"description": "Paper", "quantity": "2", "unit_price": None, "amount": "10.00"}
+    db.execute(
+        update(Invoice)
+        .where(Invoice.id == UUID(invoice["id"]))
+        .values(result={"fields": [], "line_items": [old]})
+    )
+    db.commit()
+    result = get(client, invoice)["result"]
+    assert result["line_items"] == [old]
+    assert [c["label"] for c in result["line_item_columns"]] == [
+        "Description",
+        "Quantity",
+        "Unit price",
+        "Amount",
+    ]
 
 
 def test_the_pdf_can_be_downloaded(client: TestClient, member: Account, queue: Queue) -> None:
@@ -533,7 +586,7 @@ def test_daily_figures_are_by_upload_day_and_stop_after_two_weeks(
 def test_every_step_is_audited_without_contents(
     client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, db: Session
 ) -> None:
-    gemini.answers = [httpx2.Response(400, json={"error": {}}), FakeGemini.completed(EXTRACTION)]
+    gemini.answers = [httpx2.Response(400, json={"error": {}}), FakeGemini.completed(ANSWER)]
     invoice = uploaded(client)
     queue.run_all()
     client.post(f"{INVOICES}/{invoice['id']}/retry", headers={"X-Request-ID": "retry-request"})

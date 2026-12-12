@@ -25,4 +25,7 @@ class Settings(BaseSettings):
     # Without a key, invoices end as failed with "AI extraction is not configured."
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-4-hydrogen"
+    # minimal, low, medium, high or xhigh. Thinking is billed as output; low read the
+    # sample invoices as well as the default with no thinking tokens.
+    gemini_thinking_level: str = "low"
     health_check_timeout_seconds: float = 2.0

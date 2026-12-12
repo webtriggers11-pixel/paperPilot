@@ -191,3 +191,7 @@ Tags: item=BUG-002 event=open
 ## 2026-12-12 — BUG-002 fixed: auth tests use a new email each run
 The two tests now sign in with a unique unknown email, so earlier runs' counts cannot reach them. Proof: they failed on a quiet run, then passed with the fix while those counts were still in Redis. Tests only; no product code changed. V2 reviewers are off at the human's request; V3 waits on BUG-001.
 Tags: item=BUG-002 event=fix V1:pass attempts=1
+
+## 2026-12-12 — FEAT-002 T5 done: open line-item columns, plain-text answer, low thinking
+After the human's feedback: no fixed columns in the stored JSON (JSONB). Each line item is an object keyed by the columns this invoice prints; `line_item_columns` keeps the printed headings and order, because JSONB does not keep key order. Every printed value is returned, not only those the prompt names. The model now answers in tab-separated plain text and `answer.py` builds the JSON; thinking level is a setting, default `low`. Measured on the sample GST invoice (gemini-3.6-flash): JSON + default thinking 1,794 output + 3,679 thinking tokens, 14.8 s; text + low thinking 1,279 output, 0 thinking, 3.9 s; 12/12 checked values right in every variant. Through the running app: 10 columns, 6 lines, 32 fields, 1,199 output tokens, 4 s. Results saved in the old four-column shape still open. Model set to gemini-3.6-flash in `.env` at the human's request.
+Tags: item=FEAT-002 task=T5 V1:pass attempts=3

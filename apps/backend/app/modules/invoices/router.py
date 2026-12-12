@@ -16,8 +16,8 @@ from app.core.queue import CHECK_INVOICE
 from app.core.storage import FileStorage
 from app.modules.audit import log
 from app.modules.auth.access import Admin, Member, Membership
-from app.modules.invoices.extraction import Extraction
 from app.modules.invoices.models import FINISHED, Invoice, InvoiceStatus
+from app.modules.invoices.result import Extraction
 from app.modules.organizations.models import Organization, Prompt, User
 
 logger = logging.getLogger(__name__)
