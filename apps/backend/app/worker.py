@@ -29,6 +29,7 @@ from app.core.queue import (
 from app.core.storage import FileStorage
 from app.modules.invoices.errors import PermanentError, TemporaryError
 from app.modules.invoices.extraction import GeminiExtractor
+from app.modules.invoices.ocr import Ocr
 from app.modules.invoices.processing import Job, Processor
 from app.modules.mailboxes.importer import Importer, create_importer
 
@@ -47,6 +48,7 @@ def create_processor(settings: Settings) -> Processor:
         sessionmaker(engine, expire_on_commit=False),
         FileStorage(settings.storage_dir),
         GeminiExtractor(settings),
+        Ocr(settings.ocr_languages, settings.ocr_timeout_seconds),
     )
 
 

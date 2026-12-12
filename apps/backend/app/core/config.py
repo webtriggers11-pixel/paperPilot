@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     ai_price_input_per_million: Decimal = Decimal("1.50")
     ai_price_output_per_million: Decimal = Decimal("7.50")
     health_check_timeout_seconds: float = 2.0
+    # OCR of scanned pages in the intake worker (ADR-0026): Tesseract languages, joined by +.
+    ocr_languages: str = Field("eng", pattern=r"^[a-z_]+(\+[a-z_]+)*$")
+    # Stays under a task's 300 s soft limit, so OCR is stopped before the task is.
+    ocr_timeout_seconds: int = Field(240, ge=10, le=280)
 
     # Gmail import (FEAT-004, ADR-0021). Without the Google client and the key it is "not
     # configured": the app and workers start, and connecting answers 503. Empty means unset.
