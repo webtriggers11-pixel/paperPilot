@@ -163,7 +163,7 @@ Paths are relative to the repo root; `apps/backend/` is shortened to `be/` and
   - covers: AC5 (importer side: reseal, unreadable token, logs), AC8 (check entry,
     `needs_reconnect`, no sender or subject in logs), AC9, AC10, AC11, AC12
 
-- [ ] T4: Frontend.
+- [x] T4: Frontend.
   - Types in `types.ts` (Mailbox, Mailboxes, MailboxChange, invoice `source` and email fields).
   - `MailboxTable.tsx` in a new Mailboxes tab on `OrganizationPage`:
     - the list with status, last checked and imported, imported, skipped and failure counts, and

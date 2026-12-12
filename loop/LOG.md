@@ -339,3 +339,7 @@ Tags: item=FEAT-004 event=approved
 ## 2026-12-12 — FEAT-004: disk full stopped T4; build cache cleared, T4 restarted
 T4's worktree install failed with ENOSPC (284 MB free). Cleared Docker build cache (4 GB, rebuildable; no images, volumes or data), removed the empty T4 worktree: 4.5 GB free. Worktrees branch from 50b4176 (session start), not main: implementers now fast-forward to main first and link node_modules/.venv from the main checkout instead of installing. T4 files: gain three test files (implementer's finding).
 Tags: item=FEAT-004 task=T4 event=blocked-env
+
+## 2026-12-12 — FEAT-004 T4 done (implementer, worktree): Mailboxes tab, Gmail landing page, Email on invoices
+Merged c7b437f (fast-forward). 18 frontend files: Mailboxes tab (list, connect, options with the 422 rules, pause/resume, disconnect after asking with "Keep connected" focused, not-configured state), return toasts, /admin/mailboxes/return landing page (no-referrer, strips code, posts once, follows only /admin paths), Email marker, sender/subject as text. Implementer full verify PASS; main quick frontend PASS after merge. Surprises: mailboxReturn.ts vs MailboxReturn.tsx clash on a case-insensitive disk (explicit extensions used); invoice `source` fields optional until the shared fixture is updated (T5); a node_modules symlink was nearly committed (trailing-slash ignore rule).
+Tags: item=FEAT-004 task=T4 V1:pass attempts=1
