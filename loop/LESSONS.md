@@ -55,3 +55,10 @@ Entry format (`check_loop.py` validates it):
 - **Rule:** run `bash scripts/verify.sh > log; echo exit=$?` and commit only after `exit=0`; never `verify.sh | grep ... && git commit` (the pipe's status is grep's or tail's)
 - **Source:** FEAT-002 T9, committed f4b12ee while the loop check failed on ADR-0018 (2026-12-12)
 - **Hits:** 1 (2026-12-12)
+
+## L-005 — Never run a tool the project does not have through npx
+- **Status:** active
+- **Trigger:** about to run `npx <tool>` for formatting or checks
+- **Rule:** check `node_modules/.bin/<tool>` first; if it is missing, `npx` downloads it from npm (a new dependency nobody approved) and may rewrite files in its own style. Use only the project's own scripts (`npm run lint`, `typecheck`, `verify.sh`)
+- **Source:** FEAT-003 T14: `npx prettier` downloaded prettier and reformatted three files (double quotes, semicolons); restored from git and the edits redone (2026-12-12)
+- **Hits:** 1 (2026-12-12)

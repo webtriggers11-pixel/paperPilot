@@ -1,20 +1,20 @@
+import { ChevronDown, CircleAlert } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useId } from 'react'
-
-const CONTROL =
-  'w-full border border-[#64748f] bg-white px-4 text-ink transition-colors ' +
-  'hover:border-slate aria-invalid:border-rose-ink'
+import { FIELD, TYPED } from './field-class'
 
 type Shared = { label: string; error?: string; hint?: string }
 
-function Frame({ id, label, error, hint, children }: Shared & { id: string; children: ReactNode }) {
+function Frame({ id, label, error, hint, disabled, children }: Shared & { id: string; disabled?: boolean; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block font-semibold">
+      <label htmlFor={id} className={`mb-1.5 block font-semibold ${disabled ? 'text-slate' : ''}`}>
         {label}
       </label>
       {children}
       {(error || hint) && (
-        <p id={`${id}-note`} className={`mt-1.5 text-sm ${error ? 'font-medium text-rose-ink' : 'text-slate'}`}>
+        <p id={`${id}-note`} className={`mt-1.5 flex gap-1.5 text-sm ${error ? 'font-medium text-rose-ink' : 'text-slate'}`}>
+          {/* A problem is marked by more than its colour. */}
+          {error && <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />}
           {error || hint}
         </p>
       )}
@@ -31,11 +31,14 @@ function useControl({ error, hint }: Pick<Shared, 'error' | 'hint'>) {
   }
 }
 
-export function TextField({ label, error, hint, ...rest }: Shared & ComponentProps<'input'>) {
+/** Email addresses are not words: no capital letter and no spelling fixes as they are typed. */
+const typing = (type: ComponentProps<'input'>['type']) => (type === 'email' ? { autoCapitalize: 'none', spellCheck: false } : {})
+
+export function TextField({ label, error, hint, className = '', ...rest }: Shared & ComponentProps<'input'>) {
   const control = useControl({ error, hint })
   return (
-    <Frame id={control.id} {...{ label, error, hint }}>
-      <input {...rest} {...control} className={`${CONTROL} h-12`} />
+    <Frame id={control.id} disabled={rest.disabled} {...{ label, error, hint }}>
+      <input {...typing(rest.type)} {...rest} {...control} className={`${FIELD} ${TYPED} h-12 px-4 ${className}`} />
     </Frame>
   )
 }
@@ -43,19 +46,22 @@ export function TextField({ label, error, hint, ...rest }: Shared & ComponentPro
 export function TextArea({ label, error, hint, className = '', ...rest }: Shared & ComponentProps<'textarea'>) {
   const control = useControl({ error, hint })
   return (
-    <Frame id={control.id} {...{ label, error, hint }}>
-      <textarea {...rest} {...control} className={`${CONTROL} block py-3 ${className}`} />
+    <Frame id={control.id} disabled={rest.disabled} {...{ label, error, hint }}>
+      <textarea {...rest} {...control} className={`${FIELD} ${TYPED} block px-4 py-3 ${className}`} />
     </Frame>
   )
 }
 
-export function SelectField({ label, error, hint, children, ...rest }: Shared & ComponentProps<'select'>) {
+export function SelectField({ label, error, hint, children, className = '', ...rest }: Shared & ComponentProps<'select'>) {
   const control = useControl({ error, hint })
   return (
-    <Frame id={control.id} {...{ label, error, hint }}>
-      <select {...rest} {...control} className={`${CONTROL} h-12`}>
-        {children}
-      </select>
+    <Frame id={control.id} disabled={rest.disabled} {...{ label, error, hint }}>
+      <div className="relative">
+        <select {...rest} {...control} className={`${FIELD} h-12 appearance-none pr-11 pl-4 ${className}`}>
+          {children}
+        </select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 text-slate" />
+      </div>
     </Frame>
   )
 }

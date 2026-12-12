@@ -271,3 +271,11 @@ Tags: item=FEAT-003 task=T13 V1:pass attempts=6
 ## 2026-12-12 — Session handoff
 Paging and search reworked (ADR-0017), BUG-003/004/005 fixed, every read priced with a Usage page (ADR-0018), sign-in page redesigned. Verify passes at 2af65bb. Next: check AI prices against Google's list, then accuracy on real invoices.
 Tags: event=handoff
+
+## 2026-12-12 — Triage: input states added as FEAT-003 T14
+Human: "in inputs, can you add placeholders and disabled states and everything that is required as a frontend". Found: placeholders only on search boxes; no disabled, read-only or focus styles; errors by colour alone; input borders a fixed hex (breaks L-002); fields editable while a form sends.
+Tags: event=triage item=FEAT-003 task=T14
+
+## 2026-12-12 — FEAT-003 T14 done: every input has its states
+One field look (`ui/field-class.ts`, colour roles only, replacing the fixed `#64748f` in five places): slate border, ink on hover and focus, rose with an inset ring and an icon when wrong, grey and not-allowed when disabled, ground when read-only; lists get their own arrow. Example placeholders on sign-in, add user, new organization, prompt and required-field keys ("e.g." where an example could pass for a value). Email boxes do not autocapitalise or spellcheck. Sign-in, add user and new organization lock their fields while sending. Disabled buttons look disabled. Design system shows the states. Tests: Field states, sign-in lock and unlock. Screenshots light and dark, no console errors. Slip: `npx prettier` downloaded a tool the project lacks and reformatted three files; restored and redone (L-005).
+Tags: item=FEAT-003 task=T14 V1:pass attempts=4 lesson=L-005

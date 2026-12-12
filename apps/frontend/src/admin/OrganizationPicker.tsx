@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { get } from '../api/client'
 import type { Organization, Page } from '../api/types'
+import { FIELD, TYPED } from '../ui/field-class'
 
 const SHOWN = 8
 
@@ -91,7 +92,7 @@ export function OrganizationPicker({ label, value, onChange }: Props) {
               setOpen(false)
             }
           }}
-          className="h-12 w-full border border-[#64748f] bg-white pr-12 pl-4 text-ink transition-colors placeholder:text-slate hover:border-slate"
+          className={`${FIELD} ${TYPED} h-12 pr-12 pl-4`}
         />
         {value && (
           <button

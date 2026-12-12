@@ -86,6 +86,7 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
               maxLength={LIMIT}
               rows={16}
               spellCheck
+              placeholder="Tell the AI how to read this organization's invoices: what to look for, and how to write dates and amounts."
               error={fieldErrors(save.error).body}
               hint={`${text.length.toLocaleString('en-GB')} of ${LIMIT.toLocaleString('en-GB')} characters`}
               onChange={(event) => setDraft(event.target.value)}

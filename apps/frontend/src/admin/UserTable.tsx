@@ -138,25 +138,37 @@ function AddForm({ path, organizationId, onAdded }: { path: string; organization
   return (
     <form onSubmit={submit} className="space-y-5">
       {add.error && !taken && !Object.keys(fields).length && <Problem>{messageFor(add.error)}</Problem>}
-      <TextField label="Full name" name="full_name" required autoComplete="off" error={fields.full_name} />
-      <TextField
-        label="Email"
-        name="email"
-        type="email"
-        required
-        autoComplete="off"
-        error={taken ? messageFor(add.error) : fields.email}
-      />
-      <TextField
-        label="Password"
-        name="password"
-        required
-        minLength={12}
-        autoComplete="off"
-        spellCheck={false}
-        error={fields.password}
-        hint="At least 12 characters. Give it to the user yourself; it cannot be shown again."
-      />
+      <fieldset disabled={add.isPending} className="space-y-5">
+        <TextField
+          label="Full name"
+          name="full_name"
+          required
+          maxLength={200}
+          autoComplete="off"
+          placeholder="e.g. Priya Raman"
+          error={fields.full_name}
+        />
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          required
+          autoComplete="off"
+          placeholder="name@company.com"
+          error={taken ? messageFor(add.error) : fields.email}
+        />
+        <TextField
+          label="Password"
+          name="password"
+          required
+          minLength={12}
+          autoComplete="new-password"
+          spellCheck={false}
+          placeholder="At least 12 characters"
+          error={fields.password}
+          hint="At least 12 characters. Give it to the user yourself; it cannot be shown again."
+        />
+      </fieldset>
       <Button type="submit" busy={add.isPending} className="w-full">
         Add user
       </Button>

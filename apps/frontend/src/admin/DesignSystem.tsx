@@ -7,7 +7,7 @@ import { Button } from '../ui/Button'
 import { buttonClass } from '../ui/button-class'
 import { DayChart } from '../ui/DayChart'
 import { Dialog } from '../ui/Dialog'
-import { TextField } from '../ui/Field'
+import { SelectField, TextField } from '../ui/Field'
 import { FilterPills } from '../ui/FilterPills'
 import { Flaps } from '../ui/Flaps'
 import { Logo } from '../ui/Logo'
@@ -346,10 +346,22 @@ function Components() {
                 ]}
               />
             </Specimen>
-            <Specimen label="Field" note="The label sits above, the problem below">
+            <Specimen label="Field" note="The label sits above, the problem below, with an icon">
               <div className="grid gap-3">
-                <TextField label="Organization name" placeholder="Northwind Trading" />
-                <TextField label="Email" defaultValue="someone@" error="Enter a whole email address." aria-invalid />
+                <TextField label="Organization name" placeholder="e.g. Northwind Trading" hint="As printed on its invoices." />
+                <TextField label="Email" defaultValue="someone@" error="Enter a whole email address." />
+              </div>
+            </Specimen>
+            <Specimen label="Field states" note="Read-only, disabled, a list; a form being sent locks its fields">
+              <div className="grid gap-3">
+                <TextField label="Key" readOnly defaultValue="invoice_number" />
+                <TextField label="Organization ID" disabled defaultValue="0193f1c2-77d0" />
+                <SelectField label="Country" defaultValue="">
+                  <option value="" disabled>
+                    Choose a country
+                  </option>
+                  <option value="IN">India</option>
+                </SelectField>
               </div>
             </Specimen>
           </dl>

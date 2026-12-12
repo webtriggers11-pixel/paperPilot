@@ -36,26 +36,38 @@ export function SignInForm() {
       {signIn.error && !Object.keys(fields).length && (
         <Problem>{wrong ? 'Wrong email or password.' : messageFor(signIn.error)}</Problem>
       )}
-      <TextField label="Email" name="email" type="email" autoComplete="username" required error={fields.email} />
-      <div className="relative">
+      {/* Nothing changes under a form that is being sent. */}
+      <fieldset disabled={signIn.isPending} className="space-y-5">
         <TextField
-          label="Password"
-          name="password"
-          type={visible ? 'text' : 'password'}
-          autoComplete="current-password"
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="username"
           required
-          error={fields.password}
-          style={{ paddingRight: '3.25rem' }}
+          placeholder="name@company.com"
+          error={fields.email}
         />
-        <button
-          type="button"
-          aria-label={visible ? 'Hide password' : 'Show password'}
-          onClick={() => setVisible(!visible)}
-          className="absolute top-[33px] right-1 grid size-10 place-items-center rounded-lg text-slate hover:text-ink"
-        >
-          {visible ? <EyeOff aria-hidden className="size-5" /> : <Eye aria-hidden className="size-5" />}
-        </button>
-      </div>
+        <div className="relative">
+          <TextField
+            label="Password"
+            name="password"
+            type={visible ? 'text' : 'password'}
+            autoComplete="current-password"
+            required
+            placeholder="Your password"
+            error={fields.password}
+            style={{ paddingRight: '3.25rem' }}
+          />
+          <button
+            type="button"
+            aria-label={visible ? 'Hide password' : 'Show password'}
+            onClick={() => setVisible(!visible)}
+            className="absolute top-[33px] right-1 grid size-10 place-items-center rounded-lg text-slate enabled:hover:text-ink disabled:cursor-not-allowed"
+          >
+            {visible ? <EyeOff aria-hidden className="size-5" /> : <Eye aria-hidden className="size-5" />}
+          </button>
+        </div>
+      </fieldset>
       <Button type="submit" busy={signIn.isPending} className="min-h-12 w-full text-base">
         {signIn.isPending ? 'Signing in' : 'Sign in'}
       </Button>

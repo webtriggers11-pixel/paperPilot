@@ -97,3 +97,24 @@ test('keeps trying to open when the API is down, instead of asking to sign in', 
 
   await waitFor(() => expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument())
 })
+
+test('the fields are locked while signing in, and free again when it fails', async () => {
+  let answer: (response: Response) => void = () => {}
+  stubApi({
+    'GET /client/auth/me': signedOut,
+    'POST /client/auth/login': () => new Promise<Response>((resolve) => (answer = resolve)),
+  })
+  openApp('/')
+
+  expect(await screen.findByLabelText('Email')).toHaveAttribute('placeholder', 'name@company.com')
+  await fillIn('priya@meridian.example', 'wrong password')
+
+  await waitFor(() => expect(screen.getByLabelText('Email')).toBeDisabled())
+  expect(screen.getByLabelText('Password')).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Signing in' })).toHaveAttribute('aria-disabled', 'true')
+
+  answer(problem(401))
+  expect(await screen.findByText('Wrong email or password.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Email')).toBeEnabled()
+  expect(screen.getByLabelText('Email')).toHaveValue('priya@meridian.example')
+})

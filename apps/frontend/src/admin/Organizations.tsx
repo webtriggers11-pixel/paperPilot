@@ -10,6 +10,7 @@ import type { Organization } from '../api/types'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { SelectField, TextArea, TextField } from '../ui/Field'
+import { FIELD, TYPED } from '../ui/field-class'
 import { countryName } from '../ui/format'
 import { Monogram } from '../ui/Monogram'
 import { MoreButton } from '../ui/MoreButton'
@@ -51,7 +52,8 @@ export function Organizations() {
           placeholder="Search by name"
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-12 w-full border border-[#64748f] bg-white pr-4 pl-11 placeholder:text-slate"
+          maxLength={200}
+          className={`${FIELD} ${TYPED} h-12 pr-4 pl-11`}
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -153,25 +155,37 @@ function CreateForm() {
   return (
     <form onSubmit={submit} className="space-y-5">
       {create.error && !taken && !Object.keys(fields).length && <Problem>{messageFor(create.error)}</Problem>}
-      <TextField label="Name" name="name" required autoComplete="off" error={taken ? messageFor(create.error) : fields.name} />
-      <SelectField label="Country" name="country" required defaultValue="" error={fields.country}>
-        <option value="" disabled>
-          Choose a country
-        </option>
-        {COUNTRIES.map(({ code, name }) => (
-          <option key={code} value={code}>
-            {name}
+      {/* Nothing changes under a form that is being sent. */}
+      <fieldset disabled={create.isPending} className="space-y-5">
+        <TextField
+          label="Name"
+          name="name"
+          required
+          maxLength={200}
+          autoComplete="off"
+          placeholder="e.g. Northwind Trading"
+          error={taken ? messageFor(create.error) : fields.name}
+        />
+        <SelectField label="Country" name="country" required defaultValue="" error={fields.country}>
+          <option value="" disabled>
+            Choose a country
           </option>
-        ))}
-      </SelectField>
-      <TextArea
-        label="Prompt (optional)"
-        name="prompt"
-        rows={4}
-        maxLength={20000}
-        hint="Leave it empty to start with the standard prompt. You can change it later."
-        error={fields.prompt}
-      />
+          {COUNTRIES.map(({ code, name }) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </SelectField>
+        <TextArea
+          label="Prompt (optional)"
+          name="prompt"
+          rows={4}
+          maxLength={20000}
+          placeholder="Read every field and line item the invoice prints."
+          hint="Leave it empty to start with the standard prompt. You can change it later."
+          error={fields.prompt}
+        />
+      </fieldset>
       <Button type="submit" busy={create.isPending} className="w-full">
         Create organization
       </Button>

@@ -1,8 +1,9 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { type Finding, isSearching, NOTHING } from './finding'
+import { FIELD, TYPED } from './field-class'
 
-const CONTROL = 'h-12 w-full border border-[#64748f] bg-white text-ink transition-colors hover:border-slate'
+const CONTROL = `${FIELD} ${TYPED} h-12`
 
 /** Search words and an upload-date range above a list. Typing settles for a moment before it searches. */
 export function ListSearch({ value, onChange, placeholder }: { value: Finding; onChange: (next: Finding) => void; placeholder: string }) {

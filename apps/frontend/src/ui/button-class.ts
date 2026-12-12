@@ -1,6 +1,7 @@
 const BASE =
   'inline-flex min-h-11 items-center justify-center gap-2 px-5 font-bold whitespace-nowrap ' +
-  'transition-[transform,background-color,border-color,color] duration-150 ease-land active:scale-[0.97] aria-disabled:cursor-default aria-disabled:active:scale-100'
+  'transition-[transform,background-color,border-color,color] duration-150 ease-land active:scale-[0.97] aria-disabled:cursor-default aria-disabled:active:scale-100 ' +
+  'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100'
 
 const VARIANTS = {
   /** The one main action */

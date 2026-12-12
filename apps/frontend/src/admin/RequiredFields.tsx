@@ -2,6 +2,7 @@ import { Plus, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useId } from 'react'
 import { type Draft, keyFor, MAX_FIELDS, problemsOf } from './required-fields'
+import { FIELD, TYPED } from '../ui/field-class'
 
 type Props = {
   title: string
@@ -44,16 +45,17 @@ export function RequiredFields({ title, hint, fields, onChange, example }: Props
                   const label = event.target.value
                   update(index, field.typed ? { label } : { label, key: keyFor(label) })
                 }}
-                className="min-h-11 w-full min-w-0 border border-line bg-white px-3 outline-offset-2 focus:border-ink"
+                className={`${FIELD} ${TYPED} min-h-11 min-w-0 px-3`}
               />
               <input
                 aria-label={`Key ${index + 1}`}
                 value={field.key}
                 maxLength={60}
                 spellCheck={false}
+                placeholder={keyFor(example)}
                 aria-invalid={problems[index] ? true : undefined}
                 onChange={(event) => update(index, { key: event.target.value.trim(), typed: true })}
-                className="min-h-11 w-full min-w-0 border border-line bg-ground px-3 text-slate outline-offset-2 focus:border-ink aria-invalid:border-rose"
+                className={`${FIELD} ${TYPED} min-h-11 min-w-0 bg-ground px-3 font-mono text-sm`}
               />
               <button
                 type="button"
