@@ -200,6 +200,7 @@ Paths are relative to the repo root; `apps/backend/` is shortened to `be/` and
     - `fe/src/api/types.ts`
     - `fe/src/admin/MailboxTable.tsx`, `fe/src/admin/MailboxTable.test.tsx`
     - `fe/src/admin/mailboxReturn.ts`, `fe/src/admin/MailboxReturn.tsx`, `fe/src/admin/Admin.tsx`
+    - `fe/src/admin/MailboxReturn.test.tsx`, `fe/src/admin/InvoiceTable.test.tsx`, `fe/src/client/InvoiceRow.test.tsx`
     - `fe/src/admin/OrganizationPage.tsx`, `fe/src/admin/Organizations.tsx`
     - `fe/src/admin/InvoiceTable.tsx`
     - `fe/src/admin/AdminInvoicePage.tsx`, `fe/src/admin/AdminInvoicePage.test.tsx`

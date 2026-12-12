@@ -335,3 +335,7 @@ Tags: item=FEAT-004 event=plan
 ## 2026-12-12 — FEAT-004 approved by the human; implementation started
 Human typed `approve FEAT-004` (plan fa998232915a). Covers requests + cryptography as direct deps, migration 0006 (additive), mail-scheduler and worker-mail services, importer in the soft-delete allow-list. Status planned → in-progress; .active = FEAT-004. T1 (foundation) next, then T2 ‖ T3 ‖ T4 as implementers in worktrees.
 Tags: item=FEAT-004 event=approved
+
+## 2026-12-12 — FEAT-004: disk full stopped T4; build cache cleared, T4 restarted
+T4's worktree install failed with ENOSPC (284 MB free). Cleared Docker build cache (4 GB, rebuildable; no images, volumes or data), removed the empty T4 worktree: 4.5 GB free. Worktrees branch from 50b4176 (session start), not main: implementers now fast-forward to main first and link node_modules/.venv from the main checkout instead of installing. T4 files: gain three test files (implementer's finding).
+Tags: item=FEAT-004 task=T4 event=blocked-env
