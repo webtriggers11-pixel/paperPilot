@@ -36,3 +36,8 @@ class PermanentError(Exception):
 
 class TemporaryError(Exception):
     """Worth trying again later. The message is shown to the client if every try fails."""
+
+    def __init__(self, message: str, spent: Spent | tuple[Spent, ...] = ()) -> None:
+        super().__init__(message)
+        # Answers billed before it went wrong; kept even though the job is tried again (BUG-007).
+        self.spent = (spent,) if isinstance(spent, Spent) else spent

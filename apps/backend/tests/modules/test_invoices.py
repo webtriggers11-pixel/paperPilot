@@ -84,6 +84,8 @@ class FakeGemini:
     def __init__(self) -> None:
         self.requests: list[httpx2.Request] = []
         self.answers: list[httpx2.Response | Exception] = [self.completed(ANSWER)]
+        # Runs once, before the next answer is given: what happens while the AI service reads.
+        self.meanwhile: Callable[[], None] | None = None
 
     @staticmethod
     def completed(value: object, status: str = "completed") -> httpx2.Response:
@@ -94,6 +96,9 @@ class FakeGemini:
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
+        if self.meanwhile is not None:
+            meanwhile, self.meanwhile = self.meanwhile, None
+            meanwhile()
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(answer, Exception):
             raise answer
@@ -994,3 +999,66 @@ def test_uploads_and_imports_say_where_they_came_from(
         )
     # For an imported invoice, the admin who connected the mailbox.
     assert admin_browser.get(f"/api/v1/admin/invoices/{imported.id}").json()["uploaded_by"]
+
+
+def admin_view(client: TestClient, admin: Account, invoice: dict) -> dict:
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+    return boss.get(f"/api/v1/admin/invoices/{invoice['id']}").json()
+
+
+def test_unusable_answers_that_are_retried_are_still_billed(
+    client: TestClient, member: Account, admin: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    # BUG-007: each unusable answer was billed by the AI service, then the retry forgot it.
+    unusable = FakeGemini.completed("not in the format")
+    gemini.answers = [unusable, unusable, FakeGemini.completed(ANSWER)]
+    invoice = uploaded(client)
+    queue.run_all()
+
+    seen = admin_view(client, admin, invoice)
+    assert seen["status"] == "done"
+    assert (seen["input_tokens"], seen["output_tokens"]) == (300, 126)
+
+
+def test_unusable_answers_until_the_dead_letter_queue_are_all_billed(
+    client: TestClient, member: Account, admin: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    gemini.answers = [FakeGemini.completed("not in the format")]
+    invoice = uploaded(client)
+    queue.run_all()
+
+    seen = admin_view(client, admin, invoice)
+    assert seen["status"] == "failed" and queue.dead == 1
+    tries = 1 + MAX_RETRIES
+    assert (seen["input_tokens"], seen["output_tokens"]) == (100 * tries, 42 * tries)
+
+
+def test_a_busy_careful_model_keeps_the_billed_first_read(
+    client: TestClient, member: Account, admin: Account, two_models: Queue, gemini: FakeGemini
+) -> None:
+    # The first model's unusable answer was billed; the careful model was busy, so the job retries.
+    gemini.answers = [
+        FakeGemini.completed("not in the format"),
+        httpx2.Response(503, json={"error": {}}),
+        FakeGemini.completed(ANSWER),
+    ]
+    seen = read(client, admin, two_models)
+    assert seen["status"] == "done"
+    assert seen["cost_usd"] == pytest.approx(2 * CHEAP)
+
+
+def test_a_duplicate_delivery_that_also_read_is_billed(
+    client: TestClient, member: Account, admin: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    invoice = uploaded(client)
+    queue.run(queue.jobs.pop(0))  # the check, which sends the extraction
+    [extraction] = queue.jobs
+    # RabbitMQ delivers the job again while the first delivery waits for its answer.
+    gemini.meanwhile = lambda: queue.run(extraction)
+    queue.run_all()
+
+    seen = admin_view(client, admin, invoice)
+    assert seen["status"] == "done"
+    assert len(gemini.requests) == 2
+    assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)

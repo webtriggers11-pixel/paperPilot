@@ -71,15 +71,17 @@ class Processor:
         reading = self._extractor.read(pdf, body, header, line)
 
         with self._waiting(job, "extracting") as invoice:
-            if invoice is None:
+            if invoice is not None:
+                invoice.status = "done"
+                invoice.finished_at = datetime.now(UTC)
+                invoice.result = reading.extraction.with_required(header, line).model_dump()
+                invoice.search_text = f"{invoice.file_name}\n{reading.extraction.words()}"
+                for spent in reading.spent:
+                    invoice.record(spent)
+                self._audit(invoice, job, "invoice.done")
                 return
-            invoice.status = "done"
-            invoice.finished_at = datetime.now(UTC)
-            invoice.result = reading.extraction.with_required(header, line).model_dump()
-            invoice.search_text = f"{invoice.file_name}\n{reading.extraction.words()}"
-            for spent in reading.spent:
-                invoice.record(spent)
-            self._audit(invoice, job, "invoice.done")
+        # Another delivery of this job got there first, but this read was billed too.
+        self.keep(job.invoice_id, reading.spent)
 
     def fail(self, job: Job, reason: str, spent: tuple[Spent, ...] = ()) -> None:
         with self._waiting(job, "queued", "checking", "extracting") as invoice:
@@ -88,6 +90,18 @@ class Processor:
                 for each in spent:  # the AI service answered and billed it, uselessly
                     invoice.record(each)
                 self._audit(invoice, job, "invoice.failed", reason=reason)
+                return
+        self.keep(job.invoice_id, spent)
+
+    def keep(self, invoice_id: UUID, spent: tuple[Spent, ...]) -> None:
+        """Adds what billed answers cost, whatever became of the job: the AI service charged it."""
+        if not spent:
+            return
+        with self._sessions.begin() as db:
+            invoice = db.get(Invoice, invoice_id, with_for_update=True)
+            if invoice is not None:
+                for each in spent:
+                    invoice.record(each)
 
     @contextmanager
     def _waiting(self, job: Job, *statuses: str) -> Iterator[Invoice | None]:

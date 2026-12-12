@@ -175,9 +175,9 @@ class GeminiExtractor:
             if first is None:
                 raise PermanentError(str(error), (*spent, *error.spent)) from None
             return Reading(mark(first, problems(first)), tuple(spent))
-        except TemporaryError:
+        except TemporaryError as error:
             if first is None:
-                raise
+                raise TemporaryError(str(error), (*spent, *error.spent)) from None
             return Reading(mark(first, problems(first)), tuple(spent))
         spent.append(answer.spent)
         if answer.extraction is not None:
@@ -186,7 +186,7 @@ class GeminiExtractor:
             return Reading(mark(first, problems(first)), tuple(spent))
         if isinstance(answer.error, PermanentError):
             raise PermanentError(str(answer.error), tuple(spent))
-        raise answer.error or TemporaryError("The AI service gave an unusable answer.")
+        raise TemporaryError(str(answer.error or UNUSABLE), tuple(spent))
 
     @staticmethod
     def _ask(client: genai.Client, model: Model, pdf: bytes, text: str) -> Answer:

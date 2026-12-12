@@ -106,6 +106,8 @@ def _task(step: Callable[[Job], None], processor: Processor) -> Callable[..., No
             processor.fail(job, str(error), error.spent)
         except (TemporaryError, DatabaseError, QueueError, SoftTimeLimitExceeded) as error:
             logger.warning("temporary failure, invoice=%s: %s", invoice_id, type(error).__name__)
+            if isinstance(error, TemporaryError):
+                processor.keep(job.invoice_id, error.spent)  # billed, though tried again
             if task.request.retries < MAX_RETRIES:
                 raise task.retry(exc=error, countdown=_delay(task.request.retries)) from error
             reason = str(error) if isinstance(error, TemporaryError) else UNEXPECTED
