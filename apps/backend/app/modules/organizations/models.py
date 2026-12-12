@@ -1,7 +1,8 @@
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Record
@@ -50,6 +51,10 @@ class Prompt(Record):
     organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"))
     version: Mapped[int]
     body: Mapped[str]
+    # Keys every result of this version has, as null when the invoice does not print them:
+    # [{"key": "invoice_number", "label": "Invoice number"}, ...]
+    header_fields: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
+    line_fields: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
 
     __table_args__ = (UniqueConstraint("organization_id", "version"),)

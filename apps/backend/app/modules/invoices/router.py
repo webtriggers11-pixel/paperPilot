@@ -60,6 +60,15 @@ class AdminInvoice(InvoiceSummary):
     output_tokens: int | None
 
 
+class AdminInvoiceOut(InvoiceOut):
+    """One invoice of any organization, for support: the client's view plus who and what it cost."""
+
+    organization: OrganizationRef
+    uploaded_by: str
+    input_tokens: int | None
+    output_tokens: int | None
+
+
 class Day(BaseModel):
     date: date
     done: int
@@ -152,18 +161,7 @@ async def get_invoice(invoice_id: UUID, member: Member, db: Database) -> Invoice
 async def get_invoice_file(
     invoice_id: UUID, member: Member, db: Database, storage: Storage
 ) -> FileResponse:
-    invoice = await _find(db, member, invoice_id)
-    path = storage.path(invoice.id)
-    if not await asyncio.to_thread(path.is_file):
-        logger.error("the file of invoice %s is missing", invoice.id)
-        raise HTTPException(404, "The file of this invoice is missing.")
-    return FileResponse(
-        path,
-        media_type="application/pdf",
-        filename=invoice.file_name,
-        content_disposition_type="inline",
-        headers={"Cache-Control": "private, no-cache"},
-    )
+    return await _file_response(storage, await _find(db, member, invoice_id))
 
 
 @client_router.post("/invoices/{invoice_id}/retry", status_code=202)
@@ -229,6 +227,33 @@ async def list_all_invoices(
         for invoice, name in rows
     ]
     return Page(items=items, total=total or 0)
+
+
+@admin_router.get("/invoices/{invoice_id}")
+async def get_any_invoice(invoice_id: UUID, _: Admin, db: Database) -> AdminInvoiceOut:
+    invoice = await _find_any(db, invoice_id)
+    out = await _invoice_out(db, invoice)
+    organization, uploader = (
+        await db.execute(
+            select(Organization.name, User.full_name)
+            .join(User, User.id == invoice.uploaded_by)
+            .where(Organization.id == invoice.organization_id)
+        )
+    ).one()
+    return AdminInvoiceOut(
+        **out.model_dump(),
+        organization=OrganizationRef(id=invoice.organization_id, name=organization),
+        uploaded_by=uploader,
+        input_tokens=invoice.input_tokens,
+        output_tokens=invoice.output_tokens,
+    )
+
+
+@admin_router.get("/invoices/{invoice_id}/file", response_class=FileResponse)
+async def get_any_invoice_file(
+    invoice_id: UUID, _: Admin, db: Database, storage: Storage
+) -> FileResponse:
+    return await _file_response(storage, await _find_any(db, invoice_id))
 
 
 @admin_router.get("/summary")
@@ -299,6 +324,27 @@ async def _start(db: AsyncSession, request: Request, member: Membership, invoice
         _audit(db, request, member, invoice, "invoice.failed", reason=reason)
         await db.commit()
         raise HTTPException(503, reason) from error
+
+
+async def _find_any(db: AsyncSession, invoice_id: UUID) -> Invoice:
+    invoice = await db.get(Invoice, invoice_id)
+    if invoice is None:
+        raise HTTPException(404, "This invoice does not exist.")
+    return invoice
+
+
+async def _file_response(storage: FileStorage, invoice: Invoice) -> FileResponse:
+    path = storage.path(invoice.id)
+    if not await asyncio.to_thread(path.is_file):
+        logger.error("the file of invoice %s is missing", invoice.id)
+        raise HTTPException(404, "The file of this invoice is missing.")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=invoice.file_name,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-cache"},
+    )
 
 
 async def _invoice_out(db: AsyncSession, invoice: Invoice) -> InvoiceOut:

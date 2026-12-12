@@ -10,6 +10,7 @@ from pydantic import (
     EmailStr,
     Field,
     StringConstraints,
+    field_validator,
 )
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -81,14 +82,43 @@ class UserOut(BaseModel):
     created_at: datetime
 
 
+type FieldKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,59}$")]
+type FieldLabel = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+]
+
+
+class RequiredField(BaseModel):
+    """A key every result has: the value, or null when the invoice does not print it."""
+
+    key: FieldKey
+    label: FieldLabel
+
+
+type RequiredFields = Annotated[list[RequiredField], Field(max_length=60)]
+
+
 class PromptIn(BaseModel):
     body: PromptBody
+    # Header level: one value per invoice. Line level: one value per line item.
+    header_fields: RequiredFields = []
+    line_fields: RequiredFields = []
+
+    @field_validator("header_fields", "line_fields")
+    @classmethod
+    def _keys_once(cls, fields: list[RequiredField]) -> list[RequiredField]:
+        keys = [field.key for field in fields]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Each key can be used only once.")
+        return fields
 
 
 class PromptOut(BaseModel):
     id: UUID
     version: int
     body: str
+    header_fields: list[RequiredField]
+    line_fields: list[RequiredField]
     created_by: str
     created_at: datetime
 
@@ -280,6 +310,8 @@ async def save_prompt(
         organization_id=organization_id,
         version=(newest or 0) + 1,
         body=body.body,
+        header_fields=[field.model_dump() for field in body.header_fields],
+        line_fields=[field.model_dump() for field in body.line_fields],
         created_by=admin.id,
     )
     db.add(prompt)
@@ -335,6 +367,8 @@ def _prompt_out(prompt: Prompt, author: str) -> PromptOut:
         id=prompt.id,
         version=prompt.version,
         body=prompt.body,
+        header_fields=prompt.header_fields,
+        line_fields=prompt.line_fields,
         created_by=author,
         created_at=prompt.created_at,
     )

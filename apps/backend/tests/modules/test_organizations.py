@@ -154,6 +154,38 @@ def test_each_saved_prompt_is_a_new_version(as_admin: TestClient) -> None:
     ]
 
 
+def test_a_prompt_version_keeps_its_required_fields(as_admin: TestClient) -> None:
+    url = f"{ORGANIZATIONS}/{create(as_admin)['id']}/prompts"
+    header = [{"key": "invoice_number", "label": "Invoice number"}]
+    line = [{"key": "hsn_code", "label": "HSN code"}, {"key": "gst_rate", "label": "GST rate"}]
+
+    saved = as_admin.post(
+        url, json={"body": "Read it.", "header_fields": header, "line_fields": line}
+    )
+
+    assert saved.status_code == 201
+    assert (saved.json()["header_fields"], saved.json()["line_fields"]) == (header, line)
+    newest, first = as_admin.get(url).json()["items"]
+    assert (newest["header_fields"], newest["line_fields"]) == (header, line)
+    assert (first["header_fields"], first["line_fields"]) == ([], [])
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        [{"key": "Invoice Number", "label": "Invoice number"}],
+        [{"key": "total", "label": ""}],
+        [{"key": "total", "label": "Total"}, {"key": "total", "label": "Grand total"}],
+        [{"key": f"field_{n}", "label": "F"} for n in range(61)],
+    ],
+)
+def test_required_fields_must_be_usable(as_admin: TestClient, fields: list[dict]) -> None:
+    url = f"{ORGANIZATIONS}/{create(as_admin)['id']}/prompts"
+
+    for level in ("header_fields", "line_fields"):
+        assert as_admin.post(url, json={"body": "x", level: fields}).status_code == 422
+
+
 def test_prompts_saved_at_the_same_moment_get_different_versions(as_admin: TestClient) -> None:
     url = f"{ORGANIZATIONS}/{create(as_admin)['id']}/prompts"
 

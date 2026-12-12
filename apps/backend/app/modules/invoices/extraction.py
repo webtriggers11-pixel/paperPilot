@@ -3,6 +3,7 @@
 import base64
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 import httpx2
 from google import genai
@@ -46,6 +47,24 @@ column in the COLUMNS order. Leave a value empty when its cell is empty. A secon
 under a description belongs to that description."""
 
 
+def message(prompt: str, header: list[dict[str, Any]], line: list[dict[str, Any]]) -> str:
+    """The organization's prompt, plus the keys its results must use.
+
+    Our code adds a required key the invoice does not print, as null, so the model spends no
+    output on it.
+    """
+    parts = [prompt]
+    if header:
+        names = ", ".join(f"{item['key']} ({item['label']})" for item in header)
+        parts.append(f"When the invoice prints one of these values, use exactly this key: {names}.")
+    if line:
+        names = ", ".join(f"{item['key']} ({item['label']})" for item in line)
+        parts.append(
+            f"When the line-item table has one of these columns, use exactly this key: {names}."
+        )
+    return "\n\n".join(parts)
+
+
 @dataclass(frozen=True)
 class Reading:
     extraction: Extraction
@@ -73,7 +92,13 @@ class GeminiExtractor:
             else None
         )
 
-    def read(self, pdf: bytes, prompt: str) -> Reading:
+    def read(
+        self,
+        pdf: bytes,
+        prompt: str,
+        header: list[dict[str, Any]],
+        line: list[dict[str, Any]],
+    ) -> Reading:
         if self._client is None:
             raise PermanentError(NOT_CONFIGURED)
         try:
@@ -87,7 +112,7 @@ class GeminiExtractor:
                         "data": base64.b64encode(pdf).decode(),
                         "mime_type": "application/pdf",
                     },
-                    {"type": "text", "text": prompt},
+                    {"type": "text", "text": message(prompt, header, line)},
                 ],
                 # The answer is plain text; our code builds the JSON (fewer output tokens).
                 generation_config={"thinking_level": self._thinking},

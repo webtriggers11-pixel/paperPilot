@@ -10,8 +10,9 @@ from pydantic import BaseModel, Field, model_validator
 class ExtractedField(BaseModel):
     key: str
     label: str
-    value: str
-    confidence: Annotated[int, Field(ge=0, le=100)]
+    # Null only for a required field the invoice does not print.
+    value: str | None
+    confidence: Annotated[int, Field(ge=0, le=100)] | None
     # Empty when the model is sure.
     reason: str
 
@@ -55,3 +56,32 @@ class Extraction(BaseModel):
             keys = sorted(seen, key=_old_order)
             data = {**data, "line_item_columns": [{"key": k, "label": label_for(k)} for k in keys]}
         return data
+
+    def with_required(
+        self, header: list[dict[str, Any]], line: list[dict[str, Any]]
+    ) -> "Extraction":
+        """Every required key is in the result: its value, or null when it is not printed.
+
+        Required header fields come first, in the organization's order, under its labels.
+        """
+        found = {field.key: field for field in self.fields}
+        required = [
+            found[item["key"]].model_copy(update={"label": item["label"]})
+            if item["key"] in found
+            else ExtractedField(
+                key=item["key"], label=item["label"], value=None, confidence=None, reason=""
+            )
+            for item in header
+        ]
+        named = {item["key"] for item in header}
+        fields = required + [field for field in self.fields if field.key not in named]
+
+        labels = {item["key"]: item["label"] for item in line}
+        columns = [
+            column.model_copy(update={"label": labels.get(column.key, column.label)})
+            for column in self.line_item_columns
+        ]
+        printed = {column.key for column in columns}
+        columns += [Column(key=k, label=label) for k, label in labels.items() if k not in printed]
+        lines = [{**dict.fromkeys(labels), **item} for item in self.line_items]
+        return Extraction(fields=fields, line_item_columns=columns, line_items=lines)

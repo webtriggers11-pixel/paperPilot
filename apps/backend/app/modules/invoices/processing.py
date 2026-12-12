@@ -64,16 +64,18 @@ class Processor:
             invoice.extracting_at = invoice.extracting_at or datetime.now(UTC)
             prompt = self._newest_prompt(invoice)
             invoice.prompt_id = prompt.id
+            body, header, line = prompt.body, prompt.header_fields, prompt.line_fields
 
         # No transaction is open during the slow call.
-        reading = self._extractor.read(self._storage.path(job.invoice_id).read_bytes(), prompt.body)
+        pdf = self._storage.path(job.invoice_id).read_bytes()
+        reading = self._extractor.read(pdf, body, header, line)
 
         with self._waiting(job, "extracting") as invoice:
             if invoice is None:
                 return
             invoice.status = "done"
             invoice.finished_at = datetime.now(UTC)
-            invoice.result = reading.extraction.model_dump()
+            invoice.result = reading.extraction.with_required(header, line).model_dump()
             invoice.model = reading.model
             invoice.input_tokens = reading.input_tokens
             invoice.output_tokens = reading.output_tokens

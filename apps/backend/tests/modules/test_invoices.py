@@ -175,6 +175,53 @@ def get(client: TestClient, invoice: dict) -> dict:
     return client.get(f"{INVOICES}/{invoice['id']}").json()
 
 
+def test_required_fields_are_always_in_the_result(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, db: Session
+) -> None:
+    db.add(
+        Prompt(
+            organization_id=member.organization_id,
+            version=2,
+            body="Read the invoice.",
+            header_fields=[
+                {"key": "supplier_gstin", "label": "Supplier GSTIN"},
+                {"key": "invoice_number", "label": "Invoice no."},
+            ],
+            line_fields=[
+                {"key": "quantity", "label": "Quantity"},
+                {"key": "discount", "label": "Discount"},
+            ],
+            created_by=member.user_id,
+        )
+    )
+    db.commit()
+
+    invoice = uploaded(client)
+    queue.run_all()
+    result = get(client, invoice)["result"]
+
+    # Not printed: null. Printed: the value, under the organization's label. Then the rest.
+    assert [(f["key"], f["label"], f["value"]) for f in result["fields"]] == [
+        ("supplier_gstin", "Supplier GSTIN", None),
+        ("invoice_number", "Invoice no.", "INV-1"),
+    ]
+    assert result["fields"][0]["confidence"] is None
+    assert [(c["key"], c["label"]) for c in result["line_item_columns"]] == [
+        ("description", "Description"),
+        ("hsn_code", "HSN/SAC"),
+        ("quantity", "Quantity"),
+        ("gst_rate", "GST"),
+        ("amount", "Amount (₹)"),
+        ("discount", "Discount"),
+    ]
+    assert result["line_items"] == [{**EXTRACTION["line_items"][0], "discount": None}]
+
+    # The model learns the keys, so it can use them, but writes nothing for the missing ones.
+    text = json.loads(gemini.requests[0].content)["input"][0]["content"][1]["text"]
+    assert text.startswith("Read the invoice.")
+    assert "supplier_gstin (Supplier GSTIN)" in text and "discount (Discount)" in text
+
+
 def test_an_invoice_from_upload_to_result(
     client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, db: Session
 ) -> None:
@@ -471,6 +518,28 @@ def test_no_client_endpoint_is_open_to_visitors_or_admins(
     assert statuses() == {401}
     sign_in(client, "admin", admin)
     assert statuses() == {401}
+
+
+def test_an_admin_can_open_any_invoice_and_its_pdf(
+    client: TestClient, member: Account, admin: Account, queue: Queue, db: Session
+) -> None:
+    content = pdf()
+    invoice = uploaded(client, content)
+    queue.run_all()
+    admin_url = f"/api/v1/admin/invoices/{invoice['id']}"
+
+    # A client cannot use the admin's door, not even for its own invoice.
+    assert {client.get(u).status_code for u in (admin_url, f"{admin_url}/file")} == {401}
+
+    sign_in(client, "admin", admin)
+    seen = client.get(admin_url).json()
+    assert (seen["status"], seen["result"]) == ("done", EXTRACTION)
+    assert seen["organization"]["id"] == str(member.organization_id)
+    assert seen["uploaded_by"] and (seen["input_tokens"], seen["output_tokens"]) == (100, 42)
+    assert client.get(f"{admin_url}/file").content == content
+
+    unknown = f"/api/v1/admin/invoices/{uuid4()}"
+    assert {client.get(u).status_code for u in (unknown, f"{unknown}/file")} == {404}
 
 
 def test_the_answer_is_plain_text_and_old_results_still_open(
