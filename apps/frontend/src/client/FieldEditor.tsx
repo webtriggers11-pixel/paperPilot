@@ -11,7 +11,11 @@ import { INVOICES } from './invoices'
 import { useEditResult, visible } from './review'
 
 /** What the popup is open for: a value on the invoice, or a new one from a drawn box (or none, from the keyboard). */
-export type EditorTarget = { mode: 'edit'; key: string } | { mode: 'add'; page: number | null; box: Box | null }
+export type EditorTarget =
+  | { mode: 'edit'; key: string }
+  | { mode: 'add'; page: number | null; box: Box | null }
+  /** A line-item cell (AC26): `row` is its stored index, `line` its place on screen; `box` is where it was found. */
+  | { mode: 'cell'; row: number; column: string; label: string; line: number; page: number | null; box: Box | null }
 
 type Props = {
   invoice: Pick<Invoice, 'id' | 'result'>
@@ -78,6 +82,10 @@ function Editor({ invoice, base, target, runs, onClose, title }: EditorProps) {
     })
   const shared = { title, busy: edit.isPending, error: edit.error, onClose }
   if (target.mode === 'add') return <AddForm {...shared} fields={fields} target={target} runs={runs} send={send} />
+  if (target.mode === 'cell') {
+    const line = invoice.result?.moderated.line_items[target.row]
+    return line && !line.removed ? <CellForm {...shared} target={target} stored={line.values[target.column] ?? null} send={send} /> : null
+  }
   const field = fields.find(({ key }) => key === target.key)
   return field ? <EditForm {...shared} field={field} runs={runs} send={send} /> : null
 }
@@ -98,6 +106,29 @@ function EditForm({ title, busy, error, onClose, send, field, runs }: FormProps 
       <p className="text-sm text-slate">
         {field.page === null ? 'Page not known' : `Page ${field.page}`}
         {!box && <span className="block">Not found on the page</span>}
+      </p>
+      <ValueBox value={value} onChange={setValue} onSave={save} />
+    </Form>
+  )
+}
+
+/** A line-item cell, chosen in the table and shown on the PDF (AC26). */
+function CellForm({
+  title,
+  busy,
+  error,
+  onClose,
+  send,
+  target,
+  stored,
+}: FormProps & { target: Extract<EditorTarget, { mode: 'cell' }>; stored: string | null }) {
+  const [value, setValue] = useState(stored ?? '')
+  const save = () => send([{ op: 'set_cell', row: target.row, column: target.column, value: valueOf(value) }])
+  return (
+    <Form title={`${target.label}, line ${target.line}`} id={title} onSubmit={save} busy={busy} error={error} onClose={onClose}>
+      <p className="text-sm text-slate">
+        {target.page === null ? 'Page not known' : `Page ${target.page}`}
+        {!target.box && <span className="block">Not found on the page</span>}
       </p>
       <ValueBox value={value} onChange={setValue} onSave={save} />
     </Form>

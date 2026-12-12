@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Toaster } from 'sonner'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { get } from '../api/client'
 import type { Invoice, InvoiceResult, ModeratedColumn, ModeratedLine } from '../api/types'
 import { invoice as queued, stubApi } from '../test/app'
 import { INVOICES, invoiceKey } from './invoices'
-import { LineItems } from './LineItems'
+import { type ChosenCell, LineItems } from './LineItems'
 import { useEditResult, visible } from './review'
 
 const column = (key: string, label: string, more: Partial<ModeratedColumn> = {}): ModeratedColumn => ({
@@ -35,20 +35,20 @@ const done: Invoice = { ...queued, status: 'done', result: result(5) }
 const PATCH = 'PATCH /client/invoices/i-1/result'
 
 /** The Line items tab as the page wires it; `shown` passes the rows as `visible()` gives them. */
-function Panel({ shown }: { shown: boolean }) {
+function Panel({ shown, onChoose }: { shown: boolean; onChoose?: (cell: ChosenCell, button: HTMLElement) => void }) {
   const { data = done } = useQuery({ queryKey: invoiceKey('i-1'), queryFn: ({ signal }) => get<Invoice>(`${INVOICES}/i-1`, signal) })
   const edit = useEditResult(data)
   const { moderated } = data.result!
   const items = shown ? visible(moderated).line_items : moderated.line_items
-  return <LineItems columns={moderated.line_item_columns} items={items} onSave={edit.mutateAsync} />
+  return <LineItems columns={moderated.line_item_columns} items={items} onSave={edit.mutateAsync} onChoose={onChoose} />
 }
-function open(shown = false) {
+function open(shown = false, onChoose?: (cell: ChosenCell, button: HTMLElement) => void) {
   const api = stubApi({ [PATCH]: result(6) })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(invoiceKey('i-1'), done)
   render(
     <QueryClientProvider client={client}>
-      <Panel shown={shown} />
+      <Panel shown={shown} onChoose={onChoose} />
       <Toaster />
     </QueryClientProvider>,
   )
@@ -174,4 +174,16 @@ test('without onSave the table is only read', () => {
   render(<LineItems columns={COLUMNS} items={LINES} />)
   expect(screen.getByRole('table')).toHaveTextContent('Flour')
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+test('AC26: with onChoose a cell is chosen, by its stored row, instead of being edited in place', () => {
+  const onChoose = vi.fn()
+  open(true, onChoose)
+  const qty = screen.getByRole('button', { name: 'Qty, line 1: 2. Edit' })
+  fireEvent.click(qty)
+  expect(onChoose).toHaveBeenCalledWith({ row: 1, column: 'qty', label: 'Qty', line: 1, value: '2' }, qty)
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  // An empty cell is chosen too, with no value.
+  fireEvent.click(screen.getByRole('button', { name: 'Amount, line 2: not given. Edit' }))
+  expect(onChoose).toHaveBeenLastCalledWith({ row: 2, column: 'amount', label: 'Amount', line: 2, value: null }, expect.any(HTMLElement))
 })

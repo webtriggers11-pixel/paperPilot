@@ -4,7 +4,7 @@ import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } 
 import { Link, useParams } from 'react-router'
 import { ApiError, get, post } from '../api/client'
 import { messageFor } from '../api/messages'
-import type { Box, EditOp, Invoice, InvoiceResult } from '../api/types'
+import type { Box, EditOp, Invoice, InvoiceResult, ModeratedField } from '../api/types'
 import { Button } from '../ui/Button'
 import { buttonClass } from '../ui/button-class'
 import { duration } from '../ui/format'
@@ -14,10 +14,10 @@ import { useTitle } from '../ui/useTitle'
 import { EditHistory } from './EditHistory'
 import { type EditorTarget, FieldEditor } from './FieldEditor'
 import { FieldList } from './FieldList'
-import { findBox } from './findValue'
+import { findBox, findInRow } from './findValue'
 import { fieldId, fileKey, INVOICES, invoiceKey, isFinished, SUMMARY } from './invoices'
 import { JsonView } from './JsonView'
-import { LineItems } from './LineItems'
+import { type ChosenCell, LineItems } from './LineItems'
 import { ReadAgain } from './ReadAgain'
 import { useEditResult, useReview, visible } from './review'
 import { ScanTable } from './ScanTable'
@@ -174,15 +174,18 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
   // The row a field was chosen from, for the popup to give the focus back to; and the field whose popup
   // waits for the view to settle on its box (AC24).
   const [row, setRow] = useState<HTMLElement | null>(null)
-  const waiting = useRef<string | null>(null)
-  const openEditor = (key: string, at: HTMLElement | null) => {
+  const waiting = useRef<EditorTarget | null>(null)
+  const openEditor = (next: EditorTarget, at: HTMLElement | null) => {
     setAnchor(at)
-    setTarget({ mode: 'edit', key })
+    setTarget(next)
   }
+  // A line-item cell chosen in the table (AC26): drawn on the PDF as a value of its own while chosen.
+  const [cell, setCell] = useState<{ field: ModeratedField; target: EditorTarget } | null>(null)
   const select = (key: string, from?: HTMLElement | null) => {
     const field = fields.find((item) => item.key === key)
     if (!field) return
     setRow(from ?? null)
+    setCell(null)
     const box = field.page === null ? null : (boxes?.[key] ?? null)
     if (field.page !== null) {
       review.setPage(field.page)
@@ -190,16 +193,43 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
       setFocus((last) => ({ box, at: (last?.at ?? 0) + 1 }))
     }
     // Without a box there is nothing to scroll to: the popup opens at the row at once.
-    if (box) waiting.current = key
-    else openEditor(key, from ?? null)
+    if (box) waiting.current = { mode: 'edit', key }
+    else openEditor({ mode: 'edit', key }, from ?? null)
+  }
+  const chooseCell = (chosen: ChosenCell, button: HTMLElement) => {
+    if (!result) return
+    const page = result.moderated.line_items[chosen.row]?.page ?? null
+    const values = result.moderated.line_items[chosen.row]?.values ?? {}
+    // The row's other values, in column order, find the row's line on the page.
+    const anchors = result.moderated.line_item_columns
+      .filter((column) => !column.removed && column.key !== chosen.column)
+      .map((column) => values[column.key] ?? null)
+    const box = page === null ? null : findInRow(review.runs[page - 1] ?? [], chosen.value, anchors)
+    const key = `cell:${chosen.row}:${chosen.column}`
+    const next: EditorTarget = { mode: 'cell', ...chosen, page, box }
+    setRow(button)
+    if (page !== null) {
+      const field: ModeratedField = {
+        key, label: `${chosen.label}, line ${chosen.line}`, value: chosen.value, page, box,
+        confidence: null, check: false, reason: '', is_editable: true, is_edited: false, source: 'ai',
+      }
+      setCell({ field, target: next })
+      review.setPage(page)
+      review.setSelected(key)
+      setFocus((last) => ({ box, at: (last?.at ?? 0) + 1 }))
+    }
+    if (box) waiting.current = next
+    else openEditor(next, button)
   }
   const focused = () => {
-    const key = waiting.current
+    const next = waiting.current
     waiting.current = null
-    if (!key) return
+    if (!next || next.mode === 'add') return
+    const key = next.mode === 'edit' ? next.key : `cell:${next.row}:${next.column}`
     const box = paper.current?.querySelector<HTMLElement>(`[data-field-key="${CSS.escape(key)}"]`)
-    openEditor(key, box ?? row)
+    openEditor(next, box ?? row)
   }
+  const shown = useMemo(() => (cell ? [...fields, cell.field] : fields), [fields, cell])
   return (
     // A finished invoice gives the PDF three fifths of the width; while it is read, half (AC25).
     <div
@@ -216,7 +246,7 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
           page={review.page}
           onPage={review.setPage}
           onText={review.setRuns}
-          fields={fields}
+          fields={shown}
           selected={review.selected}
           focus={focus}
           onFocused={focused}
@@ -225,7 +255,8 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
           onBoxClick={(key, element) => {
             setRow(null)
             setAnchor(element)
-            setTarget({ mode: 'edit', key })
+            // The chosen cell's box opens the cell again; any other box is a field.
+            setTarget(cell?.field.key === key ? cell.target : { mode: 'edit', key })
             review.setSelected(key)
           }}
           onDraw={(box, element) => {
@@ -251,6 +282,7 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
             base={base}
             boxes={boxes}
             onSelect={select}
+            onChooseCell={chooseCell}
             onSave={edit.mutateAsync}
           />
         ) : (
@@ -322,10 +354,12 @@ type ResultProps = {
   boxes: Record<string, Box | null> | undefined
   /** Shows the value on the PDF. */
   onSelect: (key: string, row?: HTMLElement | null) => void
+  /** Shows a line-item cell on the PDF and opens its popup there (AC26). */
+  onChooseCell: (cell: ChosenCell, button: HTMLElement) => void
   onSave: (ops: EditOp[]) => Promise<unknown>
 }
 
-function Result({ invoice, result, from, base, boxes, onSelect, onSave }: ResultProps) {
+function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, onSave }: ResultProps) {
   // What the invoice holds now; the JSON tab shows the whole result, the AI's reading included.
   const { fields, line_items } = visible(result.moderated)
   const doubtful = fields.filter(({ check }) => check)
@@ -405,7 +439,7 @@ function Result({ invoice, result, from, base, boxes, onSelect, onSave }: Result
               value: 'items',
               label: `Line items (${line_items.length})`,
               // The stored columns: removed ones still count when a new column's key is made.
-              content: <LineItems columns={result.moderated.line_item_columns} items={line_items} onSave={onSave} />,
+              content: <LineItems columns={result.moderated.line_item_columns} items={line_items} onSave={onSave} onChoose={onChooseCell} />,
             },
             { value: 'history', label: 'History', content: <EditHistory invoiceId={invoice.id} base={base} result={result} /> },
             { value: 'json', label: 'JSON', content: <JsonView data={result} fileName={invoice.file_name} /> },

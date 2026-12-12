@@ -547,7 +547,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC25
 
-- [ ] T16: Choosing a line-item cell turns, zooms and opens its popup (AC26).
+- [x] T16: Choosing a line-item cell turns, zooms and opens its popup (AC26).
   - `findValue.ts` (`findInRow`), `LineItems.tsx` (`onChoose`), `InvoicePage.tsx` (cell choice,
     focus, popup), `Highlights.tsx` (`extra` box), `FieldEditor.tsx` (cell mode, `set_cell`).
   - Tests:

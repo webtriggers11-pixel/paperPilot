@@ -730,3 +730,11 @@ Tags: V1:pass attempts=1 item=FEAT-010
 ## 2026-12-12 — FEAT-010 plan change: line-item cells linked to the PDF (AC26, T16)
 The human: "Line items not scroll and pop-up open". Line-item cells only edited in place. Added AC26 and T16: choosing a cell turns to the row page, zooms to 200%, centres the value found on the row line (findInRow, in the browser), highlights it, then opens a popup that saves with set_cell. Frontend only, using the existing edit ops. This changes plan.md; the approval of f8350184d9f6 is void until the human approves again.
 Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan with T16 approved
+The human typed `approve FEAT-010` (plan 485797911d29).
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T16 done: line-item cells linked to the PDF
+findValue.findInRow finds a cell on the line of the row's first printed other value, and falls back to the first match on the page. LineItems.onChoose: a chosen cell calls it instead of opening the in-place editor. Review.chooseCell turns to the row page, finds the box, sets focus (200%), and opens a FieldEditor cell popup after the settle (or at once at the cell with no box). The popup saves set_cell by the stored row; Escape returns the focus to the cell; a box click on the chosen cell opens it again. One departure from the plan: Highlights is unchanged (no `extra` prop). The chosen cell is passed to it as one more value, with key `cell:<row>:<column>` and its found box, which gives the same outline and data-field-key, so Highlights.tsx and its test are untouched. Tests: findInRow (row line, skipping values that are not printed, fallback, null), LineItems onChoose with the stored row and an empty cell, FieldEditor cell mode (title, page, set_cell, empty means null, not found), InvoicePage (the decoy "45" above the row is passed over, 200%, popup after the settle, Escape back to the cell, set_cell row 1 past a removed row, and a value not on the page opening at once at 100%). Live on the mock: choosing Qty line 2 gave 200%, the row's "45" outlined, and the popup "Qty, line 2 / Page 1", with no console errors (screenshot-1797099718285-21). Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 209).
+Tags: V1:pass attempts=1 item=FEAT-010

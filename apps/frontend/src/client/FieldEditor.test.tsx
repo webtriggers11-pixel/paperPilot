@@ -24,7 +24,15 @@ const RESULT: InvoiceResult = {
     extracted_at: queued.created_at, model: 'gemini-3.6-flash', prompt_id: 'p-1', edited_by: null, edited_by_name: null, edited_at: null,
   },
   prediction: { fields: FIELDS, line_item_columns: [], line_items: [] },
-  moderated: { fields: FIELDS, line_item_columns: [], line_items: [] },
+  moderated: {
+    fields: FIELDS,
+    line_item_columns: [{ key: 'qty', label: 'Qty', is_edited: false, source: 'ai' }],
+    // A removed row first: a cell is named by its stored row.
+    line_items: [
+      { page: 1, values: { qty: '9' }, is_edited: true, source: 'user', removed: true },
+      { page: 1, values: { qty: '45' }, is_edited: false, source: 'ai' },
+    ],
+  },
 }
 const done: Invoice = { ...queued, status: 'done', page_count: 2, result: RESULT }
 /** A fixture text layer. Page 2 prints "Ship to" over two lines, with "Harbour" set after "Dock 4" in the stream. */
@@ -193,4 +201,25 @@ test('AC19: the focus starts in the popup, Tab stays inside, and Escape closes i
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   await waitFor(() => expect(opener).toHaveFocus())
   expect(sent()).toEqual([])
+})
+
+test('AC26: a cell popup shows the column, the line and the page, and Save sends set_cell by the stored row', async () => {
+  const { sent } = open({ mode: 'cell', row: 1, column: 'qty', label: 'Qty', line: 1, page: 1, box: { x: 0.6, y: 0.5, w: 0.04, h: 0.02 } })
+  const popup = await screen.findByRole('dialog', { name: 'Qty, line 1' })
+  expect(popup).toHaveTextContent('Page 1')
+  expect(popup).not.toHaveTextContent('Not found on the page')
+  // The value as the invoice holds it now.
+  expect(value().value).toBe('45')
+  fireEvent.change(value(), { target: { value: ' ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // An empty value is no value.
+  expect(sent()).toEqual([{ version: 7, ops: [{ op: 'set_cell', row: 1, column: 'qty', value: null }] }])
+})
+
+test('AC26: a cell not found on its page says so', async () => {
+  open({ mode: 'cell', row: 1, column: 'qty', label: 'Qty', line: 1, page: null, box: null })
+  const popup = await screen.findByRole('dialog', { name: 'Qty, line 1' })
+  expect(popup).toHaveTextContent('Page not known')
+  expect(popup).toHaveTextContent('Not found on the page')
 })

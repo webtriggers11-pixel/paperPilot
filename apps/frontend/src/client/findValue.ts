@@ -203,3 +203,24 @@ export function keyFromLabel(label: string, taken: Iterable<string> = []): strin
     if (!used.has(key)) return key
   }
 }
+
+/**
+ * Where a line-item cell's `value` is printed on its row's page (AC26). The row's other values, in column
+ * order, are `anchors`: the first one found marks the row's band on the page (its height, and half again
+ * above and below), and `value` is looked for among the runs whose middle is in that band. So a "12" in a
+ * quantity column is its own row's, not another "12" higher up. Without a band or a match there, the first
+ * match on the page.
+ */
+export function findInRow(runs: Run[], value: string | null, anchors: (string | null)[]): Box | null {
+  for (const anchor of anchors) {
+    const line = findBox(runs, anchor)
+    if (!line) continue
+    const top = line.y - line.h / 2
+    const bottom = line.y + line.h * 1.5
+    const band = runs.filter((run) => run.y + run.h / 2 >= top && run.y + run.h / 2 <= bottom)
+    const found = findBox(band, value)
+    if (found) return found
+    break
+  }
+  return findBox(runs, value)
+}

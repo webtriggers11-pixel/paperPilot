@@ -48,7 +48,12 @@ type Props = {
   items: Line[]
   /** Sends the ops and settles when the answer is in. Without it the table cannot be edited. */
   onSave?: (ops: EditOp[]) => Promise<unknown>
+  /** A cell chosen, when the page links cells to the PDF: it opens the cell's popup there instead of editing in place (AC26). */
+  onChoose?: (cell: ChosenCell, button: HTMLElement) => void
 }
+
+/** A line-item cell chosen in the table: its stored row index, its column, and what the popup shows. */
+export type ChosenCell = { row: number; column: string; label: string; line: number; value: string | null }
 
 /** What a send came to: saved, overtaken by someone else's change (the page has said so), or failed. */
 type Outcome = 'saved' | 'stale' | 'failed'
@@ -82,7 +87,7 @@ const cellName = ({ row, column }: Cell) => `${row}:${column}`
 type ColumnAsk = { kind: 'rename' | 'add' | 'remove'; column: Column }
 
 /** The invoice's own table: whatever columns it prints, in its order, with the same headings. */
-export function LineItems({ columns: stored, items, onSave }: Props) {
+export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
   const columns = stored.filter(({ removed }) => !removed)
   const rows: Row[] = items.flatMap((item, position) => (item.removed ? [] : [{ ...item, index: item.index ?? position }]))
   /** The table is drawn (it is not while there are no rows), so there is something to measure. */
@@ -165,6 +170,7 @@ export function LineItems({ columns: stored, items, onSave }: Props) {
   }
 
   const edit: Editing | undefined = onSave && {
+    choose: onChoose,
     cell,
     draft,
     busy: cellSend.busy,
@@ -312,6 +318,8 @@ type Editing = {
   error: unknown
   setDraft: (value: string) => void
   open: (cell: Cell, value: string | null) => void
+  /** Set when a chosen cell opens its popup by the PDF instead of being edited in place. */
+  choose?: (cell: ChosenCell, button: HTMLElement) => void
   save: () => Promise<void>
   cancel: () => void
   addRow: (row: Row) => void
@@ -410,7 +418,11 @@ function ItemTable({ columns, items, roomy = false, edit }: TableProps) {
                       type="button"
                       data-cell={cellName(here)}
                       aria-label={`${column.label}, line ${position + 1}: ${value ?? 'not given'}. Edit`}
-                      onClick={() => edit.open(here, value)}
+                      onClick={(event) =>
+                        edit.choose
+                          ? edit.choose({ ...here, label: column.label, line: position + 1, value: value ?? null }, event.currentTarget)
+                          : edit.open(here, value)
+                      }
                       className={`-mx-1 -my-1 block min-h-8 w-[calc(100%+0.5rem)] px-1 py-1 hover:bg-ground ${shape} ${number ? '' : 'text-left'}`}
                     >
                       {value ?? missing}

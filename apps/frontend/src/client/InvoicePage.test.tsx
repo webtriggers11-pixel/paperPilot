@@ -18,7 +18,14 @@ import type { Run } from './findValue'
 /** A fixture text layer: page 1 prints the invoice number, page 2 the total. */
 const { RUNS } = vi.hoisted(() => ({
   RUNS: [
-    [{ str: 'Invoice no: INV-10482', x: 0.1, y: 0.1, w: 0.4, h: 0.02 }],
+    [
+      { str: 'Invoice no: INV-10482', x: 0.1, y: 0.1, w: 0.4, h: 0.02 },
+      // A line item's row (AC26), below a "45" that is not its quantity.
+      { str: 'Route 45', x: 0.1, y: 0.3, w: 0.2, h: 0.02 },
+      { str: 'Pallet storage', x: 0.1, y: 0.5, w: 0.28, h: 0.02 },
+      { str: '45', x: 0.6, y: 0.5, w: 0.04, h: 0.02 },
+      { str: '4,275.00', x: 0.8, y: 0.5, w: 0.16, h: 0.02 },
+    ],
     [{ str: 'Total due 1,200.00', x: 0.5, y: 0.8, w: 0.3, h: 0.02 }],
   ],
 }))
@@ -433,6 +440,60 @@ test('AC16, AC23, AC24: choosing a field turns the page, zooms to its box, then 
   expect(await screen.findByText('Page 1 of the PDF')).toBeInTheDocument()
   await later(0.5)
   expect(await screen.findByRole('dialog', { name: 'Invoice number' })).toBeInTheDocument()
+})
+
+test('AC26: choosing a line-item cell zooms to it on its row, opens its popup there, and saves the cell', async () => {
+  const { to } = open(reviewed(), { [PATCH]: ({ body }: Call) => ({ ...reviewed((body as ResultEdit).version).result!, version: 5 }) })
+  expect(await screen.findByText('Page 1 of the PDF')).toBeInTheDocument()
+  const scrollTo = vi.fn()
+  HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
+  const items = await openTab('Line items (1)')
+  const qty = items.getByRole('button', { name: 'Qty, line 1: 45. Edit' })
+  qty.focus()
+  fireEvent.click(qty)
+
+  // The row's own "45" is outlined, not the one in "Route 45" above it; the view zooms in and moves to it.
+  const box = await screen.findByRole('button', { name: 'Qty, line 1: 45' })
+  expect(box).toHaveAttribute('aria-current', 'true')
+  expect(box.style.top).toBe('50%')
+  expect(screen.getByText('200%')).toBeInTheDocument()
+  expect(scrollTo).toHaveBeenCalledTimes(1)
+  // No popup until the scroll has settled, and none in the table: the cell is not edited in place.
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(items.queryByRole('textbox')).not.toBeInTheDocument()
+  await later(0.5)
+  const popup = await screen.findByRole('dialog', { name: 'Qty, line 1' })
+  expect(popup).toHaveTextContent('Page 1')
+  const value = within(popup).getByRole('textbox', { name: 'Value' })
+  expect(value).toHaveValue('45')
+
+  // Escape gives the focus back to the cell.
+  fireEvent.keyDown(popup, { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(qty).toHaveFocus()
+
+  // Chosen again (a button: Enter clicks it too), Save sends the cell by its stored row (the removed row
+  // before it still counts).
+  fireEvent.click(qty)
+  await later(0.5)
+  const again = await screen.findByRole('dialog', { name: 'Qty, line 1' })
+  fireEvent.change(within(again).getByRole('textbox', { name: 'Value' }), { target: { value: '46' } })
+  fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(to('PATCH', '/client/invoices/i-1/result')[0].body).toEqual({
+    version: 4,
+    ops: [{ op: 'set_cell', row: 1, column: 'qty', value: '46' }],
+  })
+})
+
+test('AC26: a cell whose value is not on its page opens its popup by the cell at once', async () => {
+  open(reviewed())
+  expect(await screen.findByText('Page 1 of the PDF')).toBeInTheDocument()
+  const items = await openTab('Line items (1)')
+  fireEvent.click(items.getByRole('button', { name: 'HSN/SAC, line 1: 4802. Edit' }))
+  const popup = await screen.findByRole('dialog', { name: 'HSN/SAC, line 1' })
+  expect(popup).toHaveTextContent('Not found on the page')
+  expect(screen.getByText('100%')).toBeInTheDocument()
 })
 
 test('AC24: the Edit button edits in place and opens no popup', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { findBox, keyFromLabel, normalise, normaliseValue, type Run, splitWords, valueVariants, wordsInBox } from './findValue'
+import { findBox, findInRow, keyFromLabel, normalise, normaliseValue, type Run, splitWords, valueVariants, wordsInBox } from './findValue'
 
 // The same vectors as the server's test_pages.py (plan, Data).
 describe('normalisation', () => {
@@ -168,4 +168,28 @@ test('AC22: a date and a priced amount are boxed where they are printed', () => 
   expect(total.w).toBeCloseTo(0.18, 5)
   expect(total.y).toBeCloseTo(0.8, 5)
   expect(findBox(runs, '2026-11-29')).toBeNull()
+})
+
+describe('findInRow (AC26)', () => {
+  // Two rows that both print a "12", and a "12" in the header above them.
+  const page: Run[] = [
+    { str: 'Order 12', x: 0.1, y: 0.1, w: 0.16, h: 0.02 },
+    { str: 'Refrigerated transport', x: 0.1, y: 0.4, w: 0.44, h: 0.02 },
+    { str: '12', x: 0.6, y: 0.4, w: 0.04, h: 0.02 },
+    { str: 'Pallet storage', x: 0.1, y: 0.45, w: 0.28, h: 0.02 },
+    { str: '12', x: 0.6, y: 0.45, w: 0.04, h: 0.02 },
+    { str: '95.00', x: 0.7, y: 0.45, w: 0.1, h: 0.02 },
+  ]
+  test("finds the value on the line of the row's first value that is printed", () => {
+    expect(findInRow(page, '12', ['Pallet storage', '95.00'])!.y).toBeCloseTo(0.45)
+    expect(findInRow(page, '12', ['Refrigerated transport'])!.y).toBeCloseTo(0.4)
+    // A value of the row that is not printed is passed over.
+    expect(findInRow(page, '12', [null, 'Not printed', 'Pallet storage'])!.y).toBeCloseTo(0.45)
+  })
+  test('falls back to the first match on the page without a line, or without the value on it', () => {
+    expect(findInRow(page, '12', [])!.y).toBeCloseTo(0.1)
+    expect(findInRow(page, '12', ['Not printed'])!.y).toBeCloseTo(0.1)
+    expect(findInRow(page, 'Order', ['Pallet storage'])!.y).toBeCloseTo(0.1)
+    expect(findInRow(page, null, ['Pallet storage'])).toBeNull()
+  })
 })
