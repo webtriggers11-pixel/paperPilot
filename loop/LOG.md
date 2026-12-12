@@ -432,3 +432,12 @@ Tags: V1:pass attempts=2 item=BUG-008
 Reviewer: VERIFY: PASS steps=9 at 603196b; regression guard proven (4 tests red without the source fix: (100, 42) != (300, 126), (None, None) != (500, 210), 8.8e-05 != 0.000176, (100, 42) != (200, 84)). Findings: keep() error escapes the task (medium), late duplicate overwrites model (low), outdated-fail path untested (low). Two new tests red first ('extracting' == 'done'; 'gemini-4-hydrogen' == 'gemini-3.1-flash-lite'), then fixed. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (318 backend, 100 frontend).
 TAGS: V2:request-changes cats=error-handling,correctness,missing-test regression-guard:proven
 Tags: V1:pass attempts=1 item=BUG-007
+
+## 2026-12-12 — BUG-007 V2 round 2: approve
+Reviewer verify: VERIFY: PASS steps=9 mode=full shuffle=off (318 backend, 100 frontend) at c2f3a0c. Regression guard proven: 'extracting' == 'done' and 'gemini-4-hydrogen' == 'gemini-3.1-flash-lite' without the source. One low: the temporary-error path names the model only when none is named; to be passed latest=True (follow-up commit).
+TAGS: V2:approve cats=correctness regression-guard:proven
+Tags: V2:approve item=BUG-007
+
+## 2026-12-12 — BUG-009 reproduced
+Three tests red for the right reason: upload whose commit raises after saving → file gone (`exists()` False); storage fsyncs the file but not the folder (`[False] == [False, True]`) and leaves `.part`; Gmail import whose session errors after commit → files `[]`. Decision check: ADR-0009 (files before the row) and ADR-0021 (remove files of a failed transaction) assumed a commit error means nothing was saved; that is not so for an error after COMMIT was sent.
+Tags: event=reproduced item=BUG-009

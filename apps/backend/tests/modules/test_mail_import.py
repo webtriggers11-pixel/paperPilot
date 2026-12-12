@@ -709,3 +709,40 @@ def test_one_message_gives_at_most_20_pdfs_and_parts_without_a_size_are_skipped(
 
     assert (checked.imported, checked.skipped) == (20, 6)
     assert fake.calls["attachment"] == 20
+
+
+def test_an_import_whose_commit_fails_after_saving_keeps_the_files(
+    db: Session,
+    tmp_path: Path,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BUG-009: the commit reached PostgreSQL, then the connection dropped; the files were deleted.
+    fake.add_message(BOX, FakeAttachment("a.pdf", unique_pdf(1)))
+    written = Importer._write
+    closed = Session.close
+    wrote = False
+
+    def write(self: Importer, *args: Any) -> Any:
+        nonlocal wrote
+        wrote = True
+        return written(self, *args)
+
+    def close_then_drop(self: Session) -> None:
+        # The session closes right after its commit: the error comes once the row is saved.
+        nonlocal wrote
+        closed(self)
+        if wrote:
+            wrote = False
+            raise Crash
+
+    monkeypatch.setattr(Importer, "_write", write)
+    monkeypatch.setattr(Session, "close", close_then_drop)
+    with pytest.raises(Crash):
+        importer.check(mailbox.id, "r", Sent())
+    monkeypatch.undo()
+
+    [invoice] = invoices(db)
+    assert files(tmp_path) == [f"{invoice.id}.pdf"]

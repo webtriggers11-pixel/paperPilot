@@ -1,7 +1,10 @@
 """Upload to result, with a real database. Only RabbitMQ and Google are replaced:
 jobs are recorded and run in the test, and the real Gemini SDK talks to `FakeGemini`."""
 
+import io
 import json
+import os
+import stat
 from base64 import b64decode
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -18,6 +21,7 @@ from pydantic import SecretStr
 from pypdf import PdfWriter
 from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.queue import CHECK_INVOICE, EXTRACT_INVOICE, create_queue
@@ -1135,3 +1139,43 @@ def test_a_late_duplicate_that_fails_for_good_is_still_billed(
     seen = admin_view(client, admin, invoice)
     assert seen["status"] == "done"
     assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
+
+
+def test_a_commit_that_fails_after_saving_keeps_the_file(
+    client: TestClient,
+    member: Account,
+    db: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BUG-009: the connection drops after PostgreSQL saved the row; the file was deleted.
+    committed = AsyncSession.commit
+
+    async def commit_then_drop(self: AsyncSession) -> None:
+        await committed(self)
+        raise ConnectionResetError("connection lost")
+
+    monkeypatch.setattr(AsyncSession, "commit", commit_then_drop)
+    assert upload(client).status_code == 500
+    monkeypatch.undo()
+
+    [invoice] = db.scalars(select(Invoice).where(Invoice.organization_id == member.organization_id))
+    assert (tmp_path / f"{invoice.id}.pdf").exists()
+
+
+def test_storage_makes_the_rename_durable_and_deletes_unfinished_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    synced: list[bool] = []
+    fsync = os.fsync
+    monkeypatch.setattr(
+        os, "fsync", lambda fd: (synced.append(stat.S_ISDIR(os.fstat(fd).st_mode)), fsync(fd))
+    )
+    storage = FileStorage(tmp_path)
+    invoice_id = uuid4()
+    storage.save(invoice_id, io.BytesIO(b"%PDF-"))
+    assert synced == [False, True]  # the file, then the folder that names it
+
+    (tmp_path / f"{invoice_id}.part").write_bytes(b"half")
+    storage.delete(invoice_id)
+    assert list(tmp_path.iterdir()) == []

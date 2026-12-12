@@ -23,6 +23,15 @@ class FileStorage:
             file.flush()
             os.fsync(file.fileno())
         unfinished.replace(target)
+        # The new name lives in the folder: without this a power cut can lose it (BUG-009).
+        folder = os.open(self._root, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
 
     def delete(self, invoice_id: UUID) -> None:
-        self.path(invoice_id).unlink(missing_ok=True)
+        """Removes a file no invoice points to, finished or not."""
+        target = self.path(invoice_id)
+        target.unlink(missing_ok=True)
+        target.with_suffix(".part").unlink(missing_ok=True)

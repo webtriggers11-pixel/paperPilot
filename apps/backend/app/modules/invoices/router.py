@@ -11,7 +11,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, Date, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.http import Cursor, CursorPage, Database, read_page
+from app.core.http import Cursor, CursorPage, Database, Services, read_page
+from app.core.infrastructure import Infrastructure
 from app.core.storage import FileStorage
 from app.modules.audit import log
 from app.modules.auth.access import Admin, Member, Membership
@@ -125,7 +126,12 @@ admin_router = APIRouter(prefix="/admin", tags=["invoices"])
 
 @client_router.post("/invoices", status_code=202)
 async def upload_invoice(
-    file: UploadFile, member: Member, request: Request, db: Database, storage: Storage
+    file: UploadFile,
+    member: Member,
+    request: Request,
+    db: Database,
+    storage: Storage,
+    services: Services,
 ) -> InvoiceOut:
     if file.size is None or file.size > MAX_FILE_SIZE:
         raise HTTPException(413, "The file is larger than 10 MB.")
@@ -142,15 +148,30 @@ async def upload_invoice(
     )
     db.add(invoice)
     await db.flush()
+    committing = False
     try:
         await asyncio.to_thread(storage.save, invoice.id, file.file)
         _audit(db, request, member, invoice, "invoice.uploaded")
+        committing = True
         await db.commit()
     except BaseException:
-        await asyncio.to_thread(storage.delete, invoice.id)
+        # An error from the commit may come after PostgreSQL saved the row (BUG-009).
+        if not committing or not await _was_saved(services, invoice.id):
+            await asyncio.to_thread(storage.delete, invoice.id)
         raise
     await _start(db, request, member, invoice)
     return await _invoice_out(db, invoice)
+
+
+async def _was_saved(services: Infrastructure, invoice_id: UUID) -> bool:
+    """Whether the row exists, asked on a new connection. True when that cannot be told: a file
+    without a row only takes room, a row without its file is lost data (BUG-009)."""
+    try:
+        async with services.sessions() as fresh:
+            return await fresh.get(Invoice, invoice_id) is not None
+    except Exception as error:
+        logger.error("could not tell if invoice=%s was saved: %s", invoice_id, type(error).__name__)
+        return True
 
 
 class _Search(BaseModel):

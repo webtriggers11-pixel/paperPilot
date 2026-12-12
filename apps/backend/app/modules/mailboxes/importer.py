@@ -300,12 +300,17 @@ class Importer:
         (ADR-0019's exception for unsaved files, ADR-0021).
         """
         saved: list[UUID] = []
+        committing = False
         try:
             with self._sessions.begin() as db:
                 new, skipped = self._write(db, lease, message, saved)
+                committing = True
         except BaseException:
+            # An error from the commit may come after PostgreSQL saved the rows (BUG-009).
+            kept = self._saved_rows(saved) if committing else set()
             for invoice_id in saved:
-                self._storage.delete(invoice_id)
+                if invoice_id not in kept:
+                    self._storage.delete(invoice_id)
             raise
         checked.imported += len(new)
         checked.skipped += skipped
@@ -313,6 +318,16 @@ class Importer:
         for invoice_id in new:
             logger.info("mailbox=%s imported invoice=%s", lease.mailbox_id, invoice_id)
         return new
+
+    def _saved_rows(self, invoice_ids: list[UUID]) -> set[UUID]:
+        """Which of these invoices exist, asked on a new connection. All of them when that cannot
+        be told: a file without a row only takes room, a row without its file is lost data."""
+        try:
+            with self._sessions() as db:
+                return set(db.scalars(select(Invoice.id).where(Invoice.id.in_(invoice_ids))))
+        except Exception as error:
+            logger.error("could not tell which imports were saved: %s", type(error).__name__)
+            return set(invoice_ids)
 
     def _write(
         self, db: Session, lease: _Lease, message: _Message, saved: list[UUID]

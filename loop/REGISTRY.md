@@ -27,7 +27,7 @@
 | FEAT-005 | Reliability: no silent data loss, full audit trail, backups, S3 storage for PDFs | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-005-reliability-audit-storage/ | — |
 | BUG-007 | Billed AI cost is lost on temporary failures and duplicate deliveries | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-007-billed-cost-lost-on-temporary-failure/ | — |
 | BUG-008 | Invoices stay checking/extracting with no reason after a hard time limit, crash loop or DB error | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-008-invoices-stuck-without-reason/ | ADR-0022 |
-| BUG-009 | An ambiguous upload commit can delete the PDF of a saved invoice | triaged | P1 | 2026-12-12 | — | loop/work/BUG-009-upload-file-deleted-after-commit/ | — |
+| BUG-009 | An ambiguous upload commit can delete the PDF of a saved invoice | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-009-upload-file-deleted-after-commit/ | — |
 | BUG-010 | Gmail mail outside the window or behind a failing message is never imported, silently | triaged | P1 | 2026-12-12 | — | loop/work/BUG-010-gmail-mail-silently-skipped/ | — |
 
 ## Priority scale
