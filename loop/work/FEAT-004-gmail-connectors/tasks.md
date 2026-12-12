@@ -15,7 +15,7 @@ Waves: **wave 1:** T1 · **wave 2:** T2 ‖ T3 ‖ T4 · **wave 3:** T5 (orchest
 Paths are relative to the repo root; `apps/backend/` is shortened to `be/` and
 `apps/frontend/` to `fe/` in the lists below.
 
-- [ ] T1: Foundation. Needs the human's yes on `requests` + `cryptography` as direct dependencies
+- [x] T1: Foundation. Needs the human's yes on `requests` + `cryptography` as direct dependencies
   before starting.
   - Settings (all new fields; key validator that never shows the key; `mailboxes_configured()`).
   - Migration 0006 (additive) and the models `Mailbox` and `SeenMessage`, plus the invoice
