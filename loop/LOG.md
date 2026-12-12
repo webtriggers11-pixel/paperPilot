@@ -263,3 +263,7 @@ Tags: event=triage item=FEAT-003 task=T13
 ## 2026-12-12 — FEAT-003 T12 done: cost for admins and a Usage page
 Admin invoice lists have a Cost column (in the first cell on phones); the admin invoice page shows the cost, the cost per page and the prices it was read at. New Usage page (nav, `/admin/usage?days=7|30|90`): total spent, per invoice, per page, tokens, failed reads' cost, cost per day chart (pointer and arrow keys, table for screen readers), by organization. Checked in headless Chrome at 1440x900 and 390x844: no overflow, no console errors; real figures US$0.0634 for 4 reads.
 Tags: item=FEAT-003 task=T12 V1:pass attempts=3
+
+## 2026-12-12 — FEAT-003 T13 done: sign-in page entrance, contrast and phone layout
+As the human asked mid-task: the invoice folds itself into a plane in the sky, leaves to the right, flies back in from the right edge over the form (its shadow passes over it), loops and settles; a dashed route follows it and fades. Shown once per visit, not on a colour change; with reduced motion the plane just rests. The picture spans the page for the flight; the small planes are clipped to the sky. Sky has a faint chart grid; headline words rise in. Sign-in button: scheme's deepest shade by day, 10.0:1 text and 12.3:1 against the page (was 5.5:1); dark 8.9:1. Phone: mode switch at the corner, headline sized to the width (no overflow at 360, 390, 768, 1280x680); button in view on all. Checked frame by frame in headless Chrome, light and dark; no console errors.
+Tags: item=FEAT-003 task=T13 V1:pass attempts=6

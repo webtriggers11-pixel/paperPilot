@@ -36,12 +36,16 @@ type Props = {
   progress?: number
   /** What the plane hovers over. */
   anchor: RefObject<HTMLElement | null>
+  /** Where the small planes fly; the whole picture without it. */
+  sky?: RefObject<HTMLElement | null>
+  /** Once folded, leave to the right and fly back in from the right edge, once. */
+  arrive?: boolean
   className?: string
   flat?: ReactNode
 }
 
 /** The invoice that folds into a plane. Where that cannot be drawn, `flat` is shown instead. */
-export function Paper3D({ mode = 'rest', progress = 0, anchor, className = '', flat = null }: Props) {
+export function Paper3D({ mode = 'rest', progress = 0, anchor, sky, arrive = false, className = '', flat = null }: Props) {
   const still = useReducedMotion() ?? false
   const { key } = useTheme()
   const [ready, setReady] = useState(false)
@@ -50,7 +54,7 @@ export function Paper3D({ mode = 'rest', progress = 0, anchor, className = '', f
     <OrFlat flat={flat}>
       <div aria-hidden className={`pointer-events-none transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${className}`}>
         <Suspense>
-          <PaperScene key={key} mode={mode} progress={progress} anchor={anchor} still={still} onReady={() => setReady(true)} />
+          <PaperScene key={key} mode={mode} progress={progress} anchor={anchor} sky={sky} arrive={arrive} still={still} onReady={() => setReady(true)} />
         </Suspense>
       </div>
     </OrFlat>

@@ -56,7 +56,7 @@ export function SignInForm() {
           {visible ? <EyeOff aria-hidden className="size-5" /> : <Eye aria-hidden className="size-5" />}
         </button>
       </div>
-      <Button type="submit" busy={signIn.isPending} className="w-full">
+      <Button type="submit" busy={signIn.isPending} className="min-h-12 w-full text-base">
         {signIn.isPending ? 'Signing in' : 'Sign in'}
       </Button>
     </form>

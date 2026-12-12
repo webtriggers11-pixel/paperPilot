@@ -396,6 +396,31 @@
   color: var(--color-ink);
 }
 
+/* The sign-in sky is drawn over a chart grid, and its one button takes the scheme's deepest shade by day. */
+.chart {
+  --grid: color-mix(in srgb, var(--color-hero-ink) 7%, transparent);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+    linear-gradient(150deg, var(--color-hero), var(--color-hero-2));
+  background-size:
+    3.5rem 3.5rem,
+    3.5rem 3.5rem,
+    auto;
+  background-position:
+    -1px -1px,
+    -1px -1px,
+    0 0;
+}
+.signin .sheet {
+  --color-accent: var(--color-hero-ink);
+  --color-accent-ink: var(--color-hero);
+}
+[data-mode='dark'] .signin .sheet {
+  --color-accent: var(--page-accent);
+  --color-accent-ink: var(--page-accent-ink);
+}
+
 /* A large enough window shows a dashboard whole: the page stands still and long lists scroll in their panel. */
 @custom-variant fit (@media (min-width: 64rem) and (min-height: 40rem));
 @utility fill {
