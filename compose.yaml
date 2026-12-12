@@ -18,6 +18,16 @@ x-backend-environment: &backend-environment
   PAPERPILOT_AI_PRICE_INPUT_PER_MILLION: ${AI_PRICE_INPUT_PER_MILLION:-1.50}
   PAPERPILOT_AI_PRICE_OUTPUT_PER_MILLION: ${AI_PRICE_OUTPUT_PER_MILLION:-7.50}
 
+# Gmail import (ADR-0021). Empty values leave it "not configured": everything still starts.
+# Only the services that sign in to Google or open the stored tokens get these.
+x-mail-environment: &mail-environment
+  PAPERPILOT_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  PAPERPILOT_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  # The portal's landing page, which posts Google's answer to the API.
+  PAPERPILOT_GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3100/admin/mailboxes/return}
+  PAPERPILOT_MAILBOX_KEY: ${MAILBOX_KEY:-}
+  PAPERPILOT_MAILBOX_KEY_PREVIOUS: ${MAILBOX_KEY_PREVIOUS:-}
+
 # More workers of one kind: docker compose up -d --scale worker-extraction=3
 x-worker: &worker
   build: apps/backend
@@ -46,7 +56,8 @@ services:
   backend:
     build: apps/backend
     ports: ["127.0.0.1:8100:8000"]
-    environment: *backend-environment
+    environment:
+      <<: [*backend-environment, *mail-environment]
     volumes: ["invoices:/data/invoices"]
     depends_on:
       migrate: { condition: service_completed_successfully }

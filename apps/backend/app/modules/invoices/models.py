@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, func
+from sqlalchemy import CheckConstraint, ForeignKey, Index, LargeBinary, Numeric, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -54,6 +54,13 @@ class Invoice(Record):
     price_output_per_million: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
     # The file name and every value read, so a search finds an invoice by what it says.
     search_text: Mapped[str] = mapped_column(server_default="")
+    # Set only for an invoice imported from a Gmail connector (FEAT-004); `source` derives from it.
+    mailbox_id: Mapped[UUID | None] = mapped_column(ForeignKey("mailboxes.id"))
+    # The message's From and Subject, plain text of at most 300 characters. Never logged.
+    email_sender: Mapped[str | None]
+    email_subject: Mapped[str | None]
+    # SHA-256 of an imported file: the same bytes are imported once per organization (AC10).
+    content_sha256: Mapped[bytes | None] = mapped_column(LargeBinary)
 
     __table_args__ = (
         CheckConstraint(
@@ -74,7 +81,28 @@ class Invoice(Record):
             postgresql_using="gin",
             postgresql_ops={"search_text": "gin_trgm_ops"},
         ),
+        CheckConstraint(
+            "(mailbox_id IS NULL) = (content_sha256 IS NULL)", name="imported_has_sha256"
+        ),
+        Index(
+            "uq_invoices_organization_id_content_sha256",
+            "organization_id",
+            "content_sha256",
+            unique=True,
+            postgresql_where=text("mailbox_id IS NOT NULL"),
+        ),
+        # Today's imports of an organization, for the daily limit.
+        Index(
+            "ix_invoices_organization_id_created_at_imported",
+            "organization_id",
+            "created_at",
+            postgresql_where=text("mailbox_id IS NOT NULL"),
+        ),
     )
+
+    @property
+    def source(self) -> Literal["upload", "email"]:
+        return "email" if self.mailbox_id else "upload"
 
     @property
     def can_retry(self) -> bool:
