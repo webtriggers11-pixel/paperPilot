@@ -8,9 +8,12 @@ from app.core.config import Settings
 INTAKE = "invoice.intake"
 EXTRACTION = "invoice.extraction"
 DEAD = "invoice.dead"
+# Gmail connector checks (ADR-0021), sent by app/mail_scheduler.py.
+MAIL_CHECK = "mail.check"
 
 CHECK_INVOICE = "invoices.check"
 EXTRACT_INVOICE = "invoices.extract"
+CHECK_MAILBOX = "mailboxes.check"
 
 # Delayed retries on quorum queues need a topic exchange.
 _exchange = Exchange("invoice", type="topic")
@@ -50,11 +53,12 @@ def create_queue(settings: Settings) -> Celery:
         set_as_current=False,
     )
     queue.conf.update(
-        task_queues=[_work_queue(INTAKE), _work_queue(EXTRACTION)],
+        task_queues=[_work_queue(INTAKE), _work_queue(EXTRACTION), _work_queue(MAIL_CHECK)],
         task_default_queue=INTAKE,
         task_routes={
             CHECK_INVOICE: {"queue": INTAKE},
             EXTRACT_INVOICE: {"queue": EXTRACTION},
+            CHECK_MAILBOX: {"queue": MAIL_CHECK},
         },
         task_serializer="json",
         accept_content=["json"],

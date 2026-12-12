@@ -1,0 +1,643 @@
+"""Gmail import (AC5, AC8-AC12): a real database and files, the fake Google, recorded jobs."""
+
+import json
+import logging
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import httpx2
+import pytest
+from kombu.exceptions import OperationalError as QueueError
+from pydantic import SecretStr
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import Settings
+from app.core.queue import CHECK_INVOICE, CHECK_MAILBOX
+from app.core.storage import FileStorage
+from app.mail_scheduler import run_once
+from app.models import AuditEvent, Invoice, Mailbox, Organization, SeenMessage
+from app.modules.invoices.extraction import GeminiExtractor
+from app.modules.invoices.intake import MAX_FILE_SIZE, QUEUE_FAILED
+from app.modules.invoices.processing import Processor
+from app.modules.mailboxes.importer import (
+    DAILY_LIMIT,
+    NOT_ACTIVE,
+    UNAVAILABLE,
+    UNEXPECTED,
+    Importer,
+    plain,
+    refused,
+)
+from app.modules.mailboxes.models import RECONNECT
+from app.modules.mailboxes.secrets import TokenBox, key_version
+from app.worker import MAIL_SOFT_TIME_LIMIT, create_worker
+from tests.conftest import REDIS, Account, MakeMember, settings
+from tests.modules.google_fake import (
+    KEY,
+    PDF,
+    PREVIOUS_KEY,
+    SENTINEL,
+    FakeAttachment,
+    FakeGoogle,
+    mail_settings,
+    make_google,
+    make_mailbox,
+)
+from tests.modules.test_invoices import EXTRACTION, FakeGemini, Queue, pdf
+
+BOX = "invoices@gmail.com"
+INTERVAL = timedelta(seconds=120)
+
+
+class Sent:
+    """Stands in for RabbitMQ: records each job."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.jobs: list[tuple[str, tuple]] = []
+        self.fail = fail
+
+    def send_task(self, name: str, args: tuple) -> None:
+        json.dumps(args)  # RabbitMQ carries JSON
+        if self.fail:
+            raise QueueError("fake broker down")
+        self.jobs.append((name, args))
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime.now(UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def unique_pdf(number: int) -> bytes:
+    return PDF + f"%{number}\n".encode()
+
+
+@pytest.fixture
+def fake() -> FakeGoogle:
+    fake = FakeGoogle(BOX)
+    # Mail arrives from two days ago on, inside every connector's window.
+    fake._clock = datetime.now(UTC) - timedelta(days=2)
+    return fake
+
+
+@pytest.fixture
+def config(database_url: str, tmp_path: Path) -> Settings:
+    return mail_settings(settings(database_url, REDIS, tmp_path))
+
+
+@pytest.fixture
+def sessions(db: Session) -> sessionmaker[Session]:
+    return sessionmaker(db.get_bind(), expire_on_commit=False)
+
+
+type MakeImporter = Callable[..., Importer]
+
+
+@pytest.fixture
+def make_importer(
+    sessions: sessionmaker[Session], tmp_path: Path, fake: FakeGoogle, config: Settings
+) -> MakeImporter:
+    def make(
+        *,
+        box: TokenBox | None = None,
+        storage: FileStorage | None = None,
+        clock: Callable[[], datetime] | None = None,
+        **changes: Any,
+    ) -> Importer:
+        return Importer(
+            sessions,
+            storage or FileStorage(tmp_path),
+            make_google(fake),
+            box or TokenBox(KEY),
+            config.model_copy(update=changes),
+            **({"clock": clock} if clock else {}),
+        )
+
+    return make
+
+
+@pytest.fixture
+def importer(make_importer: MakeImporter) -> Importer:
+    return make_importer()
+
+
+@pytest.fixture
+def member(make_member: MakeMember) -> Account:
+    return make_member()
+
+
+@pytest.fixture
+def mailbox(db: Session, member: Account, admin: Account, fake: FakeGoogle) -> Mailbox:
+    return make_mailbox(db, member.organization_id, admin.user_id, google=fake, email=BOX)
+
+
+def fresh(db: Session, mailbox: Mailbox) -> Mailbox:
+    db.expire_all()
+    return db.get(Mailbox, mailbox.id)
+
+
+def invoices(db: Session) -> list[Invoice]:
+    db.expire_all()
+    return list(db.scalars(select(Invoice).order_by(Invoice.id)))
+
+
+def seen(db: Session, mailbox: Mailbox) -> list[str]:
+    return list(
+        db.scalars(
+            select(SeenMessage.gmail_message_id)
+            .where(SeenMessage.mailbox_id == mailbox.id)
+            .order_by(SeenMessage.gmail_message_id)
+        )
+    )
+
+
+def audit(db: Session, action: str) -> list[AuditEvent]:
+    return list(db.scalars(select(AuditEvent).where(AuditEvent.action == action)))
+
+
+def files(tmp_path: Path) -> list[str]:
+    return sorted(path.name for path in tmp_path.iterdir() if path.suffix in (".pdf", ".part"))
+
+
+def test_a_pdf_goes_from_gmail_through_the_upload_path_to_a_result(
+    db: Session,
+    sessions: sessionmaker[Session],
+    tmp_path: Path,
+    config: Settings,
+    importer: Importer,
+    mailbox: Mailbox,
+    admin: Account,
+    fake: FakeGoogle,
+) -> None:
+    content = pdf(pages=2)
+    fake.add_message(
+        BOX,
+        FakeAttachment("../../etc/In\x07voice 7.pdf", content),
+        sender="Kaveri Paper <billing@kaveri.test>",
+        subject="Invoice\r\n 7\tfor <b>November</b>",
+    )
+    gemini = FakeGemini()
+    reading = config.model_copy(update={"gemini_api_key": SecretStr("test-gemini-key")})
+    processor = Processor(
+        sessions,
+        FileStorage(tmp_path),
+        GeminiExtractor(reading, httpx2.Client(transport=httpx2.MockTransport(gemini))),
+    )
+    queue = Queue()
+    queue.worker = create_worker(config, processor, importer)
+    queue.worker.send_task = queue.send_task
+
+    assert queue.worker.tasks[CHECK_MAILBOX].soft_time_limit == MAIL_SOFT_TIME_LIMIT
+    queue.worker.tasks[CHECK_MAILBOX].apply((str(mailbox.id), "request-1"))
+    assert [name for name, _ in queue.jobs] == [CHECK_INVOICE]
+    queue.run_all()
+
+    [invoice] = invoices(db)
+    assert (invoice.status, invoice.result, invoice.page_count) == ("done", EXTRACTION, 2)
+    assert invoice.file_name == "Invoice 7.pdf"
+    assert (invoice.mailbox_id, invoice.uploaded_by) == (mailbox.id, admin.user_id)
+    assert invoice.source == "email"
+    assert invoice.email_sender == "Kaveri Paper <billing@kaveri.test>"
+    assert invoice.email_subject == "Invoice 7 for <b>November</b>"
+    assert FileStorage(tmp_path).path(invoice.id).read_bytes() == content
+
+    row = fresh(db, mailbox)
+    assert (row.imported_count, row.skipped_count, row.failed_checks) == (1, 0, 0)
+    assert row.last_imported_at and row.last_checked_at
+    assert (row.checking_until, row.last_error) == (None, None)
+    [checked] = audit(db, "mailbox.checked")
+    assert checked.details == {"mailbox_id": str(mailbox.id), "imported": 1, "skipped": 0}
+    assert (checked.actor_id, checked.target_id) == (None, mailbox.id)
+
+
+def test_the_query_has_the_window_and_the_filter(
+    db: Session, make_importer: MakeImporter, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    clock = Clock()
+    db.execute(
+        update(Mailbox)
+        .where(Mailbox.id == mailbox.id)
+        .values(since=clock.now - timedelta(days=3), filter="from:billing@kaveri.test")
+    )
+    db.commit()
+    make_importer(clock=clock).check(mailbox.id, "r", Sent())
+    since = int((clock.now - timedelta(days=3)).timestamp())
+    assert fake.queries == [f"has:attachment filename:pdf after:{since} (from:billing@kaveri.test)"]
+
+    # Never further back than PAPERPILOT_MAILBOX_SINCE_DAYS, and no brackets without a filter.
+    db.execute(update(Mailbox).where(Mailbox.id == mailbox.id).values(filter=None))
+    db.commit()
+    make_importer(clock=clock, mailbox_since_days=1).check(mailbox.id, "r", Sent())
+    window = int((clock.now - timedelta(days=1)).timestamp())
+    assert fake.queries[1] == f"has:attachment filename:pdf after:{window}"
+
+
+def test_bad_oversized_and_duplicate_pdfs_are_skipped_counted_and_never_queued(
+    db: Session,
+    importer: Importer,
+    mailbox: Mailbox,
+    member: Account,
+    admin: Account,
+    make_member: MakeMember,
+    fake: FakeGoogle,
+) -> None:
+    good, inline = unique_pdf(1), unique_pdf(2)
+    fake.add_message(
+        BOX,
+        FakeAttachment("good.pdf", good),
+        FakeAttachment("fake.pdf", b"<html>not a pdf</html>"),
+        FakeAttachment("huge.pdf", PDF, size=MAX_FILE_SIZE + 1),
+        FakeAttachment("photo.jpg", b"\xff\xd8", mime_type="image/jpeg"),
+        FakeAttachment("INLINE.PDF", inline, mime_type="application/octet-stream", inline=True),
+    )
+    sent = Sent()
+    checked = importer.check(mailbox.id, "r", sent)
+    assert (checked.imported, checked.skipped) == (2, 2)
+    # The oversized file is never downloaded, the photo is no candidate.
+    assert fake.calls["attachment"] == 2
+    assert sorted(i.file_name for i in invoices(db)) == ["INLINE.PDF", "good.pdf"]
+    assert len(sent.jobs) == 2
+
+    # The same bytes through a second connector of the organization: a duplicate.
+    other = make_mailbox(db, member.organization_id, admin.user_id, google=fake)
+    fake.add_message(other.email, FakeAttachment("again.pdf", good))
+    checked = importer.check(other.id, "r", sent)
+    assert (checked.imported, checked.skipped) == (0, 1)
+    assert len(sent.jobs) == 2
+    assert fresh(db, other).skipped_count == 1
+
+    # Another organization imports its own copy.
+    elsewhere = make_mailbox(db, make_member().organization_id, admin.user_id, google=fake)
+    fake.add_message(elsewhere.email, FakeAttachment("theirs.pdf", good))
+    assert importer.check(elsewhere.id, "r", sent).imported == 1
+    assert len(invoices(db)) == 3
+
+
+def test_a_message_without_a_pdf_is_seen_and_not_read_again(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    message = fake.add_message(BOX, FakeAttachment("photo.jpg", b"jpg", mime_type="image/jpeg"))
+    assert importer.check(mailbox.id, "r", Sent()).imported == 0
+    assert seen(db, mailbox) == [message.id]
+    assert fake.calls["get"] == 1
+    importer.check(mailbox.id, "r", Sent())
+    assert fake.calls["get"] == 1
+    assert audit(db, "mailbox.checked") == []
+
+
+def test_repeating_a_check_imports_nothing_new(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    for number in range(2):
+        fake.add_message(BOX, FakeAttachment(f"{number}.pdf", unique_pdf(number)))
+    assert importer.check(mailbox.id, "r", Sent()).imported == 2
+    again = importer.check(mailbox.id, "r", Sent())
+    assert (again.imported, again.skipped) == (0, 0)
+    assert len(invoices(db)) == 2
+    assert fake.calls["get"] == 2
+    assert len(audit(db, "mailbox.checked")) == 1
+
+
+class Crash(Exception):
+    pass
+
+
+class CrashingStorage(FileStorage):
+    """Saves the file, then fails before the transaction commits: a crash in between."""
+
+    def save(self, invoice_id: UUID, source: Any) -> None:
+        super().save(invoice_id, source)
+        raise Crash
+
+
+def test_a_crash_between_saving_and_commit_leaves_nothing_and_imports_once_later(
+    db: Session,
+    tmp_path: Path,
+    make_importer: MakeImporter,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+) -> None:
+    fake.add_message(BOX, FakeAttachment("a.pdf", unique_pdf(1)), FakeAttachment("b.pdf", PDF))
+    with pytest.raises(Crash):
+        make_importer(storage=CrashingStorage(tmp_path)).check(mailbox.id, "r", Sent())
+    assert invoices(db) == []
+    assert files(tmp_path) == []
+    assert seen(db, mailbox) == []
+    row = fresh(db, mailbox)
+    assert (row.checking_until, row.failed_checks, row.last_error) == (None, 1, UNEXPECTED)
+
+    assert importer.check(mailbox.id, "r", Sent()).imported == 2
+    assert importer.check(mailbox.id, "r", Sent()).imported == 0
+    saved = invoices(db)
+    assert len(saved) == 2
+    assert files(tmp_path) == sorted(f"{invoice.id}.pdf" for invoice in saved)
+
+
+def test_two_checks_at_once_one_imports_and_one_skips(
+    db: Session,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake.add_message(BOX, FakeAttachment("a.pdf", PDF))
+    during: list[object] = []
+    listing = fake._on_list
+
+    def list_while_another_check_starts(*args: Any) -> tuple[int, dict]:
+        if not during:
+            during.append("started")
+            during.append(importer.check(mailbox.id, "second", Sent()))
+        return listing(*args)
+
+    monkeypatch.setattr(fake, "_on_list", list_while_another_check_starts)
+    first = importer.check(mailbox.id, "first", Sent())
+    assert during == ["started", None]
+    assert first.imported == 1
+    assert len(invoices(db)) == 1
+    assert fake.calls["list"] == 1
+
+
+def test_a_dead_checks_lease_expires_and_is_taken_over(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    fake.add_message(BOX, FakeAttachment("a.pdf", PDF))
+    now = datetime.now(UTC)
+    db.execute(
+        update(Mailbox).where(Mailbox.id == mailbox.id).values(checking_until=now + timedelta(9))
+    )
+    db.commit()
+    assert importer.check(mailbox.id, "r", Sent()) is None
+
+    db.execute(
+        update(Mailbox)
+        .where(Mailbox.id == mailbox.id)
+        .values(checking_until=now - timedelta(seconds=1))
+    )
+    db.commit()
+    assert importer.check(mailbox.id, "r", Sent()).imported == 1
+    assert fresh(db, mailbox).checking_until is None
+
+
+def test_a_backlog_of_120_drains_in_three_checks_oldest_first_without_gaps(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    fake.page_size_cap = 40  # several pages per listing
+    messages = [
+        fake.add_message(BOX, FakeAttachment(f"{number:03}.pdf", unique_pdf(number)))
+        for number in range(120)
+    ]
+    imported = [importer.check(mailbox.id, "r", Sent()).imported for _ in range(4)]
+    assert imported == [50, 50, 20, 0]
+    assert seen(db, mailbox) == sorted(message.id for message in messages)
+    # Created in the order they arrived.
+    assert [invoice.file_name for invoice in invoices(db)] == [f"{n:03}.pdf" for n in range(120)]
+
+
+def test_after_the_first_check_the_oldest_50_are_seen(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    messages = [
+        fake.add_message(BOX, FakeAttachment(f"{number}.pdf", unique_pdf(number)))
+        for number in range(60)
+    ]
+    importer.check(mailbox.id, "r", Sent())
+    assert seen(db, mailbox) == sorted(message.id for message in messages[:50])
+
+
+@pytest.mark.parametrize("change", ["paused", "disconnected", "suspended"])
+def test_pausing_disconnecting_or_suspending_mid_check_stops_new_invoices(
+    change: str,
+    db: Session,
+    importer: Importer,
+    mailbox: Mailbox,
+    member: Account,
+    fake: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for number in range(3):
+        fake.add_message(BOX, FakeAttachment(f"{number}.pdf", unique_pdf(number)))
+    getting = fake._on_get
+
+    def get_and_change_on_the_second(*args: Any) -> tuple[int, dict]:
+        if fake.calls["get"] == 2:
+            if change == "suspended":
+                db.execute(
+                    update(Organization)
+                    .where(Organization.id == member.organization_id)
+                    .values(status="suspended")
+                )
+            else:
+                values: dict[str, Any] = {"status": change}
+                if change == "disconnected":
+                    values |= {"token_ciphertext": None, "key_version": None}
+                db.execute(update(Mailbox).where(Mailbox.id == mailbox.id).values(**values))
+            db.commit()
+        return getting(*args)
+
+    monkeypatch.setattr(fake, "_on_get", get_and_change_on_the_second)
+    checked = importer.check(mailbox.id, "r", Sent())
+    assert (checked.imported, checked.stopped) == (1, NOT_ACTIVE)
+    assert len(invoices(db)) == 1
+    assert len(seen(db, mailbox)) == 1
+    row = fresh(db, mailbox)
+    assert (row.checking_until, row.last_error, row.failed_checks) == (None, None, 0)
+    assert row.status == ("active" if change == "suspended" else change)
+
+
+@pytest.mark.parametrize(("operation", "outcome"), [("refresh", "invalid_grant"), ("list", 401)])
+def test_a_refused_sign_in_needs_reconnect_and_is_no_longer_scheduled(
+    operation: str,
+    outcome: int | str,
+    db: Session,
+    sessions: sessionmaker[Session],
+    config: Settings,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake.fail(operation, outcome)
+    with caplog.at_level(logging.WARNING):
+        checked = importer.check(mailbox.id, "r", Sent())
+    assert checked.stopped == "needs_reconnect"
+    row = fresh(db, mailbox)
+    assert (row.status, row.last_error) == ("needs_reconnect", RECONNECT)
+    assert (row.token_ciphertext, row.key_version, row.checking_until) == (None, None, None)
+    [entry] = audit(db, "mailbox.needs_reconnect")
+    assert (entry.target_id, entry.details) == (mailbox.id, {"mailbox_id": str(mailbox.id)})
+    assert f"mailbox={mailbox.id} needs reconnect" in caplog.text
+
+    db.execute(update(Mailbox).values(next_check_at=datetime.now(UTC) - timedelta(hours=1)))
+    db.commit()
+    sent = Sent()
+    assert run_once(sessions, sent, config) == []
+    assert importer.check(mailbox.id, "r", Sent()) is None
+
+
+def test_temporary_errors_keep_the_connector_and_back_off_up_to_an_hour(
+    db: Session, make_importer: MakeImporter, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    clock = Clock()
+    importer = make_importer(clock=clock)
+    fake.fail("list", 429, 503, "network", "rate_limit", 500, 502)
+    fake.fail("refresh", 500)
+    waits = []
+    for _ in range(7):
+        assert importer.check(mailbox.id, "r", Sent()).stopped == "failed"
+        row = fresh(db, mailbox)
+        assert (row.status, row.last_error) == ("active", UNAVAILABLE)
+        waits.append((row.failed_checks, (row.next_check_at - clock.now).total_seconds()))
+        clock.now += timedelta(minutes=5)
+    assert waits == [(1, 240), (2, 480), (3, 960), (4, 1920), (5, 3600), (6, 3600), (7, 3600)]
+
+    assert importer.check(mailbox.id, "r", Sent()).stopped is None
+    row = fresh(db, mailbox)
+    assert (row.failed_checks, row.last_error) == (0, None)
+    assert row.next_check_at - clock.now == INTERVAL
+
+
+@pytest.mark.parametrize(("operation", "status"), [("list", 404), ("get", 400), ("refresh", 400)])
+def test_other_refusals_are_recorded_the_same_way(
+    operation: str, status: int, db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    fake.add_message(BOX, FakeAttachment("a.pdf", PDF))
+    fake.fail(operation, status)
+    assert importer.check(mailbox.id, "r", Sent()).stopped == "failed"
+    row = fresh(db, mailbox)
+    assert (row.status, row.failed_checks) == ("active", 1)
+    assert row.last_error == refused(status) == f"Gmail refused a request (HTTP {status})."
+    assert invoices(db) == []
+
+
+def test_the_daily_limit_stops_the_check_for_the_whole_organization(
+    db: Session,
+    make_importer: MakeImporter,
+    mailbox: Mailbox,
+    member: Account,
+    admin: Account,
+    fake: FakeGoogle,
+) -> None:
+    importer = make_importer(mailbox_daily_limit=2)
+    messages = [fake.add_message(BOX, FakeAttachment(f"{n}.pdf", unique_pdf(n))) for n in range(3)]
+    checked = importer.check(mailbox.id, "r", Sent())
+    assert (checked.imported, checked.stopped) == (2, DAILY_LIMIT)
+    row = fresh(db, mailbox)
+    assert (row.last_error, row.failed_checks, row.checking_until) == (DAILY_LIMIT, 0, None)
+    assert seen(db, mailbox) == sorted(m.id for m in messages[:2])
+
+    other = make_mailbox(db, member.organization_id, admin.user_id, google=fake)
+    fake.add_message(other.email, FakeAttachment("x.pdf", unique_pdf(9)))
+    assert importer.check(other.id, "r", Sent()).imported == 0
+    assert fresh(db, other).last_error == DAILY_LIMIT
+    assert len(invoices(db)) == 2
+
+
+def test_a_token_sealed_with_the_previous_key_is_sealed_again(
+    db: Session,
+    make_importer: MakeImporter,
+    member: Account,
+    admin: Account,
+    fake: FakeGoogle,
+) -> None:
+    mailbox = make_mailbox(
+        db, member.organization_id, admin.user_id, google=fake, box=TokenBox(PREVIOUS_KEY)
+    )
+    sealed = (mailbox.token_ciphertext, mailbox.key_version, mailbox.id)
+    token, _ = TokenBox(PREVIOUS_KEY).open(*sealed)
+    fake.add_message(mailbox.email, FakeAttachment("a.pdf", PDF))
+    assert make_importer(box=TokenBox(KEY, PREVIOUS_KEY)).check(mailbox.id, "r", Sent()).imported
+
+    row = fresh(db, mailbox)
+    assert row.key_version == key_version(KEY)
+    assert TokenBox(KEY).open(row.token_ciphertext, row.key_version, row.id) == (token, False)
+
+
+def test_a_token_no_key_opens_needs_reconnect(
+    db: Session,
+    make_importer: MakeImporter,
+    member: Account,
+    admin: Account,
+    fake: FakeGoogle,
+) -> None:
+    mailbox = make_mailbox(
+        db, member.organization_id, admin.user_id, google=fake, box=TokenBox(PREVIOUS_KEY)
+    )
+    assert make_importer().check(mailbox.id, "r", Sent()).stopped == "needs_reconnect"
+    row = fresh(db, mailbox)
+    assert (row.status, row.last_error, row.token_ciphertext) == (
+        "needs_reconnect",
+        RECONNECT,
+        None,
+    )
+    assert fake.calls["refresh"] == 0
+
+
+def test_no_token_sender_subject_or_address_in_logs_or_activity(
+    db: Session,
+    importer: Importer,
+    member: Account,
+    admin: Account,
+    fake: FakeGoogle,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    mailbox = make_mailbox(
+        db, member.organization_id, admin.user_id, google=fake, email=BOX, refresh_token=SENTINEL
+    )
+    sender, subject = "Priya Secret <priya@secret.test>", "Salary slip 4711"
+    fake.add_message(BOX, FakeAttachment("a.pdf", PDF), sender=sender, subject=subject)
+    fake.add_message(BOX, FakeAttachment("b.pdf", b"nope"), sender=sender, subject=subject)
+    assert importer.check(mailbox.id, "r", Sent()).imported == 1
+    fake.add_message(BOX, FakeAttachment("c.pdf", unique_pdf(3)), sender=sender, subject=subject)
+    fake.fail("get", 500)
+    importer.check(mailbox.id, "r", Sent())
+    fake.fail("refresh", "invalid_grant")
+    importer.check(mailbox.id, "r", Sent())
+    assert fresh(db, mailbox).status == "needs_reconnect"
+
+    details = json.dumps([event.details for event in db.scalars(select(AuditEvent))])
+    for secret in (SENTINEL, sender, "priya@secret.test", subject, BOX, "ya29."):
+        assert secret not in caplog.text
+        assert secret not in details
+    assert f"mailbox={mailbox.id}" in caplog.text
+
+
+def test_when_rabbitmq_is_down_the_imported_invoice_fails_and_can_be_retried(
+    db: Session, importer: Importer, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    fake.add_message(BOX, FakeAttachment("a.pdf", PDF))
+    assert importer.check(mailbox.id, "r", Sent(fail=True)).imported == 1
+    [invoice] = invoices(db)
+    assert (invoice.status, invoice.failure_reason) == ("failed", QUEUE_FAILED)
+    assert invoice.can_retry
+    assert audit(db, "invoice.failed")[0].target_id == invoice.id
+
+
+def test_without_configuration_checks_are_skipped(
+    db: Session,
+    sessions: sessionmaker[Session],
+    tmp_path: Path,
+    config: Settings,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+) -> None:
+    importer = Importer(sessions, FileStorage(tmp_path), None, None, config)
+    assert importer.check(mailbox.id, "r", Sent()) is None
+    assert sum(fake.calls.values()) == 0
+    assert fresh(db, mailbox).last_checked_at is None
+
+
+def test_sender_and_subject_are_plain_text_of_at_most_300_characters() -> None:
+    assert plain("A\x00b\r\n\tc  d") == "A b c d"
+    assert plain("x" * 400) == "x" * 300
+    assert plain(" \x07 ") is None
+    assert plain(None) is None

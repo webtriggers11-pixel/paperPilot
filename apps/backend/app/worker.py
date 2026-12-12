@@ -1,4 +1,7 @@
-"""Background worker: `python -m app.worker invoice.intake --concurrency 2` (ADR-0008)."""
+"""Background worker: `python -m app.worker invoice.intake --concurrency 2` (ADR-0008).
+
+`python -m app.worker mail.check --concurrency 2` runs the Gmail connector checks (ADR-0021).
+"""
 
 import logging
 import random
@@ -15,16 +18,27 @@ from sqlalchemy.orm import sessionmaker
 
 import app.models  # noqa: F401 - foreign keys need every table
 from app.core.config import Settings
-from app.core.queue import CHECK_INVOICE, DEAD, EXTRACT_INVOICE, create_queue
+from app.core.queue import (
+    CHECK_INVOICE,
+    CHECK_MAILBOX,
+    DEAD,
+    EXTRACT_INVOICE,
+    MAIL_CHECK,
+    create_queue,
+)
 from app.core.storage import FileStorage
 from app.modules.invoices.errors import PermanentError, TemporaryError
 from app.modules.invoices.extraction import GeminiExtractor
 from app.modules.invoices.processing import Job, Processor
+from app.modules.mailboxes.importer import Importer, create_importer
 
 logger = logging.getLogger(__name__)
 
 MAX_RETRIES = 4
 UNEXPECTED = "Something went wrong on our side. Please try again."
+# A check stops taking messages after 480 s; both limits stay under its 10-minute lease.
+MAIL_SOFT_TIME_LIMIT = 540
+MAIL_TIME_LIMIT = 570
 
 
 def create_processor(settings: Settings) -> Processor:
@@ -36,7 +50,9 @@ def create_processor(settings: Settings) -> Processor:
     )
 
 
-def create_worker(settings: Settings, processor: Processor) -> Celery:
+def create_worker(
+    settings: Settings, processor: Processor, importer: Importer | None = None
+) -> Celery:
     worker = create_queue(settings)
 
     def check(job: Job) -> None:
@@ -47,7 +63,31 @@ def create_worker(settings: Settings, processor: Processor) -> Celery:
         worker.task(
             _task(step, processor), name=name, bind=True, shared=False, max_retries=MAX_RETRIES
         )
+    if importer is not None:
+        # No Celery retries: the next scheduled check is the retry.
+        worker.task(
+            _mail_task(importer, worker),
+            name=CHECK_MAILBOX,
+            bind=True,
+            shared=False,
+            max_retries=0,
+            soft_time_limit=MAIL_SOFT_TIME_LIMIT,
+            time_limit=MAIL_TIME_LIMIT,
+        )
     return worker
+
+
+def _mail_task(importer: Importer, worker: Celery) -> Callable[..., None]:
+    def run(task: Task, mailbox_id: str, request_id: str) -> None:
+        logger.info("%s mailbox=%s request_id=%s", task.name, mailbox_id, request_id)
+        try:
+            importer.check(UUID(mailbox_id), request_id, worker)
+        except Exception as error:
+            # The importer recorded the failure and released its lease. The type only: the text
+            # of a database error can hold the values of its statement.
+            logger.error("check failed, mailbox=%s: %s", mailbox_id, type(error).__name__)
+
+    return run
 
 
 def _task(step: Callable[[Job], None], processor: Processor) -> Callable[..., None]:
@@ -96,7 +136,8 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     queue, *options = sys.argv[1:]
     settings = Settings()
-    create_worker(settings, create_processor(settings)).worker_main(
+    importer = create_importer(settings) if queue == MAIL_CHECK else None
+    create_worker(settings, create_processor(settings), importer).worker_main(
         [
             "worker",
             "--queues",

@@ -15,6 +15,10 @@ REDIS = re.compile(r"\bredis\.delete\(")
 # points to. Nothing anyone could see is lost.
 UNSAVED_UPLOAD = {"core/storage.py", "modules/invoices/router.py"}
 STORAGE = re.compile(r"def delete\(self, invoice_id|storage\.delete, invoice\.id")
+# The second (ADR-0021, approved with FEAT-004): an imported message whose transaction failed
+# leaves files no record points to. Only that removal of the importer's own saved files.
+UNSAVED_IMPORT = {"modules/mailboxes/importer.py"}
+IMPORT_STORAGE = re.compile(r"^self\._storage\.delete\(invoice_id\)$")
 
 
 def test_no_endpoint_deletes(app: FastAPI) -> None:
@@ -35,5 +39,8 @@ def test_no_code_deletes_a_record() -> None:
         if HARD.search(line)
         and not REDIS.search(line)
         and not (str(path.relative_to(APP)) in UNSAVED_UPLOAD and STORAGE.search(line))
+        and not (
+            str(path.relative_to(APP)) in UNSAVED_IMPORT and IMPORT_STORAGE.search(line.strip())
+        )
     ]
     assert found == []
