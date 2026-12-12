@@ -401,7 +401,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - covers: AC7 (screen), AC11 (history view), AC12 (JSON tab), AC15 (update without reload), AC16,
     AC20 (screen)
 
-- [ ] T8: Backend end-to-end test of Read again.
+- [x] T8: Backend end-to-end test of Read again.
   - **`test_read_again.py`.** Upload, run the jobs, PATCH (edit a field, add a field, add a
     column, add a row), Read again with `FakeGemini` answering differently, then run the jobs.
     Check that:

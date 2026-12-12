@@ -646,3 +646,7 @@ Tags: V1:pass attempts=1 item=FEAT-010
 ## 2026-12-12 — FEAT-010 T9 part 1: docs
 api-contract.md (FEAT-003) has the v3 result types, EditOp, InvoiceEdit, PATCH result, GET edits, POST read-again, cost_usd on the client and the OCR copy behind /file. STACK.md has the OCR line (OCRmyPDF 17.15 + Tesseract 5.5, worker-intake only, the <id>.ocr.pdf copy, PAPERPILOT_OCR_LANGUAGES and PAPERPILOT_OCR_TIMEOUT_SECONDS). The registry row was already in-progress but uncommitted. Live checks wait for the human (migration on local data, real Gemini read).
 Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T8 done: Read again end to end
+Implementer commit 044a457, merged into main as 76fca1e. Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off (backend 456, backup 9, frontend 181). Two tests: merge into a new read (edits, user field, column, row kept; AI rows and unedited fields from the new read; version +1; cost and tokens of both reads; PATCH 409 while queued and while reading), and a failed re-read keeping the result, then Try again merging. File changed outside the task: apps/backend/app/modules/invoices/stored.py, a fix the test proved. merge_reread copied user-column values by position over all old rows, so a user row above the AI rows gave its value to the first new AI row. It now copies only from the old AI rows (plan note 9). Lesson candidate: test_stored had no case with a user row before AI rows.
+Tags: V1:pass attempts=1 item=FEAT-010
