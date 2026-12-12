@@ -69,5 +69,20 @@ async def _member(request: Request, db: Database, services: Services) -> Members
     return Membership(user, organization)
 
 
+async def _admin_not_client(request: Request, db: Database, services: Services) -> User:
+    """An admin; a signed-in client user is told they may not (403) instead of to sign in."""
+    try:
+        return await _admin(request, db, services)
+    except HTTPException:
+        pass
+    try:
+        await _member(request, db, services)
+    except HTTPException:
+        raise HTTPException(401, "Sign in to continue.") from None
+    raise HTTPException(403, "Only admins can manage mailboxes.")
+
+
 Admin = Annotated[User, Depends(_admin)]
 Member = Annotated[Membership, Depends(_member)]
+# Mailbox routes only (FEAT-004 AC6): other admin routes keep answering 401 to clients.
+AdminNotClient = Annotated[User, Depends(_admin_not_client)]

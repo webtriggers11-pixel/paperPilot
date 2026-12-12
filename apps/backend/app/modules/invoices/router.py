@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
@@ -44,9 +44,14 @@ class InvoiceSummary(BaseModel):
     failure_reason: str | None
     created_at: datetime
     finished_at: datetime | None
+    # `email` when a connected Gmail mailbox brought it in (FEAT-004).
+    source: Literal["upload", "email"]
 
 
 class InvoiceOut(InvoiceSummary):
+    # From the email's From and Subject headers; plain text, null for uploads.
+    email_sender: str | None
+    email_subject: str | None
     checking_at: datetime | None
     extracting_at: datetime | None
     can_retry: bool

@@ -18,6 +18,9 @@ from app.modules.invoices.router import admin_router as admin_invoices
 from app.modules.invoices.router import client_router as client_invoices
 from app.modules.invoices.usage import Prices
 from app.modules.invoices.usage import router as usage
+from app.modules.mailboxes.gmail import Google
+from app.modules.mailboxes.router import router as mailboxes
+from app.modules.mailboxes.secrets import TokenBox
 from app.modules.organizations.router import router as organizations
 
 API_PREFIX = "/api/v1"
@@ -50,6 +53,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.cookie_secure = settings.cookie_secure
     app.state.queue = create_queue(settings)
     app.state.storage = FileStorage(settings.storage_dir)
+    # Gmail import (ADR-0021): both None while it is not configured. Tests swap in a fake Google.
+    app.state.google = Google.from_settings(settings)
+    app.state.token_box = TokenBox.from_settings(settings)
+    app.state.mailbox_since_days = settings.mailbox_since_days
     # The model that reads every invoice; the careful one reads only some again (ADR-0020).
     app.state.prices = (
         Prices(
@@ -82,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         client_invoices,
         admin_invoices,
         usage,
+        mailboxes,
     ):
         api.include_router(router)
     app.include_router(api)

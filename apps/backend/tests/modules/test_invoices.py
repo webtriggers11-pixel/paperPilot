@@ -26,6 +26,7 @@ from app.modules.invoices.extraction import GeminiExtractor
 from app.modules.invoices.processing import Processor
 from app.worker import MAX_RETRIES, create_worker
 from tests.conftest import REDIS, Account, MakeMember, new_browser, settings, sign_in
+from tests.modules.google_fake import make_mailbox
 
 INVOICES = "/api/v1/client/invoices"
 KEY = "test-gemini-key"
@@ -948,3 +949,48 @@ def test_when_both_models_find_nothing_both_reads_are_billed(
         "No invoice data was found in this PDF.",
     )
     assert seen["cost_usd"] == pytest.approx(CHEAP + CAREFUL)
+
+
+def test_uploads_and_imports_say_where_they_came_from(
+    client: TestClient, member: Account, admin: Account, queue: Queue, db: Session
+) -> None:
+    upload_id = uploaded(client)["id"]
+    assert member.organization_id
+    mailbox = make_mailbox(db, member.organization_id, admin.user_id)
+    imported = Invoice(
+        organization_id=member.organization_id,
+        uploaded_by=admin.user_id,
+        file_name="inv-7.pdf",
+        search_text="inv-7.pdf",
+        file_size=10,
+        mailbox_id=mailbox.id,
+        email_sender="Kaveri <billing@kaveri.test>",
+        email_subject="<script>alert(1)</script>",
+        content_sha256=bytes(32),
+    )
+    db.add(imported)
+    db.commit()
+    admin_browser = new_browser(client)
+    sign_in(admin_browser, "admin", admin)
+
+    def sources(browser: TestClient, url: str) -> dict[str, str]:
+        return {item["id"]: item["source"] for item in browser.get(url).json()["items"]}
+
+    expected = {upload_id: "upload", str(imported.id): "email"}
+    assert sources(client, INVOICES) == expected
+    assert sources(admin_browser, "/api/v1/admin/invoices") == expected
+    for browser, url in ((client, INVOICES), (admin_browser, "/api/v1/admin/invoices")):
+        mine = browser.get(f"{url}/{upload_id}").json()
+        assert (mine["source"], mine["email_sender"], mine["email_subject"]) == (
+            "upload",
+            None,
+            None,
+        )
+        theirs = browser.get(f"{url}/{imported.id}").json()
+        assert (theirs["source"], theirs["email_sender"], theirs["email_subject"]) == (
+            "email",
+            "Kaveri <billing@kaveri.test>",
+            "<script>alert(1)</script>",  # plain text; the portal shows it as text
+        )
+    # For an imported invoice, the admin who connected the mailbox.
+    assert admin_browser.get(f"/api/v1/admin/invoices/{imported.id}").json()["uploaded_by"]
