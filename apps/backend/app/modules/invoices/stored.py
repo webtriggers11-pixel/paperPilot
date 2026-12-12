@@ -285,9 +285,11 @@ def merge_reread(
         columns.insert(placed[-1] + 1 if placed else 0, column)
     moderated.line_item_columns = columns
 
+    # By position among the AI's rows: a row a person added must not lend its values to one.
+    old_ai_rows = [line for line in old.moderated.line_items if line.source != "user"]
     for index, line in enumerate(moderated.line_items):
-        if index < len(old.moderated.line_items):
-            was = old.moderated.line_items[index].values
+        if index < len(old_ai_rows):
+            was = old_ai_rows[index].values
             for column in user_columns:
                 if column.key in was:
                     line.values[column.key] = was[column.key]
