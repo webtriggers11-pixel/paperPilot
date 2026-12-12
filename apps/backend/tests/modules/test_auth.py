@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
@@ -63,7 +65,8 @@ def test_every_failed_sign_in_gets_the_same_answer(
     db.commit()
 
     answers = [
-        login(client, "client", "nobody@example.com"),
+        # New each run: attempts are counted per email in the shared Redis (BUG-002).
+        login(client, "client", f"nobody-{uuid4().hex}@example.com"),
         login(client, "client", member.email, "wrong password"),
         login(client, "client", admin.email),
         login(client, "admin", member.email),
@@ -134,7 +137,7 @@ def test_sign_ins_are_audited_without_passwords(
     client: TestClient, db: Session, admin: Account
 ) -> None:
     login(client, "admin", admin.email, "hunter2 secret")
-    login(client, "admin", "typed-my-password-here")
+    login(client, "admin", f"typed-my-password-here-{uuid4().hex}")  # new each run (BUG-002)
     sign_in(client, "admin", admin)
 
     events = db.scalars(select(AuditEvent).order_by(AuditEvent.id)).all()

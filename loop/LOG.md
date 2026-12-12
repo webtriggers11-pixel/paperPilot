@@ -183,3 +183,11 @@ shows any removed or edited line in this file.
 - Decisions: ADR-0015; lesson L-002
 - By: agent
 - Tags: V1:pass attempts=3
+
+## 2026-12-12 — BUG-002 opened: auth tests leak sign-in counts between runs
+Two auth tests use fixed emails; the per-email sign-in limit in the shared test Redis blocks them after five runs in 15 minutes. Found while verifying FEAT-002 T5. Reproduced: both tests fail on a quiet repeat run.
+Tags: item=BUG-002 event=open
+
+## 2026-12-12 — BUG-002 fixed: auth tests use a new email each run
+The two tests now sign in with a unique unknown email, so earlier runs' counts cannot reach them. Proof: they failed on a quiet run, then passed with the fix while those counts were still in Redis. Tests only; no product code changed. V2 reviewers are off at the human's request; V3 waits on BUG-001.
+Tags: item=BUG-002 event=fix V1:pass attempts=1
