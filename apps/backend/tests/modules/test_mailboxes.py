@@ -17,11 +17,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from redis import Redis
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.main import create_app
 from app.models import AuditEvent, Organization, User
+from app.modules.mailboxes import router as mailbox_router
 from app.modules.mailboxes.gmail import AUTHORIZE_URL, SCOPES, code_challenge
 from app.modules.mailboxes.models import Mailbox
 from tests.conftest import PASSWORD_HASH, REDIS, Account, MakeMember, new_browser, settings, sign_in
@@ -842,3 +844,33 @@ def test_settings_reach_the_app(database_url: str, tmp_path: Path) -> None:
 
     assert app.state.google is not None and app.state.token_box is not None
     assert app.state.mailbox_since_days == 10
+
+
+def test_a_failed_save_ends_quietly_and_hands_the_grant_back(
+    as_admin: TestClient,
+    organization: UUID,
+    google: FakeGoogle,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class CheckViolation(Exception):
+        sqlstate = "23514"  # not a unique violation
+
+    async def failing_save(*_: object) -> bool:
+        # SQLAlchemy's error text carries the statement's values: the address and the token.
+        raise IntegrityError("INSERT ...", {"email": "secret.box@gmail.com"}, CheckViolation())
+
+    monkeypatch.setattr(mailbox_router, "_save", failing_save)
+    caplog.set_level(logging.DEBUG)
+
+    assert connect(as_admin, google, organization, "secret.box@gmail.com") == back(
+        organization, "error&code=google"
+    )
+
+    assert mailboxes(db) == []
+    assert len(google.revoked) == 1
+    logged = " ".join(record.getMessage() for record in caplog.records)
+    assert "IntegrityError" in logged
+    assert "secret.box" not in logged
+    assert not any(record.exc_info for record in caplog.records)

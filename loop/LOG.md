@@ -382,3 +382,12 @@ Tags: item=FEAT-004 reviewer=test-auditor V2:approve
 ## 2026-12-12 — FEAT-004 V2 fixes: every reviewer finding addressed
 code-reviewer: backoff exponent capped at 16 doublings (test: 60 failed checks → 1 h, lease released); a reconnect clears a running check's lease so its invalid_grant cannot undo the new connection (test); MAILBOX_SINCE_DAYS moved to the shared mail anchor so API and worker agree, limits listed in .env.example; ADR-0021 notes the hard-kill orphan file and a revisit trigger for listing cost. security-reviewer: date window also enforced in code per message, old PDFs never downloaded (test with Gmail ignoring after:); unbalanced quotes refused in the filter (422 test); conflict no longer revokes the shared Google grant (ADR note, test updated); a non-unique IntegrityError in the callback logs the type only, revokes and ends `google`; at most 20 PDFs per message and parts without a size skipped (test). Full verify exit=0, VERIFY: PASS steps=9.
 Tags: item=FEAT-004 event=v2-fixes V1:pass attempts=2
+
+## 2026-12-12 — FEAT-004 V3 at f8c9a76: FLAKY only from BUG-001; app layers pass shuffled
+v3.sh last lines: `VERIFY: FAIL step=hooks`, `VERIFY: PASS steps=9 mode=full shuffle=off`, `V3: FLAKY green in order, red when shuffled`. The red step is the hook self-tests (BUG-001), which stops the shuffled run before the app tests, so they were run shuffled per layer: backend `VERIFY: PASS steps=4 mode=quick shuffle=on layer=backend` (307 passed), frontend `VERIFY: PASS steps=4 mode=quick shuffle=on layer=frontend` (100 passed). Running stack rebuilt with the fixes, health 200. FEAT-004 stays in-review until BUG-001 is fixed (needs the human's yes to change the protected hook test).
+Tags: item=FEAT-004 V3:flaky-bug-001 sha=f8c9a76
+
+## 2026-12-12 — FEAT-004 V2 code-reviewer re-review: approve; two follow-ups done
+Re-review of f8c9a76: own verify PASS (307 backend, 100 frontend); every earlier finding confirmed fixed. New lows: the 20-per-message cap counted accepted PDFs, not downloads → now counts downloads; the non-unique IntegrityError path had no test → test added (google redirect, one revoke, no address or traceback in logs). Notes only: reconnect may overlap a running check (one check backs off once, files cleaned); after: second-truncation edge is harmless. Full verify exit=0, VERIFY: PASS steps=9 (308 backend, 100 frontend).
+TAGS: V2:approve cats=correctness,missing-test
+Tags: item=FEAT-004 reviewer=code-reviewer V2:approve V1:pass attempts=2

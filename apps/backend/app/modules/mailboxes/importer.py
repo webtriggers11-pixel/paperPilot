@@ -264,17 +264,21 @@ class Importer:
         too_old = received_at is None or received_at < after
         pdfs: list[_Pdf] = []
         skipped = 0
+        # Downloads, not accepted PDFs, are counted: parts that turn out not to be PDFs must not
+        # keep one message downloading past the check's lease.
+        downloads = 0
         for part in _parts(payload):
             body = part.get("body") if isinstance(part.get("body"), dict) else {}
             size = body.get("size")
             if (
                 too_old
-                or len(pdfs) >= PDFS_PER_MESSAGE
+                or downloads >= PDFS_PER_MESSAGE
                 or not isinstance(size, int)
                 or size > MAX_FILE_SIZE
             ):
                 skipped += 1  # never downloaded
                 continue
+            downloads += 1
             data = _content(google, access, message_id, body)
             if data is None or len(data) > MAX_FILE_SIZE or not is_pdf(data):
                 skipped += 1
