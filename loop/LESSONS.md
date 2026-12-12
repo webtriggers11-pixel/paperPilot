@@ -48,3 +48,10 @@ Entry format (`check_loop.py` validates it):
 - **Rule:** give rows that must stay whole `shrink-0` (a `min-h-*` class replaces the automatic minimum, so a wrapped row gets squeezed onto what follows) and let one area give up room; screenshot at about 1280x680 as well as 1440x900
 - **Source:** BUG-004, the zoom row wrapped onto the progress track on a 90% zoomed window (2026-12-12)
 - **Hits:** 1 (2026-12-12)
+
+## L-004 — Gate commits on verify's exit status, not on piped output
+- **Status:** active
+- **Trigger:** running `verify.sh` and `git commit` in one command
+- **Rule:** run `bash scripts/verify.sh > log; echo exit=$?` and commit only after `exit=0`; never `verify.sh | grep ... && git commit` (the pipe's status is grep's or tail's)
+- **Source:** FEAT-002 T9, committed f4b12ee while the loop check failed on ADR-0018 (2026-12-12)
+- **Hits:** 1 (2026-12-12)

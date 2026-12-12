@@ -251,3 +251,7 @@ Tags: item=FEAT-003 task=T11 V1:pass attempts=3
 ## 2026-12-12 — FEAT-002 T9 done: every read is priced; admin usage endpoint
 Prices per million tokens in settings (defaults US$1.50 / $7.50, the higher of the disagreeing published figures for gemini-3.6-flash); each invoice keeps its cost and the prices it was read at (migration 0005, earlier reads back-filled). Failed reads that were billed count. `GET /admin/usage?days=` gives totals, per read, per page, by model, organization and day. On the running stack: 4 reads, US$0.063 in all, about 1 cent per one-page invoice since ADR-0016 (2.8 cents before). ADR-0018.
 Tags: item=FEAT-002 task=T9 V1:pass attempts=4 decision=ADR-0018
+
+## 2026-12-12 — FEAT-002 T9 follow-up: commit f4b12ee went in with verify failing
+The loop check refused ADR-0018 (a quick check without a source URL); the commit command piped verify into grep, so it committed anyway. Sources added; full verify passes (100 backend, 58 frontend). Lesson L-004.
+Tags: item=FEAT-002 task=T9 V1:pass attempts=5 lesson=L-004

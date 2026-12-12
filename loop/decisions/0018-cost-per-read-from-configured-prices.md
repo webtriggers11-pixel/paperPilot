@@ -13,7 +13,9 @@
 **Depth:** Quick check
 
 **Sources:**
-- Web search, 2026-12-12: pricepertoken.com, apidog.com, aicostcalc.net, costperprompt.com (secondary sources; they disagree)
+- https://pricepertoken.com/pricing-page/model/google-gemini-3.6-flash (search result, 2026-12-12) — $1.50 / $7.50
+- https://apidog.com/blog/gemini-3-6-flash-pricing/ (search result, 2026-12-12) — reports a cut to $0.75 / $3.75
+- https://ai.google.dev/gemini-api/docs/pricing — Google's own list, not read: check it before trusting the defaults
 - Gemini bills thinking tokens as output (our own measurements, ADR-0016)
 
 ## Context and problem
