@@ -88,6 +88,7 @@ function OneInvoice({ id }: { id: string }) {
           {invoice.file_name}
         </h1>
       </div>
+      {invoice.source === 'email' && <EmailFacts invoice={invoice} className="-mt-2 mb-5" />}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
       <div className="hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 xl:h-[calc(100dvh-7.75rem)] xl:min-h-[36rem]">
         <ScanTable invoice={invoice} paper={paper} revealing={revealing} />
@@ -109,6 +110,22 @@ function OneInvoice({ id }: { id: string }) {
       </div>
       </div>
     </>
+  )
+}
+
+/** Who sent the email it came in, and its subject: plain text from outside, so only ever shown as text. */
+export function EmailFacts({ invoice, className = '' }: { invoice: Invoice; className?: string }) {
+  return (
+    <dl aria-label="Email" className={`flex flex-wrap gap-x-6 gap-y-1 text-sm ${className}`}>
+      <div className="flex min-w-0 gap-1.5">
+        <dt className="shrink-0 text-slate">Emailed by</dt>
+        <dd className="min-w-0 wrap-anywhere">{invoice.email_sender || 'Unknown sender'}</dd>
+      </div>
+      <div className="flex min-w-0 gap-1.5">
+        <dt className="shrink-0 text-slate">Subject</dt>
+        <dd className="min-w-0 wrap-anywhere">{invoice.email_subject || 'No subject'}</dd>
+      </div>
+    </dl>
   )
 }
 

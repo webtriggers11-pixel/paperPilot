@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useCursorPaged } from '../api/paged'
@@ -65,6 +66,15 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                     >
                       {invoice.file_name}
                     </Link>
+                    {invoice.source === 'email' && (
+                      <span
+                        title="Imported from a connected Gmail mailbox"
+                        className="ml-2 inline-flex items-center gap-1 border border-line px-1.5 align-middle text-xs font-semibold whitespace-nowrap text-slate"
+                      >
+                        <Mail aria-hidden className="size-3" />
+                        Email
+                      </span>
+                    )}
                     {invoice.failure_reason && (
                       <span className="block max-w-prose text-sm wrap-anywhere text-rose-ink">{invoice.failure_reason}</span>
                     )}

@@ -19,12 +19,15 @@ import { LoadError, LoadingRows, Problem } from '../ui/states'
 import { Time } from '../ui/Time'
 import { useTitle } from '../ui/useTitle'
 import { COUNTRIES } from './countries'
+import { useMailboxReturn } from './mailboxReturn.ts'
 import { Cell, OnOff, Row, Table } from './Table'
 
 const ORGANIZATIONS = '/admin/organizations'
 
 export function Organizations() {
   useTitle('Organizations')
+  // A Google sign-in whose link had expired comes back here.
+  useMailboxReturn()
   const [typed, setTyped] = useState('')
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)

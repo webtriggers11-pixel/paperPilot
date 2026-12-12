@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Mail } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useViewTransitionState } from 'react-router'
 import type { InvoiceSummary } from '../api/types'
@@ -40,6 +40,12 @@ export function InvoiceRow({ invoice }: { invoice: InvoiceSummary }) {
         <span className="min-w-0">
           <span className="line-clamp-2 leading-snug font-bold wrap-anywhere sm:line-clamp-1">{invoice.file_name}</span>
           <span className="block text-sm text-slate">
+            {invoice.source === 'email' && (
+              <span title="Came in by email" className="mr-2 inline-flex items-center gap-1 border border-line px-1.5 text-xs font-semibold">
+                <Mail aria-hidden className="size-3" />
+                Email
+              </span>
+            )}
             {fileSize(invoice.file_size)}
             {invoice.page_count ? `, ${invoice.page_count} ${invoice.page_count === 1 ? 'page' : 'pages'}` : ''}
           </span>

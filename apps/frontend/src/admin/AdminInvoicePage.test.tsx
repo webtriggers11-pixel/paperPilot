@@ -77,3 +77,38 @@ test('an admin sees any client invoice with who uploaded it, its cost and its re
   fireEvent.click(zoom.getByRole('button', { name: 'Fit to the space' }))
   expect(await screen.findByText('PDF drawn 430 wide')).toBeInTheDocument()
 })
+
+test('an emailed invoice says who imported it and shows the sender and subject as plain text', async () => {
+  stubApi({
+    'GET /admin/auth/me': adminUser,
+    'GET /admin/invoices/i-1': {
+      ...detail,
+      source: 'email',
+      uploaded_by: 'Nisha Admin',
+      email_sender: 'Fenwick Billing <billing@fenwick.example>',
+      email_subject: '<script>alert(1)</script> November',
+    },
+    'GET /admin/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
+  })
+  openApp('/admin/invoices/i-1')
+
+  const facts = (await screen.findByText('Imported by')).closest('dl')!
+  expect(facts).toHaveTextContent('Nisha Admin')
+  expect(within(facts).queryByText('Uploaded by')).not.toBeInTheDocument()
+  const email = screen.getByText('Subject').closest('dl')!
+  expect(within(email).getByText('Fenwick Billing <billing@fenwick.example>')).toBeInTheDocument()
+  expect(within(email).getByText('<script>alert(1)</script> November')).toBeInTheDocument()
+  expect(email.querySelector('script')).toBeNull()
+})
+
+test('an uploaded invoice shows no sender or subject', async () => {
+  stubApi({
+    'GET /admin/auth/me': adminUser,
+    'GET /admin/invoices/i-1': { ...detail, source: 'upload', email_sender: null, email_subject: null },
+    'GET /admin/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
+  })
+  openApp('/admin/invoices/i-1')
+  expect(await screen.findByText('Uploaded by')).toBeInTheDocument()
+  expect(screen.queryByText('Subject')).not.toBeInTheDocument()
+  expect(screen.queryByText('Imported by')).not.toBeInTheDocument()
+})

@@ -53,7 +53,10 @@ export type InvoiceSummary = {
   failure_reason: string | null
   created_at: string
   finished_at: string | null
+  /** `email` when a connected Gmail mailbox brought it in (FEAT-004). Absent means an upload. */
+  source?: InvoiceSource
 }
+export type InvoiceSource = 'upload' | 'email'
 export type ExtractedField = {
   key: string
   label: string
@@ -78,6 +81,9 @@ export type Invoice = InvoiceSummary & {
   result: Extraction | null
   prompt_version: number | null
   model: string | null
+  /** Plain text from the email it came in; null for uploads. Always shown as text, never as markup. */
+  email_sender?: string | null
+  email_subject?: string | null
 }
 /** What the AI service billed for one invoice, in US dollars, at the prices of that day. */
 export type Cost = {
@@ -90,6 +96,32 @@ export type Cost = {
 export type AdminInvoice = InvoiceSummary & Cost & { organization: { id: string; name: string } }
 /** Any organization's invoice, opened by an admin. */
 export type AdminInvoiceDetail = Invoice & Cost & { organization: { id: string; name: string }; uploaded_by: string }
+
+export type MailboxStatus = 'active' | 'paused' | 'needs_reconnect' | 'disconnected'
+/** A Gmail account that feeds one organization its invoices. */
+export type Mailbox = {
+  id: string
+  email: string
+  status: MailboxStatus
+  /** ISO 8601 UTC datetime: mail received from this day on is imported. */
+  since: string
+  /** A Gmail search filter, added to the PDF-attachment search. */
+  filter: string | null
+  /** Full name of the admin who connected it. */
+  connected_by: string
+  connected_at: string
+  last_checked_at: string | null
+  last_imported_at: string | null
+  imported_count: number
+  skipped_count: number
+  /** Consecutive failed checks; 0 after a good one. */
+  failed_checks: number
+  /** PaperPilot's own words, never Google's. */
+  last_error: string | null
+}
+/** Not paged: a handful per organization. `configured` is false while email import is off. */
+export type Mailboxes = { configured: boolean; items: Mailbox[] }
+export type MailboxChange = { since?: string; filter?: string | null; status?: 'active' | 'paused' }
 
 /** Reads the AI service answered (and billed), useful or not. */
 export type UsageFigures = {

@@ -14,11 +14,13 @@ import { LoadError, LoadingRows } from '../ui/states'
 import { Tabs } from '../ui/Tabs'
 import { useTitle } from '../ui/useTitle'
 import { InvoiceTable } from './InvoiceTable'
+import { MailboxTable } from './MailboxTable'
+import { useMailboxReturn } from './mailboxReturn.ts'
 import { PromptEditor } from './PromptEditor'
 import { OnOff } from './Table'
 import { UserTable } from './UserTable'
 
-const TABS = ['prompt', 'users', 'invoices']
+const TABS = ['prompt', 'users', 'invoices', 'mailboxes']
 
 export function OrganizationPage() {
   const { id = '' } = useParams()
@@ -34,6 +36,7 @@ function OneOrganization({ id }: { id: string }) {
   const [search, setSearch] = useSearchParams()
   const tab = TABS.includes(search.get('tab') ?? '') ? search.get('tab')! : TABS[0]
   const [asking, setAsking] = useState(false)
+  useMailboxReturn()
 
   const setStatus = useMutation({
     mutationFn: (status: Organization['status']) => patch<Organization>(path, { status }),
@@ -122,6 +125,7 @@ function OneOrganization({ id }: { id: string }) {
                 </div>
               ),
             },
+            { value: 'mailboxes', label: 'Mailboxes', content: <MailboxTable organizationId={id} /> },
           ]}
         />
       </div>

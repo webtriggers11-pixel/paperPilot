@@ -234,3 +234,20 @@ test('an expired session during the scan returns to the sign-in', async () => {
   await waitFor(() => expect(app.address()).toBe('/login'))
   expect(screen.getByText(/Your session has ended/)).toBeInTheDocument()
 })
+
+test('an invoice that came in by email shows its sender and subject as text, never as markup', async () => {
+  open({ ...done, source: 'email', email_sender: 'billing@fenwick.example', email_subject: '<script>alert(1)</script><b>Invoice</b>' })
+
+  expect(await screen.findByText('INV-10482')).toBeInTheDocument()
+  const email = screen.getByText('Subject').closest('dl')!
+  expect(within(email).getByText('billing@fenwick.example')).toBeInTheDocument()
+  expect(within(email).getByText('<script>alert(1)</script><b>Invoice</b>')).toBeInTheDocument()
+  expect(email.querySelector('script, b')).toBeNull()
+})
+
+test('an uploaded invoice shows no sender or subject', async () => {
+  open({ ...done, source: 'upload', email_sender: null, email_subject: null })
+  expect(await screen.findByText('INV-10482')).toBeInTheDocument()
+  expect(screen.queryByText('Subject')).not.toBeInTheDocument()
+  expect(screen.queryByText('Emailed by')).not.toBeInTheDocument()
+})

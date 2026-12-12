@@ -5,6 +5,8 @@
  * Any email and password sign in, except the password "wrong" (401), "slow-down" (429) and "down" (503).
  * An email starting with "new" gets an account without invoices.
  * Uploaded file names choose the outcome: "fail" fails, "fast" goes from queued straight to done.
+ * Mailboxes: "Connect Gmail" skips Google and lands on /admin/mailboxes/return, which connects a new address.
+ * Sahyadri Textiles shows email import as not configured.
  */
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -17,6 +19,7 @@ import type {
   Invoice,
   InvoiceStatus,
   InvoiceSummary,
+  Mailbox,
   Organization,
   Prompt,
   Usage,
@@ -173,7 +176,8 @@ function usageOf(entries: Stored[], days: number): Usage {
     }),
   }
 }
-function add(org: Organization, file_name: string, status: InvoiceStatus, minutes: number, supplier = 'Harbour & Pine Logistics') {
+type Email = { sender: string; subject: string }
+function add(org: Organization, file_name: string, status: InvoiceStatus, minutes: number, supplier = 'Harbour & Pine Logistics', email?: Email) {
   const number = `INV-${10482 - stored.length * 7}`
   const finished = status === 'done' || status === 'failed'
   const created = Date.now() - minutes * 60_000
@@ -190,6 +194,7 @@ function add(org: Organization, file_name: string, status: InvoiceStatus, minute
       failure_reason: status === 'failed' ? 'The PDF is protected with a password. Save a copy without one and upload that.' : null,
       can_retry: status === 'failed', result: status === 'done' ? extraction(number, supplier) : null,
       prompt_version: finished ? 3 : null, model: finished ? 'claude-opus-5-5' : null,
+      source: email ? 'email' : 'upload', email_sender: email?.sender ?? null, email_subject: email?.subject ?? null,
     },
   })
   org.invoice_count += 1
@@ -198,8 +203,24 @@ add(meridian, 'harbour-and-pine-november.pdf', 'done', 18)
 add(meridian, 'scan_2026-12-10_0042.pdf', 'failed', 190)
 add(meridian, 'Rechnung Müller & Söhne GmbH, Lieferung Kühlware KW 48, Nachberechnung Transportversicherung (Kopie 2).pdf', 'done', 1500, 'Müller & Söhne GmbH')
 add(meridian, 'kestrel-packaging-7781.pdf', 'done', 2950, 'Kestrel Packaging')
+add(meridian, 'INV-2291.pdf', 'done', 40, 'Fenwick Cold Chain', { sender: 'billing@fenwick.example', subject: 'Invoice INV-2291 <for November> & statement' })
 add(organizations[1], 'faktura-5520.pdf', 'done', 64, 'Fjord Tre')
 for (let index = 0; index < 24; index++) add(meridian, `kestrel-packaging-${7780 - index}.pdf`, 'done', 4400 + index * 700, 'Kestrel Packaging')
+
+const mailbox = (org: Organization, email: string, status: Mailbox['status'], days: number, more: Partial<Mailbox> = {}): Mailbox & { organization: Organization } => ({
+  id: randomUUID(), organization: org, email, status, since: `${new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`,
+  filter: null, connected_by: 'Nisha Admin', connected_at: ago(days * 1440), last_checked_at: status === 'disconnected' ? null : ago(1),
+  last_imported_at: ago(40), imported_count: 0, skipped_count: 0, failed_checks: 0, last_error: null, ...more,
+})
+const mailboxes = [
+  mailbox(meridian, 'invoices@meridianfoods.example', 'active', 12, { imported_count: 38, skipped_count: 4, filter: 'from:fenwick.example' }),
+  mailbox(meridian, 'accounts.payable@gmail.com', 'needs_reconnect', 20, {
+    imported_count: 7, failed_checks: 1, last_error: 'Google no longer accepts this sign-in. Connect the mailbox again.',
+  }),
+  mailbox(meridian, 'old.ap@gmail.com', 'disconnected', 40, { imported_count: 112, skipped_count: 9 }),
+]
+const notConfigured = organizations[4]
+const shown = ({ organization: _organization, ...rest }: Mailbox & { organization: Organization }): Mailbox => rest
 
 const audit: AuditEvent[] = []
 function log(action: string, org: Organization | null, details: Record<string, unknown> = {}, minutes = 0, actor = 'nisha@paperpilot.example') {
@@ -240,7 +261,7 @@ function advance({ invoice, startedAt, ...entry }: Stored, record: Stored) {
 
 const summary = ({ invoice }: Stored): InvoiceSummary => ({
   id: invoice.id, file_name: invoice.file_name, file_size: invoice.file_size, page_count: invoice.page_count, status: invoice.status,
-  failure_reason: invoice.failure_reason, created_at: invoice.created_at, finished_at: invoice.finished_at,
+  failure_reason: invoice.failure_reason, created_at: invoice.created_at, finished_at: invoice.finished_at, source: invoice.source,
 })
 const counts = (list: Stored[]) => ({
   done: list.filter(({ invoice }) => invoice.status === 'done').length,
@@ -425,7 +446,54 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
     if (!user) throw new Failure(404, 'This user does not exist.')
     return Object.assign(user, { is_active: body.is_active })
   }
+  if (call === 'POST /admin/mailboxes/callback') {
+    // The state names the organization here; the real API keeps it in Redis.
+    const target = organizations.find(({ id }) => body.state === `mock-${id}`)
+    if (!target) return { redirect: '/admin/organizations?mailbox=error&code=state' }
+    const back = `/admin/organizations/${target.id}?tab=mailboxes&mailbox=`
+    if (body.error) return { redirect: `${back}error&code=denied` }
+    const again = mailboxes.find((item) => item.organization === target && item.status === 'needs_reconnect')
+    if (again) Object.assign(again, { status: 'active', last_error: null, failed_checks: 0, connected_at: ago(0) })
+    else mailboxes.unshift(mailbox(target, `invoices+${mailboxes.length}@gmail.com`, 'active', 0, { last_checked_at: null, last_imported_at: null }))
+    log('mailbox.connected', target, { reconnected: !!again })
+    return { redirect: `${back}connected` }
+  }
+  if (path.startsWith('/admin/mailboxes/')) {
+    const found = mailboxes.find(({ id }) => path.includes(id))
+    if (!found) throw new Failure(404, 'This mailbox does not exist.')
+    if (found.status === 'disconnected') throw new Failure(409, 'This mailbox is disconnected. Connect it again instead.')
+    if (path.endsWith('/disconnect')) {
+      found.status = 'disconnected'
+      log('mailbox.disconnected', found.organization, { revoked: true })
+      return shown(found)
+    }
+    if (found.status === 'needs_reconnect') throw new Failure(409, 'Connect this mailbox again first.')
+    const errors = []
+    if (body.since && (body.since > new Date().toISOString().slice(0, 10) || Date.parse(body.since) < Date.now() - 31 * 86_400_000))
+      errors.push({ field: 'body.since', message: 'Choose a day in the last 30 days.' })
+    if (body.filter && /[(){}]/.test(body.filter)) errors.push({ field: 'body.filter', message: 'Leave out brackets.' })
+    if (errors.length) throw new Failure(422, 'Some fields are not valid.', errors)
+    if (body.since) found.since = `${body.since}T00:00:00Z`
+    if ('filter' in body) found.filter = body.filter || null
+    if (body.status) found.status = body.status
+    log(body.status ? (body.status === 'paused' ? 'mailbox.paused' : 'mailbox.resumed') : 'mailbox.changed', found.organization)
+    return shown(found)
+  }
   if (!org) throw new Failure(404, 'This organization does not exist.')
+  if (path.endsWith('/mailboxes/connect')) {
+    if (org === notConfigured) throw new Failure(503, 'Email import is not configured.')
+    if (org.status === 'suspended') throw new Failure(409, 'This organization is suspended.')
+    // Instead of Google's sign-in page: straight back, as if the admin had allowed access.
+    return { url: `/admin/mailboxes/return?state=mock-${org.id}&code=mock-code` }
+  }
+  if (path.endsWith('/mailboxes')) {
+    const live = (item: Mailbox) => (item.status === 'disconnected' ? 1 : 0)
+    const items = mailboxes
+      .filter((item) => item.organization === org)
+      .sort((a, b) => live(a) - live(b) || b.connected_at.localeCompare(a.connected_at))
+      .map(shown)
+    return { configured: org !== notConfigured, items }
+  }
   if (request.method === 'PATCH') {
     log(body.status === 'suspended' ? 'organization.suspended' : 'organization.updated', org, body)
     return Object.assign(org, body)

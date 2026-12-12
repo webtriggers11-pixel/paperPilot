@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { get } from '../api/client'
 import type { AdminInvoiceDetail } from '../api/types'
-import { Result } from '../client/InvoicePage'
+import { EmailFacts, Result } from '../client/InvoicePage'
 import { isFinished } from '../client/invoices'
 import { ScanTable } from '../client/ScanTable'
 import { Monogram } from '../ui/Monogram'
@@ -53,6 +53,7 @@ export function AdminInvoicePage() {
 
   const { organization, input_tokens, output_tokens, cost_usd, price_input_per_million, price_output_per_million } = invoice
   const finished = isFinished(invoice.status)
+  const emailed = invoice.source === 'email'
   const facts: [string, React.ReactNode][] = [
     ['Organization', (
       <Link key="o" to={`/admin/organizations/${organization.id}`} className="inline-flex items-center gap-2 font-semibold underline-offset-4 hover:underline">
@@ -60,8 +61,9 @@ export function AdminInvoicePage() {
         {organization.name}
       </Link>
     )],
-    ['Uploaded by', invoice.uploaded_by],
-    ['Uploaded', <Time key="t" at={invoice.created_at} />],
+    // For email, the admin who connected the mailbox.
+    [emailed ? 'Imported by' : 'Uploaded by', invoice.uploaded_by],
+    [emailed ? 'Imported' : 'Uploaded', <Time key="t" at={invoice.created_at} />],
     ['Read by', invoice.model ?? (finished ? 'Not sent to the AI service' : 'Not read yet')],
     ['Prompt', invoice.prompt_version ? `Version ${invoice.prompt_version}` : finished ? 'None' : 'None yet'],
     [
@@ -99,6 +101,7 @@ export function AdminInvoicePage() {
           </div>
         ))}
       </dl>
+      {emailed && <EmailFacts invoice={invoice} className="border-b border-line py-3" />}
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
         <div className="hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 xl:h-[calc(100dvh-16rem)] xl:min-h-[28rem]">

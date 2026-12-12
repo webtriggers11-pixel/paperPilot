@@ -6,6 +6,8 @@ import { ActivityPage } from './ActivityPage'
 import { AdminInvoicePage } from './AdminInvoicePage'
 import { AdminsPage } from './AdminsPage'
 import { AdminSignIn } from './AdminSignIn'
+// With its extension: on a case-insensitive disk './MailboxReturn' would also match mailboxReturn.ts.
+import { MailboxReturn } from './MailboxReturn.tsx'
 import { OrganizationPage } from './OrganizationPage'
 import { Organizations } from './Organizations'
 import { Overview } from './Overview'
@@ -22,6 +24,8 @@ export function Admin() {
     <Portal config={admin}>
       <Routes>
         <Route path="login" element={<AdminSignIn />} />
+        {/* Outside RequireUser: it posts at once, and its 401 is what sends the admin to sign in. */}
+        <Route path="mailboxes/return" element={<MailboxReturn />} />
         <Route
           element={
             <RequireUser>
