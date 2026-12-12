@@ -102,7 +102,7 @@ Paths are relative to the repo root; `apps/backend/` is shortened to `be/` and
   - covers: AC1, AC2, AC3, AC4, AC5 (API, audit and log absence), AC6, AC7, AC8 (connect, change,
     pause, resume, disconnect), AC14 (API fields)
 
-- [ ] T3: Importer, scheduler and worker wiring.
+- [x] T3: Importer, scheduler and worker wiring.
   - Queue: `MAIL_CHECK` / `CHECK_MAILBOX` in `queue.py` (quorum, dead-letter, route).
   - Worker: `create_worker(..., importer=None)` registers `mailboxes.check` with its own time
     limits; `__main__` builds the importer for `mail.check`.

@@ -351,3 +351,7 @@ Tags: item=FEAT-004 task=T1 V1:pass attempts=1
 ## 2026-12-12 — FEAT-004 T2 done (implementer, worktree): mailbox admin API and Google sign-in
 Merged cf59570: list/connect/callback (POST from the landing page, fixed codes)/PATCH/disconnect, AdminNotClient, invoice source/sender/subject, 60 new tests incl. sentinel token absent from responses, audit and logs. Implementer full verify PASS; main quick backend PASS after merge. Surprises: client cookie is path-scoped to /api/v1/client, so browsers get 401 (403 only when a client cookie is forced): AC6 reworded to "refused: 401 from a browser, 403 otherwise". New connector ID taken before insert (token check constraint). Failed profile read revokes the grant.
 Tags: item=FEAT-004 task=T2 V1:pass attempts=1
+
+## 2026-12-12 — FEAT-004 T3 done (implementer, worktree): importer, scheduler, mail worker
+Merged de5a617: importer (lease CAS, refresh/reseal, needs_reconnect, backoff, 50 oldest unseen, organization row lock FOR NO KEY UPDATE, sha256 duplicates, daily limit by DB clock, files removed when a message's transaction fails, one audit per check), app/mail_scheduler.py (UPDATE … SKIP LOCKED, 10 s due slack), mail.check queue + mailboxes.check task (logs exception type only), compose mail-scheduler (no Google secrets, per plan) and worker-mail, narrow soft-delete allow-list entry. Implementer mutation-checked crash cleanup, lease CAS and ordering. Main full verify after merging T1–T4: exit=0, VERIFY: PASS steps=9, backend 303 passed, frontend 100 passed.
+Tags: item=FEAT-004 task=T3 V1:pass attempts=1
