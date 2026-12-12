@@ -358,7 +358,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - covers: AC5 (line-item and column ops from the UI, Q1), AC16 (panel side), AC17, AC19 (inline
     edit and dialogs)
 
-- [ ] T7: Wire the review screen on both portals: history, Read again, and JSON of the whole result.
+- [x] T7: Wire the review screen on both portals: history, Read again, and JSON of the whole result.
   - **`InvoicePage.tsx`.**
     - `useReview` and `useEditResult` connect `ScanTable` (boxes, page, add mode, popup) and
       `Result` (`FieldList` `onSelect`, `onSave`, `LineItems` ops).

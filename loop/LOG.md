@@ -628,3 +628,9 @@ Tags: V1:pass attempts=1 item=FEAT-010
 ## 2026-12-12 — FEAT-010 T1 done: backend foundation
 Implementer commit ff35951, merged into main (merge commit named with FEAT-010). Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. Covered: the v3 stored shape and `read_stored` for both shapes, `merge_reread`, `search_text`, the `invoice_edits` table, the relaxed done constraint, `restart()` keeping the result, text-copy storage, and migration 0007 (tested on 1,203 rows, idempotent, with downgrade). Added `ocrmypdf>=17.15,<18` (approved, Q10); the re-lock only adds lines, and the lock was installed into the shared .venv. Deviations: the worker still writes the old shape until T3 (the API converts it); `Located` lives in stored.py.
 Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T7 done; live look on the mock
+T7 (implementer commit 19718af) merged; full verify after the merge is running. Live on the mock dev server from the main checkout at 1440 wide: highlight boxes show, clicking the Invoice number box opens the popup, Save updates the right panel with the "Edited" mark, and History shows "INV-10482 → INV-10482-A, Priya Raman, just now". Finding for T9/V2: dates are not found on the page when the AI writes them in another format ("2026-11-28" against the printed "28 November 2026"), so date fields show "Not found on the page". The matcher needs date (and probably amount) normalisation, in both findValue.ts and pages.py. Other T7 notes for T9: the heading time after Read again counts from created_at ("read in 19 minutes"); the api-contract should say the admin read-again answer lacks admin fields.
+Tags: item=FEAT-010
+Verify on main after the T7 merge: VERIFY: PASS steps=13 mode=full shuffle=off.
+Tags: V1:pass attempts=1 item=FEAT-010
