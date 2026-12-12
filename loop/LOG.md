@@ -610,3 +610,17 @@ Tags: item=FEAT-010
 ## 2026-12-12 — FEAT-010 T2 done: frontend v3 contract, matching helpers, edit hook, mock API
 Implementer merged at 402a5ef (fast-forward). Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. Deviations: `Invoice.cost_usd` optional (shared fixture `src/test/app.tsx` owned by no task); `visible()` adds a stored row `index` for row ops; only 409 shows a toast. Lesson candidate: shared test fixtures belong to no task, so a new required field on a shared type forces an optional field or an edit outside the task's files.
 Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T5 and T6 started early
+T5 (PDF highlights, popup editor, add-field drawing) and T6 (right-panel field and line-item editing) depend only on T2, which is done, so they were spawned as implementers in worktrees while T1 still runs. Their files are disjoint from T1's and from each other's. The human asked for the click popup.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T6 done: right-panel field and line-item editing
+Implementer commit 1715e66, merged into main. Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. Deviations: FieldList takes `prediction` for the "Edited" tooltip; `onSave` returns a Promise (T7 passes `mutateAsync`); the layout check at 1280x680 moves to T7 (nothing renders the new props yet). Lesson candidate: a Radix DropdownMenu item that opens a Dialog loses focus return; open the dialog from `onCloseAutoFocus`.
+Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T5 done: PDF highlights, popup editor, add-field drawing
+Implementer commit 03e8c13, merged (merge commit message given the FEAT-010 ID). Full verify after the merge is running. Deviations: ScanTable takes `fields` (oxlint only-export-components keeps the box rule inside Highlights.tsx); FieldEditor works out its own box; new theme roles `--color-highlight` and `--color-highlight-edge`, the same in both modes because the paper stays white; screenshots move to T7. Lesson candidates: a .tsx component file cannot export helpers (oxlint); the `react/refs` rule forbids `ref.current =` during render.
+Tags: item=FEAT-010
+Verify on main after the T5 merge (on top of T6): VERIFY: PASS steps=13 mode=full shuffle=off.
+Tags: V1:pass attempts=1 item=FEAT-010

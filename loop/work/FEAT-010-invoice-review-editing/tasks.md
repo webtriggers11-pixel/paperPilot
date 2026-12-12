@@ -276,7 +276,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: yes. It shares no file with T3, T5 or T6.
   - covers: AC5, AC6, AC7, AC8, AC9, AC10, AC11 (service, table, API), AC20 (endpoint)
 
-- [ ] T5: The PDF side: highlights, popup editor, add-field drawing.
+- [x] T5: The PDF side: highlights, popup editor, add-field drawing.
   - **`PdfPage.tsx`.** `onText(pages: Run[][])` gives the text runs of every page, loaded once from
     the document. The glints are derived from them. The text layer is still not rendered.
   - **`ScanTable.tsx`.**
@@ -323,7 +323,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: yes. It shares no file with T3, T4 or T6.
   - covers: AC14, AC15 (popup), AC16 (PDF side), AC18, AC19 (popup focus, theme roles)
 
-- [ ] T6: The right panel: editing fields in place, and editing line items.
+- [x] T6: The right panel: editing fields in place, and editing line items.
   - **`FieldList.tsx`.**
     - Clicking a row (or Enter on it) calls `onSelect(key)`.
     - An Edit button turns the value into an input. Enter saves through `set_field`, and Escape
