@@ -287,3 +287,7 @@ Tags: event=triage item=FEAT-003 task=T15 bug=BUG-006
 ## 2026-12-12 — BUG-006 fixed: a retry keeps what the earlier read cost; ADR-0019 soft delete only
 Failing test first: a billed read that found nothing, retried and read, showed only the second read's 100/42 tokens. Now `restart()` keeps model, tokens and cost and `record()` adds each read to them; test passes. ADR-0019: nothing is deleted for good and anything removed or final asks first; `tests/test_soft_delete.py` fails on any DELETE endpoint or hard delete (checked against five examples). It found one file removal, the cleanup of an upload that failed before its invoice was saved, listed there as the one exception. Verify 103 backend, 68 frontend.
 Tags: item=BUG-006 V1:pass attempts=3 decision=ADR-0019
+
+## 2026-12-12 — FEAT-003 T15 done: questions before anything removed or lost
+Asks now before: removing a required field that has a name ("Remove IRN?", "Keep it" focused; empty rows go at once), closing New organization or Add user after typing ("Discard this organization?", "Keep editing"), and taking an old prompt version over unsaved edits ("Replace your changes with version 1?"). Already asking: disable user, suspend organization, leave unsaved prompt. Questions now sit above an open form (own backdrop, navy edge). Tests for each; screenshots light and dark, desktop and phone, focus on the safe answer, no console errors. Running stack rebuilt (BUG-006 live).
+Tags: item=FEAT-003 task=T15 V1:pass attempts=3 decision=ADR-0019

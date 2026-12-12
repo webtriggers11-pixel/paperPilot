@@ -121,7 +121,7 @@ export function Organizations() {
       )}
       </div>
       </div>
-      <Dialog title="New organization" open={creating} onClose={() => setCreating(false)}>
+      <Dialog title="New organization" discards="this organization" open={creating} onClose={() => setCreating(false)}>
         <CreateForm />
       </Dialog>
     </>

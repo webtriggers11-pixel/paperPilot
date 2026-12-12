@@ -343,3 +343,55 @@ test('adds up what reading cost, per invoice, per page and by organization', asy
   fireEvent.click(screen.getByRole('radio', { name: '7 days' }))
   await waitFor(() => expect(api.to('GET', '/admin/usage').at(-1)?.search.get('days')).toBe('7'))
 })
+
+test('asks before throwing away what was typed or removing a named key (ADR-0019)', async () => {
+  stubApi(adminApi())
+  openApp('/admin/organizations')
+
+  // An untouched form closes at once.
+  await click('New organization')
+  fireEvent.keyDown(await screen.findByLabelText('Name'), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
+
+  // A form with typing asks; keeping it keeps the text, discarding closes it.
+  await click('New organization')
+  type('Name', 'Meridian Foods')
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(await screen.findByRole('alertdialog', { name: 'Discard this organization?' })).toBeInTheDocument()
+  await click('Keep editing')
+  expect(screen.getByLabelText('Name')).toHaveValue('Meridian Foods')
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await click('Discard')
+  await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
+})
+
+test('asks before removing a named key, and before an old version replaces unsaved edits', async () => {
+  stubApi(adminApi())
+  openApp('/admin/organizations/o-1')
+  const header = within(await screen.findByRole('group', { name: 'Invoice fields' }))
+
+  // An empty row goes at once.
+  fireEvent.click(header.getByRole('button', { name: 'Add one' }))
+  fireEvent.click(header.getByRole('button', { name: 'Remove row 1' }))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  await waitFor(() => expect(header.queryByLabelText('Name 1')).not.toBeInTheDocument())
+
+  fireEvent.click(header.getByRole('button', { name: 'Add one' }))
+  fireEvent.change(header.getByLabelText('Name 1'), { target: { value: 'IRN' } })
+  fireEvent.click(header.getByRole('button', { name: 'Remove IRN' }))
+  expect(await screen.findByRole('alertdialog', { name: 'Remove IRN?' })).toBeInTheDocument()
+  await click('Keep it')
+  expect(header.getByLabelText('Name 1')).toHaveValue('IRN')
+  fireEvent.click(header.getByRole('button', { name: 'Remove IRN' }))
+  await click('Remove')
+  await waitFor(() => expect(header.queryByLabelText('Name 1')).not.toBeInTheDocument())
+
+  type('Version 2, in use', 'Read it.\nMy own words.')
+  fireEvent.click(screen.getByRole('button', { name: /^Version 1/ }))
+  await click('Edit from this version')
+  expect(await screen.findByRole('alertdialog', { name: 'Replace your changes with version 1?' })).toBeInTheDocument()
+  await click('Keep my changes')
+  await click('Edit from this version')
+  await click('Replace')
+  expect(await screen.findByLabelText('Version 2, in use')).toHaveValue('Read it.\nGuess the dates.')
+})

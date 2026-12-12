@@ -92,7 +92,7 @@ export function UserTable({ organizationId }: { organizationId: string }) {
         <LoadingRows label="Loading users" />
       )}
 
-      <Dialog title="Add user" open={adding} onClose={() => setAdding(false)}>
+      <Dialog title="Add user" discards="this user" open={adding} onClose={() => setAdding(false)}>
         <AddForm path={path} organizationId={organizationId} onAdded={() => setAdding(false)} />
       </Dialog>
       <ConfirmDialog

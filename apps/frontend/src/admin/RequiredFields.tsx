@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { ConfirmDialog } from '../ui/Dialog'
 import { type Draft, keyFor, MAX_FIELDS, problemsOf } from './required-fields'
 import { FIELD, TYPED } from '../ui/field-class'
 
@@ -18,6 +19,10 @@ export function RequiredFields({ title, hint, fields, onChange, example }: Props
   const problems = problemsOf(fields)
   const update = (index: number, change: Partial<Draft>) =>
     onChange(fields.map((field, i) => (i === index ? { ...field, ...change } : field)))
+  // An empty row goes at once; one with a name asks first (ADR-0019).
+  const [removing, setRemoving] = useState<number | null>(null)
+  const remove = (index: number) => onChange(fields.filter((_, i) => i !== index))
+  const named = removing === null ? '' : fields[removing]?.label.trim()
 
   return (
     <fieldset className="min-w-0" aria-describedby={`${id}-hint`}>
@@ -60,7 +65,7 @@ export function RequiredFields({ title, hint, fields, onChange, example }: Props
               <button
                 type="button"
                 aria-label={`Remove ${field.label || `row ${index + 1}`}`}
-                onClick={() => onChange(fields.filter((_, i) => i !== index))}
+                onClick={() => (field.label.trim() ? setRemoving(index) : remove(index))}
                 className="grid size-11 place-items-center text-slate transition-colors hover:bg-rose-wash hover:text-rose-ink"
               >
                 <X aria-hidden className="size-4" />
@@ -81,6 +86,18 @@ export function RequiredFields({ title, hint, fields, onChange, example }: Props
         <Plus aria-hidden className="size-4" />
         Add {fields.length ? 'another' : 'one'}
       </button>
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remove ${named || 'this key'}?`}
+        text="It leaves this list now and is no longer in the results once you save the prompt. Saved versions keep it, so an older version can bring it back."
+        confirm="Remove"
+        cancel="Keep it"
+        onConfirm={() => {
+          if (removing !== null) remove(removing)
+          setRemoving(null)
+        }}
+        onCancel={() => setRemoving(null)}
+      />
     </fieldset>
   )
 }

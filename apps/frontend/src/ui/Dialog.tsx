@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { AlertDialog, Dialog as Radix } from 'radix-ui'
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { messageFor } from '../api/messages'
 import { Button } from './Button'
 import { Problem } from './states'
@@ -31,18 +31,32 @@ type DialogProps = {
   children: ReactNode
   /** For a wide table: nearly the whole window instead of a form-sized sheet. */
   wide?: boolean
+  /** A form: what typing in it makes, e.g. "this organization". Closing after typing asks first (ADR-0019). */
+  discards?: string
 }
 
-export function Dialog({ title, open, onClose, children, wide = false }: DialogProps) {
+export function Dialog({ title, open, onClose, children, wide = false, discards }: DialogProps) {
   const focus = useReturnFocus()
+  const [typed, setTyped] = useState(false)
+  const [asking, setAsking] = useState(false)
+  // Each opening starts clean.
+  const [shown, setShown] = useState(open)
+  if (shown !== open) {
+    setShown(open)
+    setTyped(false)
+    setAsking(false)
+  }
+  const close = () => (discards && typed ? setAsking(true) : onClose())
   return (
-    <Radix.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <Radix.Root open={open} onOpenChange={(next) => !next && close()}>
       <Radix.Portal>
         <Radix.Overlay className={OVERLAY} />
         <Radix.Content
           aria-describedby={undefined}
           className={wide ? SHEET.replace('max-w-lg', 'max-w-[min(110rem,calc(100vw-1.5rem))]') : SHEET}
           {...focus}
+          onInput={() => setTyped(true)}
+          onChange={() => setTyped(true)}
         >
           <div className="mb-6 flex items-start justify-between gap-4">
             <Radix.Title className="headline text-3xl">{title}</Radix.Title>
@@ -54,6 +68,20 @@ export function Dialog({ title, open, onClose, children, wide = false }: DialogP
             </Radix.Close>
           </div>
           {children}
+          {discards && (
+            <ConfirmDialog
+              open={asking}
+              title={`Discard ${discards}?`}
+              text="What you typed is not saved and cannot be brought back."
+              confirm="Discard"
+              cancel="Keep editing"
+              onConfirm={() => {
+                setAsking(false)
+                onClose()
+              }}
+              onCancel={() => setAsking(false)}
+            />
+          )}
         </Radix.Content>
       </Radix.Portal>
     </Radix.Root>
@@ -78,8 +106,9 @@ export function ConfirmDialog({ title, text, open, confirm, cancel, busy, error,
   return (
     <AlertDialog.Root open={open} onOpenChange={(next) => !next && onCancel()}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className={OVERLAY} />
-        <AlertDialog.Content className={SHEET} {...focus}>
+        {/* Above any open form, so a question about it dims it and stands apart from it. */}
+        <AlertDialog.Overlay className={OVERLAY.replace('z-40', 'z-[60]')} />
+        <AlertDialog.Content className={`${SHEET.replace('z-50', 'z-[70]')} border border-navy`} {...focus}>
           <AlertDialog.Title className="headline text-3xl wrap-anywhere">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-3 text-slate">{text}</AlertDialog.Description>
           {!!error && (

@@ -51,6 +51,15 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
     },
   })
 
+  // Taking an old version replaces the draft, so unsaved edits ask first (ADR-0019).
+  const [replacing, setReplacing] = useState(false)
+  const takeViewed = () => {
+    if (!viewed) return
+    setDraft(viewed.body)
+    setHeaderDraft(viewed.header_fields)
+    setLineDraft(viewed.line_fields)
+    setViewed(null)
+  }
   const leaving = useBlocker(({ currentLocation, nextLocation }) => changed && currentLocation.pathname !== nextLocation.pathname)
   useEffect(() => {
     if (!changed) return
@@ -71,12 +80,7 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
             version={viewed}
             current={current}
             onBack={() => setViewed(null)}
-            onUse={() => {
-              setDraft(viewed.body)
-              setHeaderDraft(viewed.header_fields)
-              setLineDraft(viewed.line_fields)
-              setViewed(null)
-            }}
+            onUse={() => (changed ? setReplacing(true) : takeViewed())}
           />
         ) : (
           <>
@@ -177,6 +181,18 @@ export function PromptEditor({ organizationId }: { organizationId: string }) {
         <MoreButton list={versions} />
       </section>
 
+      <ConfirmDialog
+        title={`Replace your changes with version ${viewed?.version ?? ''}?`}
+        text="Your unsaved changes to the prompt and its keys are lost. The saved versions stay as they are."
+        open={replacing}
+        confirm="Replace"
+        cancel="Keep my changes"
+        onConfirm={() => {
+          setReplacing(false)
+          takeViewed()
+        }}
+        onCancel={() => setReplacing(false)}
+      />
       <ConfirmDialog
         title="Leave without saving?"
         text="Your changes to the prompt will be lost."
