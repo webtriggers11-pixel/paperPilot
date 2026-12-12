@@ -1,4 +1,5 @@
 # Throwaway services for the backend tests, started by apps/backend/tests/conftest.py.
+# `ocr` is only for the real-OCR test (tests/modules/test_ocr.py): its profile keeps it out of `up`.
 # Nothing is stored on disk, so the fixed passwords protect nothing.
 name: paperpilot-test
 
@@ -26,3 +27,9 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # The intake worker's image, with Tesseract (ADR-0026). Run, never started: `run --rm ocr ...`.
+  ocr:
+    build: { context: apps/backend, target: ocr }
+    profiles: ["ocr"]
+    network_mode: none
