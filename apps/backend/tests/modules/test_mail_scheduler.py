@@ -1,5 +1,6 @@
 """The mail scheduler, the mail.check queue and the worker's mail task (AC9)."""
 
+import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -7,6 +8,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from kombu import Message
 from sqlalchemy import create_engine, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
@@ -17,6 +19,7 @@ from app.core.storage import FileStorage
 from app.mail_scheduler import run, run_once
 from app.models import AuditEvent, Invoice, Mailbox, Organization
 from app.modules.invoices.models import LOST_IN_WORK
+from app.modules.invoices.stopped import _invoice_job, _Letter
 from app.modules.mailboxes.importer import Importer
 from app.worker import MAIL_SOFT_TIME_LIMIT, MAIL_TIME_LIMIT, create_processor, create_worker
 from tests.conftest import REDIS, Account, MakeMember, settings
@@ -289,3 +292,42 @@ def test_a_dead_letter_that_cannot_be_handled_stays_in_the_queue(
     with pytest.raises(OperationalError):  # from the connector step that follows
         run_once(broken, Sent(), config, dead_letters=lambda: [letter])
     assert not letter.acked
+
+
+def test_a_real_dead_letter_is_read(config: Settings) -> None:
+    # BUG-008 review: the reader of Celery's message format had no test of its own.
+    queue = create_queue(config)
+    invoice_id = uuid4()
+    task = queue.amqp.as_task_v2(uuid4().hex, EXTRACT_INVOICE, args=(str(invoice_id), 2, "r"))
+    body = json.dumps(task.body)
+    message = Message(body=body, headers=task.headers, content_type="application/json")
+    letter = _Letter(message)
+    assert (letter.task, _invoice_job(letter)) == (
+        EXTRACT_INVOICE,
+        (invoice_id, 2, ("checking", "extracting")),
+    )
+
+
+def test_a_dead_check_does_not_fail_an_invoice_already_extracting(
+    db: Session, sessions: sessionmaker[Session], config: Settings, member: Account
+) -> None:
+    # BUG-008 review: a letter fails the invoice only while it waits for that letter's step.
+    invoice = stalled_invoice(db, member, "extracting", datetime.now(UTC))
+    letter = Letter(CHECK_INVOICE, [str(invoice.id), 1, "r"])
+    run_once(sessions, Sent(), config, dead_letters=lambda: [letter])
+    db.expire_all()
+    assert db.get(Invoice, invoice.id).status == "extracting" and letter.acked
+
+
+def test_while_the_database_is_down_no_dead_letter_is_taken(config: Settings) -> None:
+    # BUG-008 review: each failed try would count towards RabbitMQ's delivery limit.
+    taken: list[str] = []
+
+    def letters() -> list[Letter]:
+        taken.append("read")
+        return []
+
+    broken = sessionmaker(create_engine("postgresql+psycopg://x:y@127.0.0.1:1/z"))
+    with pytest.raises(OperationalError):
+        run_once(broken, Sent(), config, dead_letters=letters)
+    assert taken == []

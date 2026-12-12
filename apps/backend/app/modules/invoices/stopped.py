@@ -37,12 +37,18 @@ class DeadLetter(Protocol):
 type DeadLetters = Callable[[], Iterable[DeadLetter]]
 
 
-def fail_dead_letters(sessions: sessionmaker[Session], letters: Iterable[DeadLetter]) -> int:
+def fail_dead_letters(sessions: sessionmaker[Session], letters: DeadLetters) -> int:
     """Fails the invoices of dead-lettered jobs. Returns how many. A letter is taken off the
-    queue only once it is handled; on an error the rest stay for the next run."""
+    queue only once it is handled; on an error the rest stay for the next run.
+
+    The database is asked first: while it is down no letter is taken, because every letter
+    taken and put back counts towards RabbitMQ's delivery limit on `invoice.dead`.
+    """
+    with sessions() as db:
+        db.execute(select(1))
     failed = 0
     request_id = uuid4().hex
-    for letter in letters:
+    for letter in letters():
         job = _invoice_job(letter)
         if job is not None:
             with sessions.begin() as db:
@@ -51,23 +57,30 @@ def fail_dead_letters(sessions: sessionmaker[Session], letters: Iterable[DeadLet
     return failed
 
 
-def _invoice_job(letter: DeadLetter) -> tuple[UUID, int] | None:
-    if letter.task not in (CHECK_INVOICE, EXTRACT_INVOICE):
+# The statuses in which an invoice still waits for each step's job.
+WAITING_FOR = {CHECK_INVOICE: ("queued", "checking"), EXTRACT_INVOICE: ("checking", "extracting")}
+
+
+def _invoice_job(letter: DeadLetter) -> tuple[UUID, int, tuple[str, ...]] | None:
+    waiting = WAITING_FOR.get(letter.task or "")
+    if waiting is None:
         return None
     try:
         invoice_id, attempt, _ = letter.args
-        return UUID(invoice_id), int(attempt)
+        return UUID(invoice_id), int(attempt), waiting
     except (TypeError, ValueError):
         return None
 
 
-def _fail(db: Session, request_id: str, invoice_id: UUID, attempt: int) -> int:
+def _fail(
+    db: Session, request_id: str, invoice_id: UUID, attempt: int, waiting: tuple[str, ...]
+) -> int:
     invoice = db.scalar(
         select(Invoice)
         .where(
             Invoice.id == invoice_id,
             Invoice.attempt == attempt,
-            Invoice.status.in_(("queued", "checking", "extracting")),
+            Invoice.status.in_(waiting),
         )
         .with_for_update()
     )
@@ -106,7 +119,7 @@ def read_dead_letters(queue: Celery) -> Iterator[DeadLetter]:
         dead = Queue(DEAD, queue_arguments={"x-queue-type": "quorum"})(connection.default_channel)
         dead.declare()
         for _ in range(BATCH):
-            message = dead.get(no_ack=False)
+            message = dead.get(no_ack=False, accept=["application/json"])
             if message is None:
                 return
             yield _Letter(message)

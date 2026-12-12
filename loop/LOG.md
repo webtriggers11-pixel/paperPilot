@@ -483,3 +483,7 @@ Tags: V2:approve item=BUG-008
 ## 2026-12-12 — BUG-007 follow-up review fixed, V1
 keep(job, ...) names the model only for the current attempt still in progress; new test red first. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (329 backend, 100 frontend).
 Tags: V1:pass attempts=1 item=BUG-007
+
+## 2026-12-12 — BUG-008 round-2 lows addressed, V1
+Database asked before taking letters; step-specific waiting statuses; protocol-2 reader test; accept json only. Two tests red first (['read'] == []; a dead check failed an extracting invoice). Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (332 backend, 100 frontend).
+Tags: V1:pass attempts=1 item=BUG-008

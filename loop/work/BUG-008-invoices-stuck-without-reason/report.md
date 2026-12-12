@@ -53,3 +53,10 @@ The time limits were also set before the two-model read (ADR-0020).
 5. NIT: `int(attempt)` accepts floats. Accepted.
 
 Live check (compose stack, new image): one real dead letter was in `invoice.dead`, an old first attempt of an invoice later done (attempt 2). After a restart the scheduler drained it: `invoice.dead 0`, nothing failed, `/api/v1/health/ready` 200.
+
+## V2 round 2 (approve) lows, addressed
+
+1. A database outage took letters and put them back each run, counting towards the quorum delivery limit. The database is now asked before any letter is taken. Test: `test_while_the_database_is_down_no_dead_letter_is_taken`, red first.
+2. A letter failed its invoice in any in-progress status. It now fails it only in the statuses that wait for its own step: check `queued`/`checking`, extract `checking`/`extracting`. Test: `test_a_dead_check_does_not_fail_an_invoice_already_extracting`, red first.
+3. The reader of Celery's message format had no automated test. Added `test_a_real_dead_letter_is_read`, which builds a protocol-2 message with `as_task_v2`. It passes already, since it guards existing code.
+4. The reader accepts only `application/json`.

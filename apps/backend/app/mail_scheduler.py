@@ -49,7 +49,7 @@ def run_once(
     now = now or datetime.now(UTC)
     if dead_letters is not None:
         try:
-            if failed := fail_dead_letters(sessions, dead_letters()):
+            if failed := fail_dead_letters(sessions, dead_letters):
                 logger.warning("failed %s invoices whose jobs were dead-lettered", failed)
         except Exception as error:
             # The type only, as below; the letters stay queued and the connectors are checked.
