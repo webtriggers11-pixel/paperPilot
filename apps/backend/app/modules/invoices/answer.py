@@ -71,7 +71,8 @@ def _fields(rows: list[list[str]]) -> list[ExtractedField]:
         fields.append(
             ExtractedField(
                 key=_unique(key, taken),
-                label=label or label_for(key),
+                # With no printed name the model sometimes repeats the value as its label.
+                label=label if label and label.casefold() != value.casefold() else label_for(key),
                 value=value,
                 confidence=sure,
                 reason=reason,

@@ -66,6 +66,7 @@ def test_missing_labels_repeated_keys_and_empty_values() -> None:
             f"gstin{T}GSTIN{T}27AACCS9135Q1ZK{T}60{T}Faint print.",
             f"notes{T}Notes{T}{T}100{T}",
             f"odd{T}Odd{T}x{T}250{T}",
+            f"seller_name{T}Kaveri Print LLP{T}Kaveri Print LLP{T}100{T}",
             "```",
         )
     )
@@ -74,6 +75,7 @@ def test_missing_labels_repeated_keys_and_empty_values() -> None:
         ("gstin", "Gstin", 95),
         ("gstin_2", "GSTIN", 60),
         ("odd", "Odd", 100),
+        ("seller_name", "Seller name", 100),
     ]
     assert result.line_items == [] and result.line_item_columns == []
 

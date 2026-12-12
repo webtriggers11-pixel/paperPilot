@@ -199,3 +199,7 @@ Tags: item=FEAT-002 task=T5 V1:pass attempts=3
 ## 2026-12-12 — FEAT-002 T6 and T7 done: required fields per prompt version; admin opens any invoice
 T6: each prompt version keeps `header_fields` and `line_fields` (`{key, label}`, snake_case keys, used once, at most 60), added by additive migration 0003 with `[]` defaults. The model is told the keys; our code adds every missing one as null, with the organization's label, so absent values cost no output tokens. T7: `GET /api/v1/admin/invoices/{id}` (result, organization, uploader, tokens) and `/file`; clients get 401 there. ADR-0016 records the open JSON, the plain-text answer and required fields. The human asked not to be asked, so the migration went ahead; it only adds columns.
 Tags: item=FEAT-002 task=T6,T7 V1:pass attempts=2 decision=ADR-0016
+
+## 2026-12-12 — FEAT-002 T5 follow-up: a field's label never repeats its value
+Seen in the browser: with no printed name beside a value, gemini-3.6-flash sometimes wrote the value as the label too. The parser now names such a field from its key (`seller_name` becomes "Seller name"). Test added.
+Tags: item=FEAT-002 task=T5 V1:pass attempts=1
