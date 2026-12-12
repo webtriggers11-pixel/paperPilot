@@ -144,7 +144,7 @@ test('AC18: in add mode a drag on the page draws a box instead of moving the pag
 })
 
 /** A field chosen in the right panel, stood in for by buttons: one with a box, one without. */
-function Choosing() {
+function Choosing({ onFocused }: { onFocused?: () => void }) {
   const paper = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState<{ box: Box | null; at: number } | null>(null)
   const choose = (box: Box | null) => setFocus((last) => ({ box, at: (last?.at ?? 0) + 1 }))
@@ -159,13 +159,14 @@ function Choosing() {
         fields={FIELDS}
         selected="total"
         focus={focus}
+        onFocused={onFocused}
       />
     </>
   )
 }
 const BOX: Box = { x: 0.6, y: 0.1, w: 0.2, h: 0.02 }
 
-function showChoosing() {
+function showChoosing(onFocused?: () => void) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
   // The page fills a 1000 x 1414 area at the view's top left corner, scrolled to its start.
@@ -176,7 +177,7 @@ function showChoosing() {
   HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
   stubApi({ 'GET /client/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }) })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter([{ path: '/', element: <Choosing /> }])
+  const router = createMemoryRouter([{ path: '/', element: <Choosing onFocused={onFocused} /> }])
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -221,5 +222,31 @@ test('AC23: with reduced motion the view jumps to the box instead of gliding', a
     expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
   } finally {
     vi.unstubAllGlobals()
+  }
+})
+
+test('AC24: the view counts as settled when the scroll ends, or after half a second without an end', async () => {
+  const onFocused = vi.fn()
+  showChoosing(onFocused)
+  await screen.findByRole('button', { name: 'Total: 1200' })
+  vi.useFakeTimers()
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the total' }))
+    expect(onFocused).not.toHaveBeenCalled()
+    // The browser says the scroll ended: settled at once, and only once.
+    const scroller = screen.getByText('Page 1 of the PDF').closest('.overscroll-contain')!
+    fireEvent(scroller, new Event('scrollend'))
+    expect(onFocused).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000)
+    expect(onFocused).toHaveBeenCalledTimes(1)
+
+    // No scrollend (the view did not move, or the browser has none): settled after half a second.
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the total' }))
+    vi.advanceTimersByTime(499)
+    expect(onFocused).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    expect(onFocused).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
   }
 })

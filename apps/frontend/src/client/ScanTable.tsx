@@ -40,6 +40,8 @@ type Review = {
   selected?: string | null
   /** A field chosen in the right panel: zoom in to its box and centre it. A new `at` focuses again. */
   focus?: { box: Box | null; at: number } | null
+  /** The view has settled on the focused box: the scroll ended, or half a second passed. */
+  onFocused?: () => void
   onBoxClick?: (key: string, box: HTMLElement) => void
   /** Dragging on the page draws a box for a new value; zooming by dragging is off meanwhile. */
   addMode?: boolean
@@ -93,7 +95,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
     const focus = review.focus
     if (!focus || focus.at === focused.current) return
     focused.current = focus.at
-    if (focus.box && reviewing) zoom.focus(focus.box, paper)
+    if (focus.box && reviewing) zoom.focus(focus.box, paper, () => review.onFocused?.())
   })
 
   const blank = <BlankInvoice className="h-full" />
@@ -292,6 +294,23 @@ function PageButton({ label, ...rest }: { label: string } & React.ComponentProps
 }
 
 /** Zoom about the middle of the view; drag the page to move around it. */
+/** The longest wait for a scroll to end: a view that did not move, or a browser without `scrollend`. */
+const SETTLE_MS = 500
+
+/** Calls `done` once, when the scroll ends or after SETTLE_MS. */
+function settled(element: HTMLElement, done: () => void) {
+  let called = false
+  const finish = () => {
+    if (called) return
+    called = true
+    element.removeEventListener('scrollend', finish)
+    clearTimeout(timer)
+    done()
+  }
+  element.addEventListener('scrollend', finish)
+  const timer = setTimeout(finish, SETTLE_MS)
+}
+
 /** The zoom step a chosen field is shown at, at least: its value is readable there. */
 const FOCUS_STEP = 2
 
@@ -301,13 +320,14 @@ function useZoom() {
   // The share of the page at the middle of the view, kept while the size changes.
   const centre = useRef<[number, number] | null>(null)
   // A box to centre once the page has its size at the new zoom.
-  const target = useRef<{ box: Box; paper: RefObject<HTMLDivElement | null> } | null>(null)
+  const target = useRef<{ box: Box; paper: RefObject<HTMLDivElement | null>; done: () => void } | null>(null)
   const show = () => {
     const element = scroller.current
     const sheet = target.current?.paper.current
     const box = target.current?.box
+    const done = target.current?.done
     target.current = null
-    if (!element || !sheet || !box) return
+    if (!element || !sheet || !box || !done) return
     const view = element.getBoundingClientRect()
     const page = sheet.getBoundingClientRect()
     // Where the box's middle is inside the scrolled content.
@@ -315,6 +335,7 @@ function useZoom() {
     const y = page.top - view.top + element.scrollTop + (box.y + box.h / 2) * page.height
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     element.scrollTo({ left: x - element.clientWidth / 2, top: y - element.clientHeight / 2, behavior: still ? 'auto' : 'smooth' })
+    settled(element, done)
   }
   const dragging = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
 
@@ -344,8 +365,8 @@ function useZoom() {
   return {
     level: ZOOMS[step],
     scroller,
-    focus: (box: Box, paper: RefObject<HTMLDivElement | null>) => {
-      target.current = { box, paper }
+    focus: (box: Box, paper: RefObject<HTMLDivElement | null>, done: () => void) => {
+      target.current = { box, paper, done }
       if (step < FOCUS_STEP) setStep(FOCUS_STEP)
       else show()
     },

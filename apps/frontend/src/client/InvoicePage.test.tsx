@@ -393,7 +393,7 @@ test('AC15: a Save in the popup updates the right panel, the box and the JSON fr
   expect(to('GET', '/client/invoices/i-1')).toHaveLength(1)
 })
 
-test('AC16: a field on page 2 turns the PDF to page 2 and selects its box; a field on no page leaves the PDF alone', async () => {
+test('AC16, AC23, AC24: choosing a field turns the page, zooms to its box, then opens its popup there', async () => {
   open(reviewed())
   const fields = within(await screen.findByRole('tabpanel', { name: 'Fields' }))
   expect(await screen.findByText('Page 1 of the PDF')).toBeInTheDocument()
@@ -403,22 +403,44 @@ test('AC16: a field on page 2 turns the PDF to page 2 and selects its box; a fie
 
   const scrollTo = vi.fn()
   HTMLElement.prototype.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
+  const total = document.getElementById('field-total')!
+  total.focus()
   fireEvent.click(fields.getByText('Total'))
   expect(await screen.findByText('Page 2 of the PDF')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Total: 1,200.00' })).toHaveAttribute('aria-current', 'true')
   // AC23: zoomed in to a readable size, and the view moved to the box.
   expect(screen.getByText('200%')).toBeInTheDocument()
   expect(scrollTo).toHaveBeenCalledTimes(1)
+  // AC24: no popup while the view moves; it opens once the scroll has settled (here: the half-second wait).
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await later(0.5)
+  const popup = await screen.findByRole('dialog', { name: 'Total' })
+  expect(within(popup).getByRole('textbox', { name: 'Value' })).toHaveValue('1,200.00')
+  // Escape closes it and gives the focus back to the row it was chosen from.
+  fireEvent.keyDown(popup, { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(total).toHaveFocus()
 
+  // A field on no known page: the PDF stays, and the popup opens at once by its row.
   fireEvent.click(fields.getByText('Notes'))
-  await later(1)
+  expect(await screen.findByRole('dialog', { name: 'Notes' })).toBeInTheDocument()
   expect(screen.getByText('Page 2 of the PDF')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Total: 1,200.00' })).toHaveAttribute('aria-current', 'true')
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
   // From the keyboard too.
   fireEvent.keyDown(document.getElementById('field-number')!, { key: 'Enter' })
   expect(await screen.findByText('Page 1 of the PDF')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Invoice number: INV-10482' })).toHaveAttribute('aria-current', 'true')
+  await later(0.5)
+  expect(await screen.findByRole('dialog', { name: 'Invoice number' })).toBeInTheDocument()
+})
+
+test('AC24: the Edit button edits in place and opens no popup', async () => {
+  open(reviewed())
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Invoice number' }))
+  expect(screen.getByRole('textbox', { name: 'Invoice number' })).toBeInTheDocument()
+  await later(1)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 test('an edit in the right panel is sent with the version shown; a 409 fetches the invoice and says it changed', async () => {

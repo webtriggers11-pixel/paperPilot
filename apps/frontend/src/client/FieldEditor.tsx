@@ -24,10 +24,12 @@ type Props = {
   /** The text runs of every page, for finding a value and reading a drawn box. */
   runs: Run[][]
   onClose: () => void
+  /** Where the focus goes when it closes, when that is not the anchor: the row a field was chosen from. */
+  returnFocus?: HTMLElement | null
 }
 
 /** The popup beside a value on the PDF, to correct it or to add a value from a drawn box. Focus stays inside it. */
-export function FieldEditor({ invoice, base = INVOICES, target, anchor, runs, onClose }: Props) {
+export function FieldEditor({ invoice, base = INVOICES, target, anchor, runs, onClose, returnFocus }: Props) {
   const anchorRef = useMemo(() => ({ current: anchor }), [anchor])
   // Where the focus was when it opened, for when the anchor itself cannot take it (a drawn box).
   const opener = useRef<Element | null>(null)
@@ -47,7 +49,11 @@ export function FieldEditor({ invoice, base = INVOICES, target, anchor, runs, on
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            const back = anchor instanceof HTMLButtonElement && anchor.isConnected ? anchor : opener.current
+            const back = returnFocus?.isConnected
+              ? returnFocus
+              : anchor instanceof HTMLButtonElement && anchor.isConnected
+                ? anchor
+                : opener.current
             if (back instanceof HTMLElement) back.focus()
           }}
           className="sheet z-50 max-h-[var(--radix-popover-content-available-height)] w-[22rem] max-w-[calc(100vw-1.5rem)] animate-pop overflow-y-auto border border-navy p-5 shadow-[0_18px_36px_-12px_rgb(15_23_42/0.45)]"

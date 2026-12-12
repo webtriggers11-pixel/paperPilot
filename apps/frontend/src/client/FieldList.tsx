@@ -29,7 +29,7 @@ type Props = {
   /** Where each value is on its page; null when it was not found there. Absent until the PDF's text is known. */
   boxes?: Record<string, Box | null>
   /** Clicking a row (or Enter on it) shows the value on the PDF. */
-  onSelect?: (key: string) => void
+  onSelect?: (key: string, row: HTMLElement) => void
   /** Sends the ops and settles when the answer is in. Without it the list cannot be edited. */
   onSave?: (ops: EditOp[]) => Promise<unknown>
 }
@@ -101,7 +101,7 @@ type RowProps = {
   /** Undefined while nobody has looked for it. */
   box: Box | null | undefined
   confidenceDelay: number | null
-  onSelect?: (key: string) => void
+  onSelect?: (key: string, row: HTMLElement) => void
   onSave?: (ops: EditOp[]) => Promise<unknown>
 }
 
@@ -160,12 +160,12 @@ function FieldRow({ field, read, box, confidenceDelay, onSelect, onSave }: RowPr
     <div
       id={fieldId(key)}
       tabIndex={onSelect ? 0 : -1}
-      onClick={onSelect && (() => onSelect(key))}
+      onClick={onSelect && ((event) => onSelect(key, event.currentTarget))}
       onKeyDown={
         onSelect &&
         ((event) => {
           // Only the row itself: Enter in the editor or on a button is theirs.
-          if (event.key === 'Enter' && event.target === event.currentTarget) onSelect(key)
+          if (event.key === 'Enter' && event.target === event.currentTarget) onSelect(key, event.currentTarget)
         })
       }
       className={`relative grid scroll-mt-6 grid-cols-[minmax(0,1fr)_auto] gap-x-5 border-b border-line py-4 ${

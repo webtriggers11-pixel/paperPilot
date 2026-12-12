@@ -460,7 +460,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC23, AC16
 
-- [ ] T13: Choosing a field opens its edit popup after the scroll (AC24).
+- [x] T13: Choosing a field opens its edit popup after the scroll (AC24).
   - `Highlights.tsx`: `data-field-key` on each box.
   - `ScanTable.tsx`: an `onFocused` callback once the scroll has settled (`scrollend`, or 500 ms).
   - `InvoicePage.tsx`: `select(key, row)` focuses, then opens FieldEditor `{mode:'edit', key}`. The

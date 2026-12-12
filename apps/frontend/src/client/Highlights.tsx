@@ -48,6 +48,7 @@ export function Highlights({ fields, runs, page, selected, onBoxClick, addMode, 
         return (
           <button
             key={field.key}
+            data-field-key={field.key}
             ref={on ? chosen : undefined}
             type="button"
             aria-label={`${field.label}: ${field.value ?? ''}`}

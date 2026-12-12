@@ -165,18 +165,40 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
 
   const close = () => {
     setTarget(null)
+    // The row stays until the next popup: the popup gives the focus back to it as it closes.
     review.setAdding(false)
   }
   // A field chosen in the right panel: the PDF zooms to its box and centres it (AC23). `at` counts the
   // choices, so choosing the same field again focuses it again.
   const [focus, setFocus] = useState<{ box: Box | null; at: number } | null>(null)
-  const select = (key: string) => {
-    // A value on no known page has nothing to show on the PDF.
-    const page = fields.find((field) => field.key === key)?.page
-    if (page === null || page === undefined) return
-    review.setPage(page)
-    review.setSelected(key)
-    setFocus((last) => ({ box: boxes?.[key] ?? null, at: (last?.at ?? 0) + 1 }))
+  // The row a field was chosen from, for the popup to give the focus back to; and the field whose popup
+  // waits for the view to settle on its box (AC24).
+  const [row, setRow] = useState<HTMLElement | null>(null)
+  const waiting = useRef<string | null>(null)
+  const openEditor = (key: string, at: HTMLElement | null) => {
+    setAnchor(at)
+    setTarget({ mode: 'edit', key })
+  }
+  const select = (key: string, from?: HTMLElement | null) => {
+    const field = fields.find((item) => item.key === key)
+    if (!field) return
+    setRow(from ?? null)
+    const box = field.page === null ? null : (boxes?.[key] ?? null)
+    if (field.page !== null) {
+      review.setPage(field.page)
+      review.setSelected(key)
+      setFocus((last) => ({ box, at: (last?.at ?? 0) + 1 }))
+    }
+    // Without a box there is nothing to scroll to: the popup opens at the row at once.
+    if (box) waiting.current = key
+    else openEditor(key, from ?? null)
+  }
+  const focused = () => {
+    const key = waiting.current
+    waiting.current = null
+    if (!key) return
+    const box = paper.current?.querySelector<HTMLElement>(`[data-field-key="${CSS.escape(key)}"]`)
+    openEditor(key, box ?? row)
   }
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
@@ -192,23 +214,27 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
           fields={fields}
           selected={review.selected}
           focus={focus}
+          onFocused={focused}
           addMode={review.adding}
           onAddMode={review.setAdding}
           onBoxClick={(key, element) => {
+            setRow(null)
             setAnchor(element)
             setTarget({ mode: 'edit', key })
             review.setSelected(key)
           }}
           onDraw={(box, element) => {
+            setRow(null)
             setAnchor(element)
             setTarget({ mode: 'add', page: review.page, box })
           }}
           onAddByKeyboard={(button) => {
+            setRow(null)
             setAnchor(button)
             setTarget({ mode: 'add', page: null, box: null })
           }}
         />
-        <FieldEditor invoice={invoice} base={base} target={target} anchor={anchor} runs={review.runs} onClose={close} />
+        <FieldEditor invoice={invoice} base={base} target={target} anchor={anchor} runs={review.runs} onClose={close} returnFocus={row} />
       </div>
 
       <div className={`min-w-0 border border-line bg-white px-4 py-6 sm:px-7 ${panelClass}`}>
@@ -290,7 +316,7 @@ type ResultProps = {
   /** Where each value is on its page, once the PDF's text is known. */
   boxes: Record<string, Box | null> | undefined
   /** Shows the value on the PDF. */
-  onSelect: (key: string) => void
+  onSelect: (key: string, row?: HTMLElement | null) => void
   onSave: (ops: EditOp[]) => Promise<unknown>
 }
 
@@ -305,9 +331,12 @@ function Result({ invoice, result, from, base, boxes, onSelect, onSave }: Result
 
   const show = (key: string) => {
     setTab('fields')
-    onSelect(key)
-    // After the tab has opened.
-    requestAnimationFrame(() => document.getElementById(fieldId(key))?.focus())
+    // After the tab has opened: the row takes the focus, and the popup gives it back there.
+    requestAnimationFrame(() => {
+      const row = document.getElementById(fieldId(key))
+      row?.focus()
+      onSelect(key, row)
+    })
   }
   return (
     <>

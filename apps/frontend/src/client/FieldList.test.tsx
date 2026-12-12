@@ -132,16 +132,17 @@ test('AC16: clicking a row, or Enter on it, selects its field; Enter inside the 
   stubApi({ 'PATCH /client/invoices/i-1/result': () => new Promise(() => {}) })
   const { onSelect } = open()
   fireEvent.click(screen.getByText('INV-1'))
-  expect(onSelect).toHaveBeenLastCalledWith('number')
+  expect(onSelect).toHaveBeenLastCalledWith('number', document.getElementById('field-number'))
 
   const row = document.getElementById('field-total')!
   expect(row).toHaveAttribute('tabindex', '0')
   fireEvent.keyDown(row, { key: 'Enter' })
-  expect(onSelect).toHaveBeenLastCalledWith('total')
+  expect(onSelect).toHaveBeenLastCalledWith('total', row)
 
   onSelect.mockClear()
+  // AC24: the Edit button edits in place; it does not choose the field (which would open the popup).
   fireEvent.click(screen.getByRole('button', { name: 'Edit Total' }))
-  onSelect.mockClear()
+  expect(onSelect).not.toHaveBeenCalled()
   fireEvent.keyDown(screen.getByRole('textbox', { name: 'Total' }), { key: 'Enter' })
   expect(onSelect).not.toHaveBeenCalled()
 })

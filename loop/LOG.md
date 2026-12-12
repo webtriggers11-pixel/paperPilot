@@ -684,3 +684,13 @@ Tags: V1:pass attempts=1 item=FEAT-010
 ## 2026-12-12 — FEAT-010 plan change: open the popup on a field choice (AC24, T13); currency codes in T10
 The human: "on click scroll and open pop-up". Added AC24 and T13: after the focus of T12, the edit popup opens at the field's box (or its row when there is no box), once the scroll settles (scrollend or 500 ms). The row's Edit button keeps in-place editing. Also corrected AC22 and T10: amounts with a currency code or sign (GBP, INR, USD, EUR, Rs, Rs., ₹, $, €, £) match without it, from the live finding on "Total due: GBP 19,350.00". This changes plan.md, so the approval of 1d4ce8cb94af is void until the human approves again.
 Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan with T13 approved
+The human typed `approve FEAT-010` (plan 0fb825657ba0). Next: T13, then T10 (dates and currency codes), then T9.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T13 built: choosing a field opens its popup after the scroll
+Highlights boxes carry data-field-key; ScanTable calls onFocused when the scroll ends (scrollend) or after 500 ms; InvoicePage.select(key, row) focuses, then opens FieldEditor at the box (or at the row when there is no box or no page); FieldList passes the row, and Edit still edits in place. Departure from the plan: FieldEditor.tsx (not in T13's files; the plan said it stays as it is) got an optional `returnFocus`, because with the box as anchor its focus return went to the box, not the row. Tests: the AC16/AC23/AC24 page test (popup after the settle, Escape back to the row, no-page field at the row, Enter), the Edit-in-place test, the FieldList onSelect row test, and the ScanTable settle test (scrollend once, 500 ms fallback). Live on the mock: choosing Net total gave 200%, the box in view and the popup beside it, with no console errors. Full verify is running.
+Tags: item=FEAT-010
+Verify after T13: VERIFY: PASS steps=13 mode=full shuffle=off.
+Tags: V1:pass attempts=1 item=FEAT-010
