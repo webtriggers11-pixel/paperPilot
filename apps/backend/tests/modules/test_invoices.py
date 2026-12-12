@@ -832,3 +832,25 @@ def test_every_read_is_priced_and_the_usage_adds_up(
     assert usage["other_organizations"] is None
     assert len(usage["days"]) == 7 and usage["days"][-1]["reads"] == 3
     assert boss.get("/api/v1/admin/usage?days=0").status_code == 422
+
+
+def test_a_retry_keeps_what_the_earlier_read_cost(
+    client: TestClient, member: Account, admin: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    # BUG-006: the first read is billed but finds nothing; the second reads the invoice.
+    gemini.answers = [
+        FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n"),
+        FakeGemini.completed(ANSWER),
+    ]
+    invoice = uploaded(client)
+    queue.run_all()
+    assert client.post(f"{INVOICES}/{invoice['id']}/retry").status_code == 202
+    queue.run_all()
+
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+    seen = boss.get(f"/api/v1/admin/invoices/{invoice['id']}").json()
+    assert seen["status"] == "done"
+    assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
+    assert seen["cost_usd"] == pytest.approx(2 * (100 * 1.50 + 42 * 7.50) / 1_000_000)
+    assert boss.get("/api/v1/admin/usage").json()["totals"]["input_tokens"] == 200

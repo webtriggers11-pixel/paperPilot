@@ -21,6 +21,7 @@
 | BUG-003 | Activity organization picker misses every organization after the first 100 | in-review | P2 | 2026-12-12 | — | loop/work/BUG-003-activity-picker-100/ | — |
 | BUG-004 | Invoice scan panel: links overlap the progress track, labels spill out, long waits read "345 minutes" | in-review | P2 | 2026-12-12 | — | loop/work/BUG-004-scan-panel-overflow/ | — |
 | BUG-005 | A failed read loses the model and the tokens it spent | in-review | P2 | 2026-12-12 | — | loop/work/BUG-005-failed-read-loses-tokens/ | — |
+| BUG-006 | Retrying an invoice wipes what its earlier read cost | in-review | P2 | 2026-12-12 | — | loop/work/BUG-006-retry-wipes-spend/ | ADR-0019 |
 | CHORE-002 | Deploy PaperPilot to the Oracle server (paperpilot.webtriggers.online) | in-progress | P1 | 2026-12-12 | — | loop/work/CHORE-002-deploy-oracle/ | — |
 
 ## Priority scale

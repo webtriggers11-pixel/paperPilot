@@ -279,3 +279,11 @@ Tags: event=triage item=FEAT-003 task=T14
 ## 2026-12-12 — FEAT-003 T14 done: every input has its states
 One field look (`ui/field-class.ts`, colour roles only, replacing the fixed `#64748f` in five places): slate border, ink on hover and focus, rose with an inset ring and an icon when wrong, grey and not-allowed when disabled, ground when read-only; lists get their own arrow. Example placeholders on sign-in, add user, new organization, prompt and required-field keys ("e.g." where an example could pass for a value). Email boxes do not autocapitalise or spellcheck. Sign-in, add user and new organization lock their fields while sending. Disabled buttons look disabled. Design system shows the states. Tests: Field states, sign-in lock and unlock. Screenshots light and dark, no console errors. Slip: `npx prettier` downloaded a tool the project lacks and reformatted three files; restored and redone (L-005).
 Tags: item=FEAT-003 task=T14 V1:pass attempts=4 lesson=L-005
+
+## 2026-12-12 — Triage: confirmations before removal, soft delete only (FEAT-003 T15, BUG-006)
+Human: "if anything is deleted or removing anything, give a confirmation box before that ... we are only going to delete soft delete". Survey: no DELETE endpoint and no hard delete exist; disabling a user and suspending an organization already ask and are soft. Not asked yet: removing a filled-in required field, closing Add user / New organization with typed input. Found BUG-006: a retry wipes the earlier read's tokens and cost. Rule recorded as ADR-0019 with an automated check.
+Tags: event=triage item=FEAT-003 task=T15 bug=BUG-006
+
+## 2026-12-12 — BUG-006 fixed: a retry keeps what the earlier read cost; ADR-0019 soft delete only
+Failing test first: a billed read that found nothing, retried and read, showed only the second read's 100/42 tokens. Now `restart()` keeps model, tokens and cost and `record()` adds each read to them; test passes. ADR-0019: nothing is deleted for good and anything removed or final asks first; `tests/test_soft_delete.py` fails on any DELETE endpoint or hard delete (checked against five examples). It found one file removal, the cleanup of an upload that failed before its invoice was saved, listed there as the one exception. Verify 103 backend, 68 frontend.
+Tags: item=BUG-006 V1:pass attempts=3 decision=ADR-0019

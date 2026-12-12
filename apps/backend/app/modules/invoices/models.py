@@ -19,6 +19,13 @@ LOST_IN_QUEUE = timedelta(minutes=2)
 LOST_IN_WORK = timedelta(minutes=20)
 
 
+def _plus[N: (int, Decimal)](kept: N | None, added: N | None) -> N | None:
+    """A sum where nothing known stays unknown."""
+    if added is None:
+        return kept
+    return added if kept is None else kept + added
+
+
 class Invoice(Record):
     __tablename__ = "invoices"
 
@@ -82,19 +89,21 @@ class Invoice(Record):
         self.attempt += 1
         self.status = "queued"
         self.queued_at = datetime.now(UTC)
-        self.failure_reason = self.page_count = self.result = None
-        self.prompt_id = self.model = self.input_tokens = self.output_tokens = None
-        self.cost_usd = self.price_input_per_million = self.price_output_per_million = None
+        self.failure_reason = self.page_count = self.result = self.prompt_id = None
+        # What earlier reads cost stays: it was billed (BUG-006, ADR-0019).
         self.checking_at = self.extracting_at = self.finished_at = None
 
     def record(self, spent: Spent) -> None:
-        """What the AI service's answer cost, useful or not."""
+        """Adds what the AI service's answer cost, useful or not, to what earlier reads cost.
+
+        The model and prices are those of the latest read.
+        """
         self.model = spent.model
-        self.input_tokens = spent.input_tokens
-        self.output_tokens = spent.output_tokens
+        self.input_tokens = _plus(self.input_tokens, spent.input_tokens)
+        self.output_tokens = _plus(self.output_tokens, spent.output_tokens)
         self.price_input_per_million = spent.price_input_per_million
         self.price_output_per_million = spent.price_output_per_million
-        self.cost_usd = spent.cost_usd
+        self.cost_usd = _plus(self.cost_usd, spent.cost_usd)
 
     def fail(self, reason: str) -> None:
         self.status = "failed"
