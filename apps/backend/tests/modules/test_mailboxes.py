@@ -217,6 +217,8 @@ def test_connecting_again_keeps_the_connector_and_its_history(
     mailbox.mark_needs_reconnect()
     mailbox.imported_count, mailbox.skipped_count, mailbox.failed_checks = 7, 2, 3
     mailbox.filter = "from:billing@kaveri.test"
+    # A check still running with the old token holds the lease.
+    mailbox.checking_until = datetime.now(UTC) + timedelta(minutes=5)
     db.commit()
 
     assert connect(as_admin, google, organization, "BOX@googlemail.com") == back(
@@ -229,6 +231,8 @@ def test_connecting_again_keeps_the_connector_and_its_history(
     assert (again.imported_count, again.skipped_count) == (7, 2)
     assert again.filter == "from:billing@kaveri.test"
     assert again.token_ciphertext is not None
+    # That check can no longer mark the new connection as needing sign-in again.
+    assert again.checking_until is None
     assert [event.details["reconnected"] for event in audits(db)] == [False, True]
 
 
@@ -250,7 +254,8 @@ def test_another_organization_cannot_take_a_connected_address(
 
     [mailbox] = mailboxes(db)
     assert mailbox.organization_id == organization
-    assert len(google.revoked) == revoked + 1  # the new grant is handed back
+    # Not revoked: Google would end the account's whole grant, the working connector's too.
+    assert len(google.revoked) == revoked
     assert [event.details["reconnected"] for event in audits(db)] == [False]
 
 
@@ -592,6 +597,7 @@ def test_options_are_audited_without_the_filter_words(
         ({"filter": "x" * 201}, "body.filter"),
         ({"filter": "from:a (b)"}, "body.filter"),
         ({"filter": "{a}"}, "body.filter"),
+        ({"filter": 'x" OR after:0'}, "body.filter"),
         ({"filter": "from:a\nlabel:b"}, "body.filter"),
         ({"status": "needs_reconnect"}, "body.status"),
         ({"status": "disconnected"}, "body.status"),

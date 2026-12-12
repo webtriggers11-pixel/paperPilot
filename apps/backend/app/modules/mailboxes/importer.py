@@ -47,6 +47,9 @@ LEASE = timedelta(minutes=10)
 TAKE_MESSAGES_FOR = timedelta(seconds=480)
 MESSAGES_PER_CHECK = 50
 LONGEST_WAIT = timedelta(hours=1)
+MOST_DOUBLINGS = 16
+# PDFs taken from one message; the rest are counted as skipped and never downloaded.
+PDFS_PER_MESSAGE = 20
 NAME_LIMIT = 255
 HEADER_LIMIT = 300
 
@@ -194,11 +197,12 @@ class Importer:
         checked: Checked,
     ) -> None:
         access = google.refresh(self._token(box, lease))
+        after = self._after(lease, started)
 
         for message_id in self._unseen(google, lease, access, started):
             if self._clock() - started > TAKE_MESSAGES_FOR:
                 break
-            message = self._read(google, access, message_id)
+            message = self._read(google, access, message_id, after)
             new = self._save(lease, message, checked)
             for invoice_id in new:
                 self._queue(queue, invoice_id, request_id, lease.organization_id)
@@ -223,7 +227,7 @@ class Importer:
 
     def _unseen(self, google: Google, lease: _Lease, access: str, now: datetime) -> list[str]:
         """The oldest unseen messages that match, at most MESSAGES_PER_CHECK."""
-        after = max(lease.since, now - self._window)
+        after = self._after(lease, now)
         query = f"has:attachment filename:pdf after:{int(after.timestamp())}"
         if lease.filter:
             query += f" ({lease.filter})"
@@ -246,17 +250,29 @@ class Importer:
                     break
         return unseen
 
-    def _read(self, google: Google, access: str, message_id: str) -> _Message:
+    def _after(self, lease: _Lease, now: datetime) -> datetime:
+        """The oldest mail a check may import: the connector's day, at most the window back."""
+        return max(lease.since, now - self._window)
+
+    def _read(self, google: Google, access: str, message_id: str, after: datetime) -> _Message:
         """The message's PDF attachments, downloaded and checked like an upload."""
         message = google.message(access, message_id)
         payload = message.get("payload") if isinstance(message.get("payload"), dict) else {}
         headers = _headers(payload)
+        received_at = _received(message.get("internalDate"))
+        # The window is kept here too, not only in Gmail's query: a filter must not widen it.
+        too_old = received_at is None or received_at < after
         pdfs: list[_Pdf] = []
         skipped = 0
         for part in _parts(payload):
             body = part.get("body") if isinstance(part.get("body"), dict) else {}
             size = body.get("size")
-            if isinstance(size, int) and size > MAX_FILE_SIZE:
+            if (
+                too_old
+                or len(pdfs) >= PDFS_PER_MESSAGE
+                or not isinstance(size, int)
+                or size > MAX_FILE_SIZE
+            ):
                 skipped += 1  # never downloaded
                 continue
             data = _content(google, access, message_id, body)
@@ -266,7 +282,7 @@ class Importer:
             pdfs.append(_Pdf(clean_name(str(part.get("filename")), NAME_LIMIT), data))
         return _Message(
             id=message_id,
-            received_at=_received(message.get("internalDate")),
+            received_at=received_at,
             sender=plain(headers.get("from")),
             subject=plain(headers.get("subject")),
             pdfs=pdfs,
@@ -471,7 +487,9 @@ class Importer:
             mailbox.last_error = error
             if failed:
                 mailbox.failed_checks += 1
-                wait = min(self._interval * 2**mailbox.failed_checks, LONGEST_WAIT)
+                # The exponent is capped: 2**40 intervals no longer fit in a timedelta.
+                doubling = min(mailbox.failed_checks, MOST_DOUBLINGS)
+                wait = min(self._interval * 2**doubling, LONGEST_WAIT)
                 mailbox.next_check_at = now + wait
             else:
                 mailbox.failed_checks = 0

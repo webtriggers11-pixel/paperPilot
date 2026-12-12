@@ -641,3 +641,71 @@ def test_sender_and_subject_are_plain_text_of_at_most_300_characters() -> None:
     assert plain("x" * 400) == "x" * 300
     assert plain(" \x07 ") is None
     assert plain(None) is None
+
+
+def test_the_wait_stays_an_hour_after_any_number_of_failed_checks(
+    db: Session, make_importer: MakeImporter, mailbox: Mailbox, fake: FakeGoogle
+) -> None:
+    # 2**60 intervals do not fit in a timedelta: the doubling must stop well before.
+    db.execute(update(Mailbox).where(Mailbox.id == mailbox.id).values(failed_checks=59))
+    db.commit()
+    clock = Clock()
+    fake.fail("list", 503)
+    assert make_importer(clock=clock).check(mailbox.id, "r", Sent()).stopped == "failed"
+    row = fresh(db, mailbox)
+    assert row.failed_checks == 60
+    assert row.next_check_at - clock.now == timedelta(hours=1)
+    assert row.checking_until is None
+
+
+def test_mail_older_than_the_window_is_never_imported_even_if_gmail_lists_it(
+    db: Session,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old = fake.add_message(
+        BOX,
+        FakeAttachment("old.pdf", unique_pdf(1)),
+        received=datetime.now(UTC) - timedelta(days=90),
+    )
+    fake.add_message(BOX, FakeAttachment("new.pdf", unique_pdf(2)))
+    listed = fake._on_list
+
+    def ignoring_the_date(base: str, query: dict[str, str], body: dict, auth: str) -> tuple:
+        # As if a filter had widened Gmail's search past the date limit.
+        return listed(base, {**query, "q": "has:attachment"}, body, auth)
+
+    monkeypatch.setattr(fake, "_on_list", ignoring_the_date)
+    checked = importer.check(mailbox.id, "r", Sent())
+
+    assert (checked.imported, checked.skipped) == (1, 1)
+    assert [invoice.file_name for invoice in invoices(db)] == ["new.pdf"]
+    assert old.id in seen(db, mailbox)  # never read again
+    assert fake.calls["attachment"] == 1  # the old PDF was not downloaded
+
+
+def test_one_message_gives_at_most_20_pdfs_and_parts_without_a_size_are_skipped(
+    db: Session,
+    importer: Importer,
+    mailbox: Mailbox,
+    fake: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake.add_message(BOX, *(FakeAttachment(f"{n}.pdf", unique_pdf(n)) for n in range(25)))
+    unsized = fake.add_message(BOX, FakeAttachment("unsized.pdf", unique_pdf(99)))
+    got = fake._on_get
+
+    def without_sizes(base: str, query: dict, body: dict, auth: str) -> tuple:
+        status, answer = got(base, query, body, auth)
+        if base.endswith(unsized.id):
+            for part in answer["payload"].get("parts", []):
+                part["body"].pop("size", None)
+        return status, answer
+
+    monkeypatch.setattr(fake, "_on_get", without_sizes)
+    checked = importer.check(mailbox.id, "r", Sent())
+
+    assert (checked.imported, checked.skipped) == (20, 6)
+    assert fake.calls["attachment"] == 20

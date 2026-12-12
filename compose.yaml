@@ -27,6 +27,8 @@ x-mail-environment: &mail-environment
   PAPERPILOT_GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3100/admin/mailboxes/return}
   PAPERPILOT_MAILBOX_KEY: ${MAILBOX_KEY:-}
   PAPERPILOT_MAILBOX_KEY_PREVIOUS: ${MAILBOX_KEY_PREVIOUS:-}
+  # The API checks the "since" day against it too, so both read the same value.
+  PAPERPILOT_MAILBOX_SINCE_DAYS: ${MAILBOX_SINCE_DAYS:-30}
 
 # More workers of one kind: docker compose up -d --scale worker-extraction=3
 x-worker: &worker
@@ -95,7 +97,6 @@ services:
       <<: [*worker-environment, *mail-environment]
       PAPERPILOT_MAILBOX_CHECK_SECONDS: ${MAILBOX_CHECK_SECONDS:-120}
       PAPERPILOT_MAILBOX_DAILY_LIMIT: ${MAILBOX_DAILY_LIMIT:-500}
-      PAPERPILOT_MAILBOX_SINCE_DAYS: ${MAILBOX_SINCE_DAYS:-30}
     # Lets a running check finish (it stops taking messages after 480 s) before the container stops.
     stop_grace_period: 150s
 

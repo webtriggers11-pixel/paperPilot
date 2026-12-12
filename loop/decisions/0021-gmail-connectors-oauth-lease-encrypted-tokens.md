@@ -70,6 +70,9 @@ Organizations want invoices that arrive as Gmail attachments to be imported with
 - Good: a stolen database dump without the key reveals no usable token.
 - Bad: two new containers (`mail-scheduler`, `worker-mail`), a migration (0006) and a new secret to keep.
 - Bad: as an External Google app, PaperPilot needs restricted-scope verification and a yearly CASA assessment before it can serve the public. Until then it is limited to 100 test users whose access expires every 7 days, which shows as "needs sign-in again". An Internal Workspace app avoids this.
+- Bad: a hard kill (SIGKILL, out of memory) between saving a PDF and committing its message leaves a file that no invoice points to. Exceptions clean up; a kill cannot. Saving before committing is kept, because the other order could leave an invoice without its file.
+- Sign-in failures (`scope`, `no_refresh`, a failed profile read) hand the new grant back to Google. That ends the whole grant of that Google account for PaperPilot, including a connector that already uses the address. `conflict` hands nothing back, so the connector in the other organization keeps working.
+- The date limit is enforced twice: in Gmail's query, and again in code on each message's received time. A filter cannot widen it.
 - Bad: a check every 2 minutes means up to about 2 minutes of delay, and quota use even when nothing arrives (1 list call, 5 units, per connector per check).
 
 ## Revisit trigger
@@ -77,3 +80,4 @@ Organizations want invoices that arrive as Gmail attachments to be imported with
 - More than about 500 connectors, or a need for imports within seconds: move to Gmail push (Pub/Sub watch).
 - PaperPilot offered to the public as an External Google app: plan verification and CASA, and consider a cloud KMS for the key.
 - A second mail provider (Outlook): extract a provider interface.
+- A connector with more than about 10,000 matching messages in its window: every check lists them all (up to 20 pages of 500) to find the oldest unseen ones. Move to a stored cursor (`historyId`) or a narrower window.

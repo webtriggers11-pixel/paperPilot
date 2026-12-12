@@ -123,6 +123,9 @@ class MailboxChange(BaseModel):
             raise ValueError(f"Use at most {FILTER_LIMIT} characters.")
         if FORBIDDEN & set(value):
             raise ValueError("Leave out brackets: ( ) { }.")
+        if value.count('"') % 2:
+            # An open quote could join the filter with the date limit that comes before it.
+            raise ValueError('Close every quote: use " in pairs.')
         if any(ord(char) < 32 or ord(char) == 127 for char in value):
             raise ValueError("Use letters, numbers and Gmail search words only.")
         return value or None
@@ -229,10 +232,14 @@ async def finish_sign_in(
     except IntegrityError as error:
         await db.rollback()
         if getattr(error.orig, "sqlstate", None) != "23505":  # unique_violation
-            raise
+            # The type only: the statement's values hold the address and the sealed token.
+            logger.error("Gmail sign-in could not be saved: %s", type(error).__name__)
+            await _revoke(google, refresh_token)
+            return ended("google")
         saved = False
     if not saved:
-        await _revoke(google, refresh_token)
+        # Not revoked: Google would end the whole grant of this account, including the
+        # connector that already uses this address.
         return ended("conflict")
     logger.info("Gmail sign-in for organization %s ended: connected", organization_id)
     return Redirect(redirect=_back(organization_id, "connected"))
@@ -370,6 +377,9 @@ async def _save(
         mailbox.last_error = None
         mailbox.failed_checks = 0
         mailbox.next_check_at = func.now()
+        # A check still running with the old token loses its lease, so its "needs sign-in
+        # again" cannot undo this connection.
+        mailbox.checking_until = None
         mailbox.connected_by = admin.id
         mailbox.connected_at = func.now()
     else:

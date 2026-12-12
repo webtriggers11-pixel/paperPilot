@@ -359,3 +359,26 @@ Tags: item=FEAT-004 task=T3 V1:pass attempts=1
 ## 2026-12-12 — FEAT-004 T5 done: contract, set-up steps, live checks
 api-contract.md gains the Gmail connectors section; STACK.md gains the Google Cloud set-up (Internal vs External, Testing 7-day expiry, redirect URI, key generation and rotation) and `--scale worker-mail`. Live (docker compose up -d --build --wait, exit 0): mail-scheduler "started, every 120 s", worker-mail ready with mailboxes.check; list → 200 {"configured":false}; connect → 503 "Email import is not configured."; /admin/mailboxes/return → 200; restart of worker-mail, mail-scheduler and backend → /api/v1/health/ready 200 (L-001). Real Google not tried: no OAuth client yet (human's step). Status in-review.
 Tags: item=FEAT-004 task=T5 V1:pass attempts=1
+
+## 2026-12-12 — FEAT-004 V3 at 6e423a3: blocked by BUG-001; V2 acceptance-verifier approve
+v3.sh last lines: `VERIFY: FAIL step=hooks` (shuffled pass), `VERIFY: PASS steps=9 mode=full shuffle=off`, `V3: FLAKY green in order, red when shuffled`. The red step is the hook self-tests, the known BUG-001 (VERIFY_SHUFFLE leaks into test_hooks.py's sample projects; fix needs the human's yes to change a protected check), not FEAT-004's tests. Item cannot close until BUG-001 is fixed. acceptance-verifier (live, no Google): AC2 landing/callback unknown state/401, AC4, AC6, AC7 404/422, AC14, AC15 verified live; the rest test-only via fake Google. TAGS: V2:approve cats=none.
+Tags: item=FEAT-004 V3:flaky-bug-001 reviewer=acceptance-verifier V2:approve
+
+## 2026-12-12 — FEAT-004 V2 security-reviewer: approve, 4 low findings
+No critical/high/medium. Low: (1) a quote in the filter might widen Gmail's after: window — enforce the window in code too and reject unbalanced quotes; (2) revoking on scope/no_refresh/conflict can kill a working connector's grant for the same address; (3) a non-unique IntegrityError in the callback reaches the global handler with bound parameters (email, ciphertext) and leaves the token unrevoked; (4) no cap on PDF parts per message, and parts without a size are downloaded. All four to be fixed with the other reviewers' findings. Dependency sign-off: covered by the human's `approve FEAT-004` (plan names both).
+TAGS: V2:approve cats=security
+Tags: item=FEAT-004 reviewer=security-reviewer V2:approve
+
+## 2026-12-12 — FEAT-004 V2 code-reviewer: request-changes
+Own verify PASS (303 backend, 100 frontend). Medium: backoff `interval * 2**failed_checks` overflows timedelta after ~40 failed checks (OverflowError, lease stuck, status frozen) — cap the exponent, test failed_checks=60. Low: a running check's invalid_grant can undo a reconnect (match token too); hard kill between save and commit can orphan a file (ADR note); MAILBOX_SINCE_DAYS reaches worker-mail but not backend (move to the anchor); every check lists all matching messages (ADR revisit trigger).
+TAGS: V2:request-changes cats=correctness,convention,simplicity
+Tags: item=FEAT-004 reviewer=code-reviewer V2:request-changes
+
+## 2026-12-12 — FEAT-004 V2 test-auditor: approve
+All 15 ACs mapped to tests; three mutation probes (daily limit >=, longest wait 2 h, lease CAS) each went red. Minor: AC2 codes share one parametrized test; restart/health relies on V3 and the live run.
+TAGS: V2:approve cats=none
+Tags: item=FEAT-004 reviewer=test-auditor V2:approve
+
+## 2026-12-12 — FEAT-004 V2 fixes: every reviewer finding addressed
+code-reviewer: backoff exponent capped at 16 doublings (test: 60 failed checks → 1 h, lease released); a reconnect clears a running check's lease so its invalid_grant cannot undo the new connection (test); MAILBOX_SINCE_DAYS moved to the shared mail anchor so API and worker agree, limits listed in .env.example; ADR-0021 notes the hard-kill orphan file and a revisit trigger for listing cost. security-reviewer: date window also enforced in code per message, old PDFs never downloaded (test with Gmail ignoring after:); unbalanced quotes refused in the filter (422 test); conflict no longer revokes the shared Google grant (ADR note, test updated); a non-unique IntegrityError in the callback logs the type only, revokes and ends `google`; at most 20 PDFs per message and parts without a size skipped (test). Full verify exit=0, VERIFY: PASS steps=9.
+Tags: item=FEAT-004 event=v2-fixes V1:pass attempts=2
