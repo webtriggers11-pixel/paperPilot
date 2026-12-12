@@ -303,3 +303,11 @@ Tags: item=FEAT-002 task=T10 event=study
 ## 2026-12-12 — FEAT-002 T10 done: cheap first read, short coded answer, checks in code (ADR-0020)
 Human said "yes" to the recommendation. The model now answers `code<TAB>value` (codes for usual fields and columns, `?` + reason only when doubtful); our code builds keys, labels and JSON. gemini-3.1-flash-lite (thinking minimal) reads first; GSTIN check characters, totals and line sums are checked in code; a failed, doubted or unusable reading goes to gemini-3.6-flash. Stored fields gain `check`; old results keep their confidence number. Portal shows "Clear" / "Check this". Live, app code: valid-GSTIN sample one read, US$0.00154 a page (₹0.14), 3 s, all values; fake-GSTIN sample and scan flagged by the GSTIN check (Flash re-read refused: free-tier quota of 20 a day used up, first reading kept and marked). Settings added to compose.yaml and .env.example (GEMINI_FIRST_MODEL...); the human's .env needs nothing. "JSON repair" (human's question): not needed, the model writes no JSON.
 Tags: item=FEAT-002 task=T10 event=task-done adr=ADR-0020
+
+## 2026-12-12 — Triage: adding users after creating an organization; admins add admins (FEAT-001 T5, FEAT-003 T16)
+Human asked how to add users to a new organization, several per organization, and for admins to create other admins. Several users per organization already work (organization page → Users → Add user, repeatable); a new organization now opens on that tab. Admins have no endpoint or page yet: FEAT-001 T5 (backend, role super_admin, no schema change) and FEAT-003 T16 (Admins page). Size S each.
+Tags: event=triage item=FEAT-001 task=T5 also=FEAT-003/T16
+
+## 2026-12-12 — FEAT-001 T5 done: admins add, disable and enable admins
+GET/POST /api/v1/admin/admins, PATCH /api/v1/admin/admins/{id}. Admins are users with role super_admin (no schema change). Nobody disables themselves; active admins are locked while one is disabled, so at least one always remains; disabling ends their sessions; admin.created/disabled/enabled are audited. 2 new tests (126 backend).
+Tags: item=FEAT-001 task=T5 event=task-done

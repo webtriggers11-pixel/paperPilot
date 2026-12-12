@@ -278,6 +278,75 @@ async def change_user(
     return UserOut.model_validate(user)
 
 
+IS_ADMIN = User.role == "super_admin"
+
+
+@router.get("/admins")
+async def list_admins(_: Admin, db: Database, paging: Paging) -> Page[UserOut]:
+    admins = await db.scalars(
+        select(User)
+        .where(IS_ADMIN)
+        .order_by(User.full_name, User.id)
+        .limit(paging.limit)
+        .offset(paging.offset)
+    )
+    total = await db.scalar(select(func.count()).select_from(User).where(IS_ADMIN))
+    return Page(items=[UserOut.model_validate(user) for user in admins], total=total or 0)
+
+
+@router.post("/admins", status_code=201)
+async def create_admin(body: UserIn, admin: Admin, request: Request, db: Database) -> UserOut:
+    user = User(
+        organization_id=None,
+        email=body.email,
+        full_name=body.full_name,
+        password_hash=await hash_password(body.password),
+        role="super_admin",
+    )
+    db.add(user)
+    await _flush_or_409(db, "A user with this email already exists.")
+    log.record(db, request, "admin.created", actor_id=admin.id, target_id=user.id, email=user.email)
+    await db.commit()
+    await db.refresh(user)
+    return UserOut.model_validate(user)
+
+
+@router.patch("/admins/{user_id}")
+async def change_admin(
+    user_id: UUID,
+    body: UserChange,
+    admin: Admin,
+    request: Request,
+    db: Database,
+    services: Services,
+) -> UserOut:
+    user = await db.scalar(select(User).where(User.id == user_id, IS_ADMIN))
+    if user is None:
+        raise HTTPException(404, "This admin does not exist.")
+    if user.is_active == body.is_active:
+        return UserOut.model_validate(user)
+    if not body.is_active:
+        if user.id == admin.id:
+            raise HTTPException(409, "You cannot disable yourself. Ask another admin.")
+        # Locked, so two admins disabling each other at once cannot leave nobody to sign in.
+        active = await db.scalars(select(User.id).where(IS_ADMIN, User.is_active).with_for_update())
+        if len(active.all()) < 2:
+            raise HTTPException(409, "At least one admin must be able to sign in.")
+    user.is_active = body.is_active
+    log.record(
+        db,
+        request,
+        "admin.enabled" if body.is_active else "admin.disabled",
+        actor_id=admin.id,
+        target_id=user.id,
+        email=user.email,
+    )
+    if not body.is_active:
+        await sessions.end_all(services.redis, user.id)
+    await db.commit()
+    return UserOut.model_validate(user)
+
+
 @router.get("/organizations/{organization_id}/prompts")
 async def list_prompts(
     organization_id: UUID, _: Admin, db: Database, paging: Paging

@@ -247,3 +247,64 @@ def test_no_admin_endpoint_is_open_to_visitors_or_clients(
 
 def _parameters(path: str) -> list[str]:
     return [part[1:-1] for part in path.split("/") if part.startswith("{")]
+
+
+ADMINS = "/api/v1/admin/admins"
+
+
+def test_an_admin_adds_admins_who_can_sign_in_only_as_admins(
+    as_admin: TestClient, admin: Account
+) -> None:
+    body = {"email": "Ravi@PaperPilot.example", "full_name": "Ravi Kumar", "password": "x" * 12}
+    response = as_admin.post(ADMINS, json=body)
+    assert response.status_code == 201, response.text
+    assert response.json()["email"] == "ravi@paperpilot.example"
+
+    listed = as_admin.get(ADMINS).json()
+    assert listed["total"] == 2
+    assert {a["email"] for a in listed["items"]} == {admin.email, "ravi@paperpilot.example"}
+
+    login = {"email": "ravi@paperpilot.example", "password": "x" * 12}
+    browser = new_browser(as_admin)
+    assert browser.post("/api/v1/admin/auth/login", json=login).status_code == 200
+    assert new_browser(as_admin).post("/api/v1/client/auth/login", json=login).status_code == 401
+
+    assert as_admin.post(ADMINS, json=body).status_code == 409
+    assert (
+        as_admin.post(
+            ADMINS, json={**body, "email": "a@b.example", "password": "short"}
+        ).status_code
+        == 422
+    )
+    # Organization users are not admins.
+    assert as_admin.get(ADMINS).json()["total"] == 2
+
+
+def test_disabling_an_admin_ends_their_access_but_never_your_own(
+    as_admin: TestClient, admin: Account, make_member: MakeMember
+) -> None:
+    body = {"email": "lee@paperpilot.example", "full_name": "Lee Chan", "password": "y" * 12}
+    other = as_admin.post(ADMINS, json=body).json()
+    browser = new_browser(as_admin)
+    browser.post(
+        "/api/v1/admin/auth/login", json={"email": body["email"], "password": body["password"]}
+    )
+    assert browser.get("/api/v1/admin/auth/me").status_code == 200
+
+    response = as_admin.patch(f"{ADMINS}/{other['id']}", json={"is_active": False})
+    assert response.json()["is_active"] is False
+    assert browser.get("/api/v1/admin/auth/me").status_code == 401
+
+    yourself = as_admin.patch(f"{ADMINS}/{admin.user_id}", json={"is_active": False})
+    assert yourself.status_code == 409
+    assert "yourself" in yourself.json()["detail"]
+    assert as_admin.get("/api/v1/admin/auth/me").status_code == 200
+
+    assert as_admin.patch(f"{ADMINS}/{other['id']}", json={"is_active": True}).json()["is_active"]
+    member = make_member()
+    assert (
+        as_admin.patch(f"{ADMINS}/{member.user_id}", json={"is_active": False}).status_code == 404
+    )
+
+    actions = [e["action"] for e in as_admin.get("/api/v1/admin/audit-events").json()["items"]]
+    assert {"admin.created", "admin.disabled", "admin.enabled"} <= set(actions)
