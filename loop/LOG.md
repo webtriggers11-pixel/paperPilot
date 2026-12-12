@@ -562,3 +562,7 @@ VERIFY: PASS steps=9 mode=full shuffle=off
 VERIFY: PASS steps=9 mode=full shuffle=on
 V3: PASS sha=4ced713 counts=0 test,100 passed,15 passed,342 passed
 Tags: V2:approve V3:pass sha=4ced713 regression-guard:proven
+
+## 2026-12-12 — FEAT-005 planned (awaiting the human's approve)
+Planner wrote plan.md, tasks.md (T1-T6 in 4 waves; T2, T4 and T5 in parallel) and the ADR-0024 draft (nightly pg_dump on a volume; Confidence Medium, Judgment call; amends ADR-0019 for backup pruning). No new dependency and no migration. Open decisions Q1-Q4 are put to the human with the plan.
+Tags: item=FEAT-005
