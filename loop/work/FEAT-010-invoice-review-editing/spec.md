@@ -110,6 +110,18 @@ the AI said apart from what people changed, so every change can be tracked.
 - [ ] AC18: In "Add field" mode, dragging on the PDF draws a box. The words whose centre is inside the box are joined in reading order (top to bottom, then left to right, one space between them) into the value. The popup lets the user pick a required field with no value yet, or type a new label (the key is made from it). Save sends `add_field`, or `set_field` with a box for a required field. Without a mouse, "Add field" opens the same popup with an empty value and no box.
 - [ ] AC19: Inside a popup focus is kept in, Escape closes it and returns focus to where it was, and Tab cycles through its controls. The boxes use theme roles (L-002) and can be seen on a white page in both themes. The page layout doesn't overflow at 1280x680 or 1440x900 (L-003), as checked by screenshots in acceptance-verifier.
 
+- [ ] AC22 (added 2026-12-12, the human chose option A): A value that reads as a date matches its usual printed forms too, for finding its page (AC3) and its box (AC14). Today `2026-11-28` is "Not found on the page" against a printed "28 November 2026".
+  - A date is recognised in the forms `2026-11-28`, `28/11/2026`, `28-11-2026` and `28.11.2026` (day first, as on Indian invoices).
+  - It then also matches:
+    - `28/11/2026`, `28-11-2026`, `28.11.2026` and the same with a two-digit year;
+    - `28 November 2026`, `28 Nov 2026`, `28-Nov-2026`, `28th November 2026`;
+    - `November 28, 2026`, `Nov 28 2026` and `2026-11-28`;
+    - days and months without a leading zero (`1/2/2026`);
+    - `Sept` for September.
+  - An amount needs nothing new: the existing rules already match `1250`, `1,250.00` and `₹ 1,25,000`. A test pins this.
+  - The browser and the backend use the same list, pinned by shared test vectors.
+  - A value that isn't a date is matched exactly as before.
+
 **Unchanged**
 - [ ] AC20: Retry of failed or stuck invoices is unchanged. A new "Read again" action on a `done` invoice (human, Q4) asks for confirmation, shows the cost, and then reads the invoice again. Its cost is added to the invoice (ADR-0019). The new read replaces `prediction`. In `moderated`, edited fields (`is_edited: true`) and user rows and columns are kept by key, and everything else comes from the new read (Q4b, agreed). The history records the re-read.
 - [ ] AC21: A page with no text layer (a scan) is read by local OCR in the worker, never by the model. Its words and boxes are stored with the invoice, so the PDF view can highlight and box-select on scans as on text PDFs. Proposed library (stack research, 2026-12-12, Confidence: Medium): **OCRmyPDF 17.x with Tesseract 5** (MPL-2.0 / Apache-2.0, CPU only, runs in the worker).

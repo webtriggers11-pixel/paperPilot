@@ -83,6 +83,33 @@ If you want something different, say so when you approve.
     this is logged, and its values get `page: null`. Signed e-invoices are normally digital, so
     they don't need OCR.
 
+## Change after the first approval (2026-12-12): dates in their printed forms (AC22)
+
+The live check of T7 showed date fields as "Not found on the page": the AI writes `2026-11-28`
+where the invoice prints "28 November 2026". The human chose to fix this inside FEAT-010
+(option A).
+
+- **`pages.py`:** `value_variants(value) -> list[str]` returns the normalised needles.
+  - The first needle is always `normalise_value(value)`.
+  - If the value parses as a date (`YYYY-MM-DD`, or day-first `D/M/YYYY`, `D-M-YYYY` or
+    `D.M.YYYY`, with a 2- or 4-digit year), the printed forms listed in AC22 follow, normalised.
+  - Matching:
+    - `_pages_with` counts a page when it holds any needle.
+    - The rule "on exactly one page" applies to the set of pages.
+    - `locate` uses the variants for line-item values too.
+- **`findValue.ts`:** `valueVariants(value)` uses the same rules.
+  - `findBox` tries the needles in order and returns the first match.
+  - Same function, same output order as the backend.
+- **Shared vectors:** `2026-11-28` gives, among others, `28november2026`, `28nov2026`,
+  `28/11/2026`, `28-nov-2026`, `28thnovember2026`, `november282026`, `28/11/26` and `2026-11-28`.
+  `1/2/2026` gives `1/2/2026`, `01/02/2026`, `1february2026` and `2026-02-01`. `INV-10482` gives
+  only `inv-10482`. Amounts: `1250` against page text `₹ 1,250.00` matches, and `1,25,000` against
+  `125000` matches.
+- **No new dependency.** Month names are an English table in each file. No ADR is needed: this
+  refines the matching rule of ADR-0026 within its decision ("our code finds each value"), and
+  no LLM tokens are added.
+- **Task T10**, sequential, before T9.
+
 ## Technical approach
 
 ### 1. Stored shape and readers (AC1, AC2, AC12; ADR-0025 draft)
