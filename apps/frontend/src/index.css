@@ -70,6 +70,10 @@
   --color-rose-wash: #fdeaee;
   --color-rose-glow: #fdb0bd;
 
+  /* A marker on the invoice itself, which stays white paper in every mode, so these never change with the mode. */
+  --color-highlight: #fbbf24;
+  --color-highlight-edge: #b45309;
+
   --ease-land: cubic-bezier(0.23, 1, 0.32, 1);
 
   --animate-sweep: sweep 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
@@ -250,6 +254,8 @@
   --color-accent: #0f766e;
   --color-accent-ink: #fff;
   --color-board: #12303a;
+  --color-highlight: #fbbf24;
+  --color-highlight-edge: #b45309;
 }
 
 [data-theme='paper'] {
@@ -322,6 +328,9 @@
   --color-accent: #2dd4bf;
   --color-accent-ink: #042321;
   --color-board: #0d1a1d;
+  /* Marks on the invoice: the paper is white by night too. */
+  --color-highlight: #fbbf24;
+  --color-highlight-edge: #b45309;
 }
 [data-mode='dark'][data-theme='paper'] {
   --color-white: #161727;
