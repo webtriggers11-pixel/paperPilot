@@ -12,17 +12,23 @@ from sqlalchemy import ColumnElement, Date, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.http import Cursor, CursorPage, Database, read_page
-from app.core.queue import CHECK_INVOICE
 from app.core.storage import FileStorage
 from app.modules.audit import log
 from app.modules.auth.access import Admin, Member, Membership
+from app.modules.invoices.intake import (
+    HEAD_SIZE,
+    MAX_FILE_SIZE,
+    QUEUE_FAILED,
+    clean_name,
+    is_pdf,
+    send_check,
+)
 from app.modules.invoices.models import FINISHED, Invoice, InvoiceStatus
 from app.modules.invoices.result import Extraction
 from app.modules.organizations.models import Organization, Prompt, User
 
 logger = logging.getLogger(__name__)
 
-MAX_FILE_SIZE = 10 * 1024 * 1024
 # How far back the daily figures of a summary go.
 DAYS = 14
 
@@ -118,16 +124,15 @@ async def upload_invoice(
 ) -> InvoiceOut:
     if file.size is None or file.size > MAX_FILE_SIZE:
         raise HTTPException(413, "The file is larger than 10 MB.")
-    # The content decides, not the name or type the browser claims.
-    if b"%PDF-" not in await file.read(1024):
+    if not is_pdf(await file.read(HEAD_SIZE)):
         raise HTTPException(415, "Only PDF files can be uploaded.")
     await file.seek(0)
 
     invoice = Invoice(
         organization_id=member.organization.id,
         uploaded_by=member.user.id,
-        file_name=_clean_name(file.filename),
-        search_text=_clean_name(file.filename),
+        file_name=clean_name(file.filename),
+        search_text=clean_name(file.filename),
         file_size=file.size,
     )
     db.add(invoice)
@@ -343,16 +348,18 @@ async def _find(
 
 async def _start(db: AsyncSession, request: Request, member: Membership, invoice: Invoice) -> None:
     """Queues a saved invoice. The worker must be able to find it, so commit first."""
-    job = (str(invoice.id), invoice.attempt, request.state.request_id)
+    queue = request.app.state.queue
     try:
         # Celery has no async client; the thread keeps other requests moving.
-        await asyncio.to_thread(request.app.state.queue.send_task, CHECK_INVOICE, job)
+        await asyncio.to_thread(
+            send_check, queue, invoice.id, invoice.attempt, request.state.request_id
+        )
     except QueueError as error:
         logger.error("could not queue invoice %s: %s", invoice.id, type(error).__name__)
         await db.refresh(invoice, with_for_update=True)
         if invoice.status != "queued":
             return  # RabbitMQ had received it; only its confirmation was lost.
-        reason = "The invoice could not be queued. Please try again."
+        reason = QUEUE_FAILED
         invoice.fail(reason)
         _audit(db, request, member, invoice, "invoice.failed", reason=reason)
         await db.commit()
@@ -407,9 +414,3 @@ def _audit(
         target_id=invoice.id,
         **details,
     )
-
-
-def _clean_name(name: str | None) -> str:
-    """Only for showing: files are stored under the invoice ID."""
-    last_part = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
-    return "".join(c for c in last_part if c.isprintable()).strip()[:200] or "invoice.pdf"

@@ -1,8 +1,33 @@
+import binascii
+from base64 import b64decode
 from decimal import Decimal
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+KEY_INVALID = "PAPERPILOT_MAILBOX_KEY must be 32 random bytes in base64."
+PREVIOUS_KEY_INVALID = "PAPERPILOT_MAILBOX_KEY_PREVIOUS must be 32 random bytes in base64."
+
+
+class InvalidMailboxKey(Exception):
+    """A mailbox key that is not 32 bytes of base64. Stops startup.
+
+    Deliberately not a ValueError: pydantic would turn that into a ValidationError, whose
+    `errors()` repeat the raw input (the key) even when the field is a SecretStr. This one
+    passes through Settings() as it is, carrying only its fixed message.
+    """
+
+
+def decode_key(value: SecretStr, message: str = KEY_INVALID) -> bytes:
+    """The 32 bytes of a mailbox key. The error never contains the key."""
+    try:
+        key = b64decode(value.get_secret_value(), validate=True)
+    except (binascii.Error, ValueError):
+        raise InvalidMailboxKey(message) from None
+    if len(key) != 32:
+        raise InvalidMailboxKey(message)
+    return key
 
 
 class Settings(BaseSettings):
@@ -12,7 +37,8 @@ class Settings(BaseSettings):
     a missing value stops the process at startup.
     """
 
-    model_config = SettingsConfigDict(env_prefix="PAPERPILOT_")
+    # Errors name the field but never repeat the value: some values are secrets.
+    model_config = SettingsConfigDict(env_prefix="PAPERPILOT_", hide_input_in_errors=True)
 
     database_url: SecretStr
     redis_url: SecretStr
@@ -42,3 +68,54 @@ class Settings(BaseSettings):
     ai_price_input_per_million: Decimal = Decimal("1.50")
     ai_price_output_per_million: Decimal = Decimal("7.50")
     health_check_timeout_seconds: float = 2.0
+
+    # Gmail import (FEAT-004, ADR-0021). Without the Google client and the key it is "not
+    # configured": the app and workers start, and connecting answers 503. Empty means unset.
+    google_client_id: str | None = None
+    # Secrets stay out of the settings' repr, names included.
+    google_client_secret: SecretStr | None = Field(None, repr=False)
+    # The portal's landing page, registered on the Google OAuth client, e.g.
+    # http://localhost:3100/admin/mailboxes/return
+    google_redirect_uri: str | None = None
+    # Encrypts the stored Gmail tokens: base64 of 32 random bytes (`openssl rand -base64 32`).
+    mailbox_key: SecretStr | None = Field(None, repr=False)
+    # The key before the last change: older tokens still open and are encrypted again.
+    mailbox_key_previous: SecretStr | None = Field(None, repr=False)
+    mailbox_check_seconds: int = Field(120, ge=30)
+    # Imports per organization and UTC day: every import is a paid read (ADR-0018).
+    mailbox_daily_limit: int = Field(500, ge=1)
+    # How far back a connector may import.
+    mailbox_since_days: int = Field(30, ge=1)
+
+    @field_validator(
+        "google_client_id",
+        "google_client_secret",
+        "google_redirect_uri",
+        "mailbox_key",
+        "mailbox_key_previous",
+        mode="before",
+    )
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # Compose passes `${GOOGLE_CLIENT_ID:-}` as an empty string when .env leaves it out.
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("mailbox_key", "mailbox_key_previous")
+    @classmethod
+    def _key_is_32_bytes(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
+        if value is not None:
+            decode_key(
+                value, KEY_INVALID if info.field_name == "mailbox_key" else PREVIOUS_KEY_INVALID
+            )
+        return value
+
+
+def mailboxes_configured(settings: Settings) -> bool:
+    """True when Gmail import can run: the Google client, its redirect URI and the key are set."""
+    return bool(
+        settings.google_client_id
+        and settings.google_client_secret
+        and settings.google_client_secret.get_secret_value()
+        and settings.google_redirect_uri
+        and settings.mailbox_key
+    )
