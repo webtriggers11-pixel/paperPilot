@@ -514,3 +514,11 @@ Tags: V2:approve item=BUG-010
 ## 2026-12-12 — BUG-001 fixed (human agreed: "yes")
 Reproduced: VERIFY_SHUFFLE=1 test_hooks.py → HOOKS: FAIL failures=3 (test projects expected shuffle=off). Cause: sh() passed the outer VERIFY_SHUFFLE to the test projects. Fix: sh() drops VERIFY_SHUFFLE unless a test sets it. Shuffled and unshuffled: HOOKS: PASS failures=0. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off.
 Tags: V1:pass attempts=1 item=BUG-001
+
+## 2026-12-12 — FEAT-005 split into FEAT-005..FEAT-009 (human: "yes")
+The spec critic found FEAT-005 too large: six subsystems, 21 ACs, seven ADRs, a dependency and migrations. The human agreed to split it. FEAT-005 keeps backups, restore and log rotation. FEAT-006 covers stuck-invoice recovery, Needs attention and worker health. FEAT-007 is the audit trail. FEAT-008 is Gmail skip reasons. FEAT-009 is S3 storage. The review findings stay in FEAT-005's review.md. The earlier `approve FEAT-005` was recorded against the empty template and authorizes nothing.
+Tags: size=M item=FEAT-005
+Tags: size=M item=FEAT-006
+Tags: size=L item=FEAT-007
+Tags: size=S item=FEAT-008
+Tags: size=L item=FEAT-009

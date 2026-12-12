@@ -24,11 +24,15 @@
 | BUG-006 | Retrying an invoice wipes what its earlier read cost | in-review | P2 | 2026-12-12 | — | loop/work/BUG-006-retry-wipes-spend/ | ADR-0019 |
 | CHORE-002 | Deploy PaperPilot to the Oracle server (paperpilot.webtriggers.online) | in-progress | P1 | 2026-12-12 | — | loop/work/CHORE-002-deploy-oracle/ | — |
 | FEAT-004 | Gmail connectors: pull invoice PDFs from several Gmail accounts per organization | in-review | P1 | 2026-12-12 | — | loop/work/FEAT-004-gmail-connectors/ | ADR-0021 |
-| FEAT-005 | Reliability: no silent data loss, full audit trail, backups, S3 storage for PDFs | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-005-reliability-audit-storage/ | — |
+| FEAT-005 | Backups, restore and log rotation (split from the reliability review) | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-005-reliability-audit-storage/ | — |
 | BUG-007 | Billed AI cost is lost on temporary failures and duplicate deliveries | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-007-billed-cost-lost-on-temporary-failure/ | — |
 | BUG-008 | Invoices stay checking/extracting with no reason after a hard time limit, crash loop or DB error | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-008-invoices-stuck-without-reason/ | ADR-0022, ADR-0023 |
 | BUG-009 | An ambiguous upload commit can delete the PDF of a saved invoice | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-009-upload-file-deleted-after-commit/ | — |
 | BUG-010 | Gmail mail outside the window or behind a failing message is never imported, silently | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-010-gmail-mail-silently-skipped/ | — |
+| FEAT-006 | Stuck-invoice recovery, admin Needs attention and worker health | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-006-self-healing-queue-health/ | — |
+| FEAT-007 | Full audit trail: data access, lockouts, before/after, IP, edit-proof, filters and export | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-007-audit-trail/ | — |
+| FEAT-008 | Reasons for skipped Gmail attachments on the Mailboxes tab | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-008-gmail-skip-reasons/ | — |
+| FEAT-009 | S3 storage for invoice PDFs, with a copy tool | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-009-s3-pdf-storage/ | — |
 
 ## Priority scale
 
