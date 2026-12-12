@@ -6,26 +6,26 @@
 ## Last session
 
 - **Date:** 2026-12-12
-- **Goal:** dashboards that fit the window, light/dark mode and design system; real Gemini extraction; open invoice JSON with required fields; admin view of any invoice; PDF zoom
-- **Result:** done for everything asked; reviews (V2) still off at the human's request
+- **Goal:** fix the weak spots in paging and search, the invoice scan panel and a failed read losing its tokens; cost per invoice and a Usage page for admins; a more striking sign-in page that works on phones
+- **Result:** done: BUG-003, BUG-004, BUG-005, FEAT-002 T8 and T9, FEAT-003 T11, T12 and T13. Reviews (V2) still off at the human's request
 
 ## Verification evidence
 
-- `VERIFY: PASS steps=9 mode=full` (95 backend, 48 frontend tests) at commit 49e2f38
-- Real Gemini (`gemini-3.6-flash`, key in `.env`) through the running app on a one-page GST sample invoice: 10 printed columns, 6 lines, 32 fields, 12/12 checked values right, about 1,200 output tokens, 4 s
-- Required fields with prompt version 2 of Northwind Trading: printed ones filled, `irn` and `batch_number` null
-- Headless Chrome at 1440x900 on the real stack: client invoice page, zoom, whole-table view, admin invoice page, required-field editor; no page overflow, no console errors
-- Migration 0003 applied to the running database
+- `VERIFY: PASS steps=9 mode=full` (100 backend, 65 frontend tests) at commit 2af65bb
+- Migrations 0004 (search column, trigram and status indexes) and 0005 (cost columns, earlier reads back-filled) applied to the running database; EXPLAIN uses the new indexes
+- `/admin/usage` on the running stack: 4 reads, US$0.0634, about 1 cent per one-page invoice
+- Headless Chrome: Usage page at 1440x900 and 390x844; sign-in at 360, 390, 768, 1280x680 and 1440x900, light and dark, frame by frame and with reduced motion; no overflow, no console errors. Sign-in button contrast 10.0:1 light, 8.9:1 dark
 
 ## Unverified assumptions
 
-- Accuracy at thinking `low` on scans, photos, multi-page and real supplier invoices (only one generated invoice tested)
+- AI prices (US$1.50 / $7.50 per million tokens) come from secondary sources that disagree; Google's own price list not read (ADR-0018)
+- Accuracy at thinking `low` on scans, photos, multi-page and real supplier invoices
 - V2 has not run for any item; V3 is blocked by BUG-001
 - The CI workflow has never run on GitHub
 
 ## Decisions made this session
 
-ADR-0014, ADR-0015, ADR-0016 (open JSON built from a plain-text answer; thinking low; required fields per prompt version)
+ADR-0017 (cursor paging, counts capped at 10,000, trigram search), ADR-0018 (each read priced from configured prices, kept on the invoice). Lesson L-004 (commit only after verify's own exit status is 0).
 
 ## Blockers
 
@@ -35,4 +35,4 @@ ADR-0014, ADR-0015, ADR-0016 (open JSON built from a plain-text answer; thinking
 
 ## Next safe action
 
-Collect 10 to 50 real invoices with known answers and measure accuracy at thinking `low` against `high`; then finish FEAT-002 T4 (crash and outage test, STACK.md). When the human sends the final JSON format, map it from the stored result in code (ADR-0016).
+Check the AI prices against Google's price list and set `AI_PRICE_*` in `.env` if they differ. Then collect 10 to 50 real invoices with known answers and measure accuracy at thinking `low` against `high`; finish FEAT-002 T4. When the human sends the final JSON format, map it from the stored result in code (ADR-0016).
