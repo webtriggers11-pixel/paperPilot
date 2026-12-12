@@ -131,6 +131,46 @@ Check that it is healthy: http://localhost:8100/api/v1/health/ready should answe
    the sender and subject, and it is read like an upload.
 4. On the Mailboxes tab, "last checked" and the imported count go up.
 
+## Example: organization "Test A" with three inboxes
+
+Say Test A receives invoices at `billing@testa.com`, `accounts@testa.com` and
+`purchase@testa.com`.
+
+1. **Once for all of PaperPilot:** steps 0 to 8 above. Nothing in `.env` changes per inbox
+   or per organization.
+2. **External app only:** in Google Auth Platform → Audience → Test users, add all three
+   addresses. Internal app: all three must be in your Workspace, and nothing needs adding.
+3. Admin portal → **Organizations** → **Test A** → **Mailboxes**.
+4. **Connect Gmail** → in Google's window choose **Use another account** → sign in as
+   `billing@testa.com` → allow "Read your email". You are back on the tab with one row.
+5. **Connect Gmail** again → `accounts@testa.com`. Now there are two rows.
+6. **Connect Gmail** again → `purchase@testa.com`. Now there are three rows.
+7. Set each row on its own with **Options**. For example:
+
+   | Inbox | Import mail from | Filter |
+   |---|---|---|
+   | billing@testa.com | 1 Dec | none |
+   | accounts@testa.com | today | `from:supplier.com` |
+   | purchase@testa.com | 1 Dec | `subject:invoice` |
+
+8. Send a test PDF to each address. Within about 2 minutes each row's "last checked" and
+   "imported" change, and the invoices appear in Test A's invoice list with the **Email** mark.
+
+Each row is separate:
+
+- **Pause** stops one inbox only.
+- **Disconnect** removes one inbox only.
+- An inbox that needs Google sign-in again stops alone, while the others keep importing.
+
+Shared by the three inboxes:
+
+- Test A's invoice list.
+- The daily limit of 500 PDFs a day for the whole organization.
+- Duplicates: the same PDF sent to two of the inboxes is imported once.
+
+Another organization connects its own inboxes on its own Mailboxes tab. One Gmail address can
+belong to only one organization at a time.
+
 ## If something goes wrong
 
 | What you see | What to do |
