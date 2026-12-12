@@ -60,7 +60,7 @@ Paths are relative to the repo root; `apps/backend/` is shortened to `be/` and
   - covers: AC3 (index, normalization), AC4 (key validation), AC5 (encryption, rotation), AC15
     (fake Google)
 
-- [ ] T2: Admin API and OAuth.
+- [x] T2: Admin API and OAuth.
   - `mailboxes/router.py`:
     - list with `configured`;
     - connect (503 when not configured, 409 for a suspended organization, Redis state SET NX EX

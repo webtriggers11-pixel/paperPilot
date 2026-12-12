@@ -74,7 +74,8 @@ Managing
   - connected by, connected at, last checked, last imported;
   - imported, skipped and failure counts, and the last error.
 
-  Client users get 403 on every mailbox route. An unknown ID gets 404. A connector reached
+  Client users are refused on every mailbox route: 401 from a browser (the client cookie is scoped to
+  `/api/v1/client`), 403 when a client cookie is sent anyway. An unknown ID gets 404. A connector reached
   through `/admin/mailboxes/{id}` is the only way to change it; the tests cover changing
   another organization's connector by ID.
 - [ ] AC7: `PATCH /api/v1/admin/mailboxes/{id}` takes `since`, `filter` and `status`. `since` is

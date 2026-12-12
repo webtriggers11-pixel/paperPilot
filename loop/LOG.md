@@ -347,3 +347,7 @@ Tags: item=FEAT-004 task=T4 V1:pass attempts=1
 ## 2026-12-12 — FEAT-004 T1 done (implementer, worktree): foundation
 Merged 7fad027: settings (mail fields; key errors carry fixed text only — pydantic's ValidationError kept the raw key, so decode_key raises a non-ValueError), migration 0006 (hand-written, additive), Mailbox/SeenMessage, invoice mailbox/email/sha256 columns, TokenBox (AES-256-GCM, AAD mailbox id, key_version, previous key), Google client over requests with fixed-text errors, shared invoices/intake.py (upload unchanged, old tests unmodified), FakeGoogle. requests/cryptography direct deps, pins and hashes unchanged. 208 backend tests (82 new). Main full verify after merging T1+T4: exit=0, VERIFY: PASS steps=9. Disk now 10 GB free.
 Tags: item=FEAT-004 task=T1 V1:pass attempts=1
+
+## 2026-12-12 — FEAT-004 T2 done (implementer, worktree): mailbox admin API and Google sign-in
+Merged cf59570: list/connect/callback (POST from the landing page, fixed codes)/PATCH/disconnect, AdminNotClient, invoice source/sender/subject, 60 new tests incl. sentinel token absent from responses, audit and logs. Implementer full verify PASS; main quick backend PASS after merge. Surprises: client cookie is path-scoped to /api/v1/client, so browsers get 401 (403 only when a client cookie is forced): AC6 reworded to "refused: 401 from a browser, 403 otherwise". New connector ID taken before insert (token check constraint). Failed profile read revokes the grant.
+Tags: item=FEAT-004 task=T2 V1:pass attempts=1
