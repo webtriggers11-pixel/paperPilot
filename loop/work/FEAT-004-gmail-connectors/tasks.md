@@ -210,7 +210,7 @@ Paths are relative to the repo root; `apps/backend/` is shortened to `be/` and
   - parallel: yes
   - covers: AC13, AC14
 
-- [ ] T5: Integration, docs and live checks (the orchestrator, after merging wave 2).
+- [x] T5: Integration, docs and live checks (the orchestrator, after merging wave 2).
   - `api-contract.md`: a Mailboxes section and the invoice fields.
   - `STACK.md`:
     - the `mail-scheduler` and `worker-mail` services;

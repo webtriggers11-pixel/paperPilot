@@ -72,3 +72,72 @@ Errors to expect: 401 not signed in or wrong sign-in, 404 unknown or not yours, 
 
 - `GET /api/v1/admin/admins` → `Page<User>`; `POST /api/v1/admin/admins` `{email, full_name, password}` → 201 `User` (409 email taken, 422 password under 12)
 - `PATCH /api/v1/admin/admins/{id}` `{is_active}` → `User`; 409 when disabling yourself or the last active admin; 404 for anyone who is not an admin
+
+
+## Gmail connectors (FEAT-004, ADR-0021)
+
+All routes are admin only. A client session is refused: browsers get 401, because the client
+cookie is scoped to `/api/v1/client`, and 403 when a client cookie is sent anyway. Google sends
+the browser to the portal page `/admin/mailboxes/return?state&code`, and that page POSTs the
+callback.
+
+```ts
+type MailboxStatus = 'active' | 'paused' | 'needs_reconnect' | 'disconnected'
+type Mailbox = {
+  id: string
+  email: string
+  status: MailboxStatus
+  since: string                 // ISO 8601 UTC datetime; first day imported
+  filter: string | null
+  connected_by: string          // full name of the admin
+  connected_at: string
+  last_checked_at: string | null
+  last_imported_at: string | null
+  imported_count: number
+  skipped_count: number
+  failed_checks: number         // consecutive failed checks; 0 after a good one
+  last_error: string | null     // fixed PaperPilot text, never Google's
+}
+type Mailboxes = { configured: boolean; items: Mailbox[] }   // not paged: a handful per organization
+type MailboxChange = { since?: string /* "YYYY-MM-DD" */; filter?: string | null; status?: 'active' | 'paused' }
+
+// Invoice additions
+type InvoiceSummary = { ...existing; source: 'upload' | 'email' }
+type Invoice = InvoiceSummary & { ...existing; email_sender: string | null; email_subject: string | null }
+// AdminInvoice / AdminInvoiceDetail inherit both. For email invoices, uploaded_by is the connecting admin.
+```
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `GET /admin/organizations/{id}/mailboxes` | | 200 `Mailboxes`: not disconnected first, then newest `connected_at` | 401, 403 client, 404 organization |
+| `POST /admin/organizations/{id}/mailboxes/connect` | none | 200 `{url: string}` | 401, 403, 404, 409 suspended, 503 "Email import is not configured." |
+| `POST /admin/mailboxes/callback` | `{state: string, code?: string, error?: string}` (each ≤ 2048 chars) | 200 `{redirect: string}` (codes above) | 401 no session, 403 client, 422 malformed body; every other error is a `redirect` with a code |
+| `PATCH /admin/mailboxes/{id}` | `MailboxChange` | 200 `Mailbox` | 401, 403, 404, 409 transition, 422 (see below) |
+| `POST /admin/mailboxes/{id}/disconnect` | none | 200 `Mailbox` (`status: 'disconnected'`) | 401, 403, 404, 409 already disconnected |
+
+The 422 on PATCH covers:
+
+- `since` in the future or more than `mailbox_since_days` back. `since` is stored as midnight UTC.
+- `filter` over 200 characters, or containing `( ) { }` or control characters. A blank filter
+  becomes null.
+- `status` other than `active` or `paused`.
+
+Frontend redirect contract:
+
+- `/admin/organizations/{id}?tab=mailboxes&mailbox=connected`
+- `...&mailbox=error&code=denied|state|scope|no_refresh|conflict|suspended|google`
+- `/admin/organizations?mailbox=error&code=state`
+
+The page shows the toast once, then removes `mailbox` and `code` from the URL.
+
+Suggested plain words for the codes, which T4 may refine:
+
+| Code | Message |
+|---|---|
+| `denied` | Google sign-in was cancelled. |
+| `state` | The sign-in link expired or was already used. Try again. |
+| `scope` | Gmail access was not granted. Tick "Read your email" and try again. |
+| `no_refresh` | Google did not give lasting access. Remove PaperPilot at myaccount.google.com/permissions and try again. |
+| `conflict` | This Gmail address already feeds another organization. |
+| `suspended` | This organization is suspended. |
+| `google` | Google did not answer. Try again in a minute. |

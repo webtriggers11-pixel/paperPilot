@@ -26,6 +26,7 @@
 | New migration | change the models, then in `apps/backend`: `.venv/bin/alembic revision --autogenerate --rev-id <next number> -m "<what>"` with `PAPERPILOT_*` set, and read the result |
 | More workers  | `docker compose up -d --scale worker-extraction=3` (or `worker-intake`) |
 | Apply a new Gemini key | `docker compose up -d worker-extraction` |
+| More mail checks | `docker compose up -d --scale worker-mail=2` (keep one `mail-scheduler`) |
 | Failed jobs   | queue `invoice.dead` in the RabbitMQ console |
 | Stop          | `docker compose down` (add `-v` only to erase all data) |
 | Dev server (frontend, live reload) | `npm --prefix apps/frontend run dev` (uses the API on port 8100) |
@@ -47,12 +48,37 @@
 | RabbitMQ console | http://localhost:15674 (user `paperpilot`, password in `.env`) |
 | PostgreSQL / Redis / RabbitMQ | 5436 / 6381 / 5674 |
 
+## Gmail connectors (FEAT-004, ADR-0021)
+
+Off until all four values are set in `.env`. Until then the Mailboxes tab says "Email import is not
+configured."
+
+1. Google Cloud console: create (or pick) a project and enable the **Gmail API**.
+2. Google Auth Platform → Branding/Audience: user type **Internal** if every mailbox is in your
+   Google Workspace (no Google review needed). Otherwise choose **External**. In Testing it allows up
+   to 100 test users, whom you add by address, and Google ends each connection after 7 days
+   ("needs sign-in again"). Publishing an External app with `gmail.readonly` needs Google's
+   verification and a yearly security assessment.
+3. Data access: add the scopes `openid`, `email` and `.../auth/gmail.readonly`.
+4. Clients → Create client → **Web application**. Authorized redirect URI: exactly
+   `http://localhost:3100/admin/mailboxes/return` (the public portal address once deployed).
+5. In `.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (the same URI) and
+   `MAILBOX_KEY`. To make the key:
+   `python3 -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())"`. Keep it out of
+   git, and back it up: without it every stored Google token is unreadable.
+6. `docker compose up -d backend worker-mail mail-scheduler`.
+
+Rotating the key: move the old value to `MAILBOX_KEY_PREVIOUS`, put a new one in `MAILBOX_KEY`,
+and restart `backend` and `worker-mail`. Tokens are re-encrypted with the new key at their next
+check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
+
 ## Layout
 
 - `compose.yaml` — all services; `.env` holds the local passwords (never committed)
 - `apps/backend/app/core/` — shared by every module: config, connections, error format, request IDs
 - `apps/backend/app/modules/<name>/` — one folder per module, its `router.py` included in `app/main.py`
 - `apps/backend/app/worker.py` — the background workers; queues are in `app/core/queue.py`
+- `apps/backend/app/mail_scheduler.py` — sends a `mailboxes.check` job for each due Gmail connector (ADR-0021)
 - `apps/backend/migrations/` — database changes, applied by the `migrate` container
 - `apps/backend/tests/` — mirrors `app/`; uses the throwaway PostgreSQL and Redis from `compose.test.yaml`, which the tests start themselves
 - `apps/frontend/src/` — tests sit next to the file they test; `api/client.ts` is the only place that calls `fetch`
