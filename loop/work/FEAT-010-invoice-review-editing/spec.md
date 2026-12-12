@@ -145,6 +145,16 @@ the AI said apart from what people changed, so every change can be tracked.
   - **One row of tools:** "Add field", the zoom controls, "Open in a new tab" and "Read in N seconds · Details" sit in one row under the page. On a narrow screen the row wraps rather than overflowing. The full track opens below the row when Details is chosen. While an invoice is being read, the full track shows as before.
   - **Measurement:** at 1440x900 and 1280x680 the whole page is visible with no scrolling at 100%, the tools take one row, and nothing overflows (L-003). The page is larger than before T14.
 
+- [ ] AC26 (added 2026-12-12, the human: "Line items not scroll and pop-up open"): Choosing a line-item cell in the Line items tab works like choosing a field (AC23, AC24).
+  - **Turn, zoom, centre:** the PDF turns to the row's page, zooms to 200% and centres the cell's value.
+  - **Highlight:** the cell's value is outlined on the page while it is chosen.
+  - **Popup:** once the scroll ends, a popup opens beside it with the column name, "line N", the page and the value; Save writes the cell (`set_cell`), and Escape returns the focus to the cell.
+  - **Finding the cell, in the browser and for free:**
+    - The cell's value is searched on the row's page, among the text on the same line as the row's other values (the line found from the row's first value that is on the page). This way "12" in a quantity column matches its own row, not another "12" higher up.
+    - Without such a line, the first match on the page is used.
+    - When the row has no page, or the value is not on it, the popup opens beside the cell and the PDF does not move.
+  - **Keyboard:** Enter on a cell does the same. The rest of the table works as before (row and column menus, add row), and an Edit choice still edits in place.
+
 **Unchanged**
 - [ ] AC20: Retry of failed or stuck invoices is unchanged. A new "Read again" action on a `done` invoice (human, Q4) asks for confirmation, shows the cost, and then reads the invoice again. Its cost is added to the invoice (ADR-0019). The new read replaces `prediction`. In `moderated`, edited fields (`is_edited: true`) and user rows and columns are kept by key, and everything else comes from the new read (Q4b, agreed). The history records the re-read.
 - [ ] AC21: A page with no text layer (a scan) is read by local OCR in the worker, never by the model. Its words and boxes are stored with the invoice, so the PDF view can highlight and box-select on scans as on text PDFs. Proposed library (stack research, 2026-12-12, Confidence: Medium): **OCRmyPDF 17.x with Tesseract 5** (MPL-2.0 / Apache-2.0, CPU only, runs in the worker).

@@ -140,6 +140,39 @@ where the invoice prints "28 November 2026". The human chose to fix this inside 
 - **T10 also covers currency codes** (correction of AC22). `value_variants` and `valueVariants`
   add a needle with a leading or trailing currency code or sign removed: `GBP INR USD EUR Rs Rs. ₹
   $ € £`, case folded.
+- **Task T16** (added after T15; the human: "Line items not scroll and pop-up open"): line-item cells linked to the PDF (AC26).
+  - **`findValue.ts` `findInRow(runs, value, anchors)`:**
+    - Tries each anchor value (the row's other values, in column order) with `findBox`. The first
+      anchor found gives the row's band: its `y` to `y + h`, widened by half its height.
+    - It then looks for `value` with `findBox` among the runs whose middle lies in that band.
+    - If there is no band or no match, it falls back to `findBox(runs, value)`.
+  - **`LineItems`:**
+    - A new `onChoose?(cell: {row, column, label, line, value}, button)` prop.
+    - When it is set, a cell click or Enter calls it instead of opening the in-place editor.
+    - The cell's in-place editor stays for the rest; the popup replaces it only when the page links
+      cells.
+  - **`InvoicePage.Review`:**
+    - A cell choice sets the page (from `moderated.line_items[row].page`) and computes the box with
+      `findInRow` on that page's runs.
+    - It sets `focus` like a field and keeps `chosenCell` for the highlight. On `onFocused` it opens
+      the popup at the highlight, or at the cell button when there is no box (the T13 pattern).
+  - **`Highlights`:** an optional `extra: {box, label}` is drawn chosen, with
+    `data-field-key="cell:<row>:<column>"` so the popup can be placed at it.
+  - **`FieldEditor`:**
+    - A target `{mode: 'cell', row, column, label, line, value}` shows "<label>, line N" and the
+      page.
+    - Save sends `set_cell` with the stored row index. The errors, the 409 handling and
+      `returnFocus` are shared with field editing.
+  - **Admin:** the same, through `Review`.
+  - **Tests:**
+    - `findValue.test.ts`: `findInRow` picks the "12" on the anchor's line over an earlier "12",
+      and falls back without anchors.
+    - `LineItems.test.tsx`: with `onChoose`, a click and Enter call it with the cell; without it,
+      the cell is edited in place.
+    - `InvoicePage.test.tsx`: choosing a cell turns, zooms to 200%, then opens the popup; Save sends
+      `set_cell`; Escape returns focus to the cell; a row with no page opens at the cell.
+    - `FieldEditor.test.tsx`: cell mode's title and the `set_cell` body.
+  - **Live:** choose a quantity cell on the mock; screenshot.
 - **Task T15** (added after T14; the human, with a screenshot of the page cut off: "show PDF full and make tools in bottom in line"): the whole page, and one row of tools (AC25 as changed).
   - **`ScanTable`:**
     - `fitTo` is dropped. The fit is the whole page again: `min(width × 0.96, height / ratio)`.

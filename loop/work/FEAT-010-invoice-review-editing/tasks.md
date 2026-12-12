@@ -547,6 +547,25 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC25
 
+- [ ] T16: Choosing a line-item cell turns, zooms and opens its popup (AC26).
+  - `findValue.ts` (`findInRow`), `LineItems.tsx` (`onChoose`), `InvoicePage.tsx` (cell choice,
+    focus, popup), `Highlights.tsx` (`extra` box), `FieldEditor.tsx` (cell mode, `set_cell`).
+  - Tests:
+    - `findValue.test.ts`: the row band, and the fallback.
+    - `LineItems.test.tsx`: `onChoose` on click and on Enter; in place without it.
+    - `InvoicePage.test.tsx`: turn, 200%, popup, `set_cell`, focus back, a row with no page.
+    - `FieldEditor.test.tsx`: cell mode.
+  - Live: choose a quantity cell on the mock; screenshot; LOG it.
+  - depends: T15
+  - files:
+    - `fe/src/client/findValue.ts`, `fe/src/client/findValue.test.ts`
+    - `fe/src/client/LineItems.tsx`, `fe/src/client/LineItems.test.tsx`
+    - `fe/src/client/InvoicePage.tsx`, `fe/src/client/InvoicePage.test.tsx`
+    - `fe/src/client/Highlights.tsx`, `fe/src/client/Highlights.test.tsx`
+    - `fe/src/client/FieldEditor.tsx`, `fe/src/client/FieldEditor.test.tsx`
+  - parallel: no
+  - covers: AC26
+
 - [ ] T9: Integration, docs and live checks (the orchestrator, after merging wave 3).
   - **`api-contract.md`** (FEAT-003): the v3 result, PATCH and its ops, edits, read-again, and
     `cost_usd` on the client.
@@ -567,7 +586,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
     (AC19). Also ask for code-reviewer, security-reviewer (the edit API, input never echoed, CSRF)
     and test-auditor (size L).
   - Then run `bash scripts/verify.sh` and `bash scripts/v3.sh`.
-  - depends: T7, T8, T10, T11, T12, T13, T14, T15
+  - depends: T7, T8, T10, T11, T12, T13, T14, T15, T16
   - files:
     - `loop/work/FEAT-003-web-portals/api-contract.md`
     - `STACK.md`
