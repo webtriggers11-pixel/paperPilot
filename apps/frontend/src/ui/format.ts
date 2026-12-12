@@ -3,9 +3,16 @@ export function fileSize(bytes: number) {
   return `${(bytes / 1_000_000).toFixed(1)} MB`
 }
 
-/** "12 seconds", for how long something takes. */
+/** "12 seconds", "6 hours": how long something takes, in the largest unit that still reads naturally. */
 export function duration(seconds: number) {
-  const [value, unit] = seconds < 90 ? [Math.max(1, Math.round(seconds)), 'second'] : [Math.round(seconds / 60), 'minute']
+  const [value, unit] =
+    seconds < 90
+      ? [Math.max(1, Math.round(seconds)), 'second']
+      : seconds < 90 * 60
+        ? [Math.round(seconds / 60), 'minute']
+        : seconds < 48 * 3600
+          ? [Math.round(seconds / 3600), 'hour']
+          : [Math.round(seconds / 86_400), 'day']
   return `${value} ${unit}${value === 1 ? '' : 's'}`
 }
 

@@ -88,7 +88,7 @@ export function AdminInvoicePage() {
       </dl>
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 xl:grid-cols-2">
-        <div className="hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 xl:h-[calc(100dvh-14rem)] xl:min-h-[34rem]">
+        <div className="hero flex flex-col p-5 sm:p-7 xl:sticky xl:top-0 xl:h-[calc(100dvh-16rem)] xl:min-h-[28rem]">
           <ScanTable invoice={invoice} paper={paper} revealing={false} base={BASE} />
         </div>
         <div className="min-w-0 border border-line bg-white px-4 py-6 sm:px-7">

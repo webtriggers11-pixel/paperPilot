@@ -61,7 +61,8 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props)
   )
   return (
     <div className="isolate flex min-h-0 flex-1 flex-col gap-5">
-      <div ref={space} className="relative min-h-[17rem] flex-1 sm:min-h-[24rem]">
+      {/* On wide screens the panel has a fixed height: the preview gives up room, never the controls or the track. */}
+      <div ref={space} className="relative min-h-[17rem] flex-1 sm:min-h-[24rem] xl:min-h-40">
         <div
           ref={zoom.scroller}
           className={`absolute inset-0 ${zoom.level > 1 ? 'cursor-grab overflow-auto overscroll-contain active:cursor-grabbing' : 'overflow-hidden'}`}
@@ -105,7 +106,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props)
         </div>
       </div>
 
-      <div className="relative flex min-h-11 flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      <div className="relative flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1">
           {pages > 1 && isFinished(status) && (
             <div className="flex items-center gap-1">
               <PageButton label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)}>
@@ -141,13 +142,16 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props)
             href={fileUrl(path)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 px-2 font-bold underline-offset-4 hover:underline"
+            aria-label="Open the PDF in a new tab"
+            title="Open the PDF in a new tab"
+            className="grid size-11 place-items-center transition-colors hover:text-teal-ink"
           >
-            Open the PDF
-            <ExternalLink aria-hidden className="size-4" />
+            <ExternalLink aria-hidden className="size-5" />
           </a>
       </div>
-      <StageTrack invoice={invoice} />
+      <div className="shrink-0">
+        <StageTrack invoice={invoice} />
+      </div>
     </div>
   )
 }

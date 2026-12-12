@@ -211,3 +211,11 @@ Tags: item=FEAT-003 task=T10 V1:pass attempts=4
 ## 2026-12-12 — Session end
 Done: BUG-002; FEAT-002 T5, T6, T7; FEAT-003 T8 to T10; real Gemini working with gemini-3.6-flash. Live check of required fields with prompt version 2 of the demo organization (saved for that check). HANDOFF updated.
 Tags: event=session-end
+
+## 2026-12-12 — Triage: review of paging, search and the invoice page; cost for admins
+From the human's review request and a screenshot of a failed invoice on the admin page. Opened BUG-003 (Activity picker stops at 100 organizations), BUG-004 (scan panel overlaps and spills out; "345 minutes"), BUG-005 (failed read loses model and tokens). Added FEAT-002 T8 (cursor paging, capped totals, status indexes, invoice search) and T9 (cost per read, usage endpoint); FEAT-003 T11 (search UI) and T12 (cost column and Usage page). The human asked for all of it to be done without asking.
+Tags: event=triage item=BUG-003,BUG-004,BUG-005,FEAT-002,FEAT-003
+
+## 2026-12-12 — BUG-004 fixed: scan panel no longer overlaps or spills out
+Reproduced as `format.test.ts` (345 minutes read "345 minutes"; red, then green). The controls row and the progress track no longer shrink, the preview gives up room instead, "Open the PDF" is an icon button, and the admin panel is shorter. Measured in headless Chrome at 1344x756 (the human's window) and 1280x680: controls end above the track, the last label sits inside the panel, no page overflow. Lesson L-003 added.
+Tags: item=BUG-004 V1:pass attempts=2

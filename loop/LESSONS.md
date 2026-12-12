@@ -41,3 +41,10 @@ Entry format (`check_loop.py` validates it):
 - **Rule:** use a role (`bg-white`, `text-ink`, `text-slate`, `bg-accent`...) — a fixed hex like `text-[#fff]` or `bg-navy` as a fill breaks dark mode; fixed colours only for documents and pictures
 - **Source:** FEAT-003 T9, white text on a light badge and button in dark mode (2026-12-12)
 - **Hits:** 1 (2026-12-12)
+
+## L-003 — Check fixed-height panels at a short window
+- **Status:** active
+- **Trigger:** a panel with a fixed or `dvh` height whose children are flex items
+- **Rule:** give rows that must stay whole `shrink-0` (a `min-h-*` class replaces the automatic minimum, so a wrapped row gets squeezed onto what follows) and let one area give up room; screenshot at about 1280x680 as well as 1440x900
+- **Source:** BUG-004, the zoom row wrapped onto the progress track on a 90% zoomed window (2026-12-12)
+- **Hits:** 1 (2026-12-12)
