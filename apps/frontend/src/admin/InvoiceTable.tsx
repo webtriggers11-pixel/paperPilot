@@ -4,6 +4,7 @@ import { useCursorPaged } from '../api/paged'
 import type { AdminInvoice } from '../api/types'
 import { FilterPills } from '../ui/FilterPills'
 import { isSearching, NOTHING, searchFilters } from '../ui/finding'
+import { money } from '../ui/format'
 import { ListSearch } from '../ui/ListSearch'
 import { Monogram } from '../ui/Monogram'
 import { MoreButton } from '../ui/MoreButton'
@@ -50,6 +51,7 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                 { label: 'File' },
                 ...(organizationId ? [] : [{ label: 'Organization', className: 'w-1/4 max-lg:hidden' }]),
                 { label: 'Status' },
+                { label: 'Cost', className: 'text-right max-md:hidden' },
                 { label: 'Tokens', className: 'max-xl:hidden' },
                 { label: 'Uploaded', className: 'text-right max-sm:hidden' },
               ]}
@@ -68,6 +70,7 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                     )}
                     <span className="block text-sm text-slate xl:hidden">
                       {!organizationId && <span className="block lg:hidden">{invoice.organization.name}</span>}
+                      {invoice.cost_usd !== null && <span className="block md:hidden">Cost: {money(invoice.cost_usd)}</span>}
                       {tokens(invoice) && <span className="block">Tokens: {tokens(invoice)}</span>}
                       <Time at={invoice.created_at} className="sm:hidden" />
                     </span>
@@ -85,6 +88,9 @@ export function InvoiceTable({ organizationId = '' }: { organizationId?: string 
                   )}
                   <Cell>
                     <Status status={invoice.status} />
+                  </Cell>
+                  <Cell className="text-right whitespace-nowrap tabular-nums max-md:hidden">
+                    {invoice.cost_usd === null ? <span className="text-slate">None</span> : money(invoice.cost_usd)}
                   </Cell>
                   <Cell className="whitespace-nowrap text-slate max-xl:hidden">{tokens(invoice) ?? 'None yet'}</Cell>
                   <Cell className="text-right whitespace-nowrap text-slate max-sm:hidden">

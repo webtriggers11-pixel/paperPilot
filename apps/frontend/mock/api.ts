@@ -12,12 +12,15 @@ import type {
   AdminInvoice,
   AdminInvoiceDetail,
   AuditEvent,
+  Cost,
   Extraction,
   Invoice,
   InvoiceStatus,
   InvoiceSummary,
   Organization,
   Prompt,
+  Usage,
+  UsageFigures,
   User,
 } from '../src/api/types.ts'
 import { samplePdf } from './pdf.ts'
@@ -114,6 +117,57 @@ const prompts = new Map<string, Prompt[]>(
 )
 
 const stored: Stored[] = []
+
+// Like the API: US dollars at the prices in force, worked out when the answer arrived.
+const PRICES = { model: 'gemini-3.6-flash', input_per_million: 1.5, output_per_million: 7.5 }
+const dollars = ([input, output]: [number, number]) => (input * PRICES.input_per_million + output * PRICES.output_per_million) / 1e6
+function costOf(tokens: [number, number] | null): Cost {
+  return {
+    input_tokens: tokens?.[0] ?? null,
+    output_tokens: tokens?.[1] ?? null,
+    cost_usd: tokens && dollars(tokens),
+    price_input_per_million: tokens && PRICES.input_per_million,
+    price_output_per_million: tokens && PRICES.output_per_million,
+  }
+}
+
+function usageOf(entries: Stored[], days: number): Usage {
+  const since = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10)
+  const read = entries.filter((entry) => entry.tokens && entry.invoice.created_at.slice(0, 10) >= since)
+  const figures = (list: Stored[]): UsageFigures => {
+    const reads = list.length
+    const pages = list.reduce((sum, { invoice }) => sum + (invoice.page_count ?? 0), 0)
+    const input_tokens = list.reduce((sum, { tokens }) => sum + tokens![0], 0)
+    const output_tokens = list.reduce((sum, { tokens }) => sum + tokens![1], 0)
+    const cost_usd = list.reduce((sum, { tokens }) => sum + dollars(tokens!), 0)
+    return {
+      reads, pages, input_tokens, output_tokens, cost_usd,
+      cost_per_read: reads ? cost_usd / reads : null, cost_per_page: pages ? cost_usd / pages : null,
+      input_tokens_per_read: reads ? input_tokens / reads : null, output_tokens_per_read: reads ? output_tokens / reads : null,
+    }
+  }
+  const byOrganization = [...new Set(read.map(({ organization }) => organization.id))].map((id) =>
+    read.filter(({ organization }) => organization.id === id),
+  )
+  const failed = read.filter(({ invoice }) => invoice.status === 'failed')
+  return {
+    since,
+    prices: PRICES,
+    totals: figures(read),
+    failed_reads: failed.length,
+    failed_cost_usd: figures(failed).cost_usd,
+    models: read.length ? [{ model: PRICES.model, reads: read.length, cost_usd: figures(read).cost_usd }] : [],
+    organizations: byOrganization
+      .map((list) => ({ id: list[0].organization.id, name: list[0].organization.name, ...figures(list) }))
+      .sort((a, b) => b.cost_usd - a.cost_usd),
+    other_organizations: null,
+    days: Array.from({ length: days }, (_, index) => {
+      const date = new Date(Date.parse(since) + index * 86_400_000).toISOString().slice(0, 10)
+      const that = read.filter(({ invoice }) => invoice.created_at.slice(0, 10) === date)
+      return { date, reads: that.length, cost_usd: figures(that).cost_usd }
+    }),
+  }
+}
 function add(org: Organization, file_name: string, status: InvoiceStatus, minutes: number, supplier = 'Harbour & Pine Logistics') {
   const number = `INV-${10482 - stored.length * 7}`
   const finished = status === 'done' || status === 'failed'
@@ -313,8 +367,7 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
     )
     return cursorPaged(
       chosen.map((entry): AdminInvoice => ({
-        ...summary(entry), organization: { id: entry.organization.id, name: entry.organization.name },
-        input_tokens: entry.tokens?.[0] ?? null, output_tokens: entry.tokens?.[1] ?? null,
+        ...summary(entry), organization: { id: entry.organization.id, name: entry.organization.name }, ...costOf(entry.tokens),
       })),
     )
   }
@@ -324,11 +377,11 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
     if (path.endsWith('/file')) return entry.pdf
     const detail: AdminInvoiceDetail = {
       ...entry.invoice, organization: { id: entry.organization.id, name: entry.organization.name },
-      uploaded_by: users.get(entry.organization.id)?.[0]?.full_name ?? 'Demo User',
-      input_tokens: entry.tokens?.[0] ?? null, output_tokens: entry.tokens?.[1] ?? null,
+      uploaded_by: users.get(entry.organization.id)?.[0]?.full_name ?? 'Demo User', ...costOf(entry.tokens),
     }
     return detail
   }
+  if (call === 'GET /admin/usage') return usageOf(stored, Number(url.searchParams.get('days') ?? 30))
   if (call === 'GET /admin/audit-events') {
     const name = organizations.find(({ id }) => id === url.searchParams.get('organization_id'))?.name
     return cursorPaged(audit.filter((event) => !name || event.organization === name))

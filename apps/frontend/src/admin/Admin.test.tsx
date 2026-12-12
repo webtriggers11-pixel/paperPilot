@@ -56,6 +56,9 @@ test('counts everything and lists invoices of all organizations with their token
         organization: { id: 'o-1', name: 'Meridian Foods' },
         input_tokens: 2140,
         output_tokens: 688,
+        cost_usd: 0.00837,
+        price_input_per_million: 1.5,
+        price_output_per_million: 7.5,
       }),
     }),
   )
@@ -65,6 +68,7 @@ test('counts everything and lists invoices of all organizations with their token
   const table = within(await screen.findByRole('table', { name: 'Invoices' }))
   expect(table.getByText('The PDF has a password.')).toBeInTheDocument()
   expect(table.getByRole('cell', { name: '2,140 in, 688 out' })).toBeInTheDocument()
+  expect(table.getByRole('cell', { name: '$0.0084' })).toBeInTheDocument()
   expect(table.getByRole('link', { name: 'Meridian Foods' })).toHaveAttribute('href', '/admin/organizations/o-1')
 
   fireEvent.click(screen.getByRole('radio', { name: 'Not read' }))
@@ -303,4 +307,39 @@ test('shows the audit log as plain text and filters it by organization', async (
   fireEvent.click(screen.getByRole('button', { name: 'Show all organizations' }))
   await waitFor(() => expect(app.address()).toBe('/admin/activity'))
   expect(screen.getByRole('combobox', { name: 'Organization' })).toHaveValue('')
+})
+
+test('adds up what reading cost, per invoice, per page and by organization', async () => {
+  const figures = (reads: number, pages: number, cost: number) => ({
+    reads, pages, input_tokens: reads * 900, output_tokens: reads * 1200, cost_usd: cost,
+    cost_per_read: cost / reads, cost_per_page: cost / pages, input_tokens_per_read: 900, output_tokens_per_read: 1200,
+  })
+  const api = stubApi(
+    adminApi({
+      'GET /admin/usage': {
+        since: '2026-11-13',
+        prices: { model: 'gemini-3.6-flash', input_per_million: 1.5, output_per_million: 7.5 },
+        totals: figures(4, 8, 0.05),
+        failed_reads: 1,
+        failed_cost_usd: 0.0104,
+        models: [{ model: 'gemini-3.6-flash', reads: 4, cost_usd: 0.05 }],
+        organizations: [{ id: 'o-1', name: 'Meridian Foods', ...figures(4, 8, 0.05) }],
+        other_organizations: null,
+        days: days.map(({ date }, index) => ({ date, reads: index === days.length - 1 ? 4 : 0, cost_usd: index === days.length - 1 ? 0.05 : 0 })),
+      },
+    }),
+  )
+  openApp('/admin/usage')
+
+  const totals = within(await screen.findByRole('region', { name: 'Totals' }))
+  expect(totals.getByText('$0.05')).toBeInTheDocument()
+  expect(totals.getByText('$0.0125')).toBeInTheDocument()
+  expect(totals.getByText('$0.0063')).toBeInTheDocument()
+  expect(totals.getByText(/1 that found nothing still cost \$0\.0104/)).toBeInTheDocument()
+  expect(screen.getByText(/\$1\.50 per\s+million input tokens/)).toBeInTheDocument()
+  const table = within(screen.getByRole('table', { name: 'Usage by organization' }))
+  expect(table.getByRole('link', { name: 'Meridian Foods' })).toHaveAttribute('href', '/admin/organizations/o-1?tab=invoices')
+
+  fireEvent.click(screen.getByRole('radio', { name: '7 days' }))
+  await waitFor(() => expect(api.to('GET', '/admin/usage').at(-1)?.search.get('days')).toBe('7'))
 })

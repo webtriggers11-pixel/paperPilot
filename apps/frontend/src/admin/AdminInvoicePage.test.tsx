@@ -18,6 +18,9 @@ const detail: AdminInvoiceDetail = {
   uploaded_by: 'Priya Raman',
   input_tokens: 944,
   output_tokens: 1199,
+  cost_usd: 0.0104085,
+  price_input_per_million: 1.5,
+  price_output_per_million: 7.5,
   result: {
     fields: [{ key: 'invoice_number', label: 'Invoice no.', value: 'KS/0912', confidence: 99, reason: '' }],
     line_item_columns: [

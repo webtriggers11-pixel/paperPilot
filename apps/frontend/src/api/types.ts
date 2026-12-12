@@ -77,17 +77,40 @@ export type Invoice = InvoiceSummary & {
   prompt_version: number | null
   model: string | null
 }
-export type AdminInvoice = InvoiceSummary & {
-  organization: { id: string; name: string }
+/** What the AI service billed for one invoice, in US dollars, at the prices of that day. */
+export type Cost = {
   input_tokens: number | null
   output_tokens: number | null
+  cost_usd: number | null
+  price_input_per_million: number | null
+  price_output_per_million: number | null
 }
+export type AdminInvoice = InvoiceSummary & Cost & { organization: { id: string; name: string } }
 /** Any organization's invoice, opened by an admin. */
-export type AdminInvoiceDetail = Invoice & {
-  organization: { id: string; name: string }
-  uploaded_by: string
-  input_tokens: number | null
-  output_tokens: number | null
+export type AdminInvoiceDetail = Invoice & Cost & { organization: { id: string; name: string }; uploaded_by: string }
+
+/** Reads the AI service answered (and billed), useful or not. */
+export type UsageFigures = {
+  reads: number
+  pages: number
+  input_tokens: number
+  output_tokens: number
+  cost_usd: number
+  cost_per_read: number | null
+  cost_per_page: number | null
+  input_tokens_per_read: number | null
+  output_tokens_per_read: number | null
+}
+export type Usage = {
+  since: string
+  prices: { model: string; input_per_million: number; output_per_million: number }
+  totals: UsageFigures
+  failed_reads: number
+  failed_cost_usd: number
+  models: { model: string; reads: number; cost_usd: number }[]
+  organizations: (UsageFigures & { id: string; name: string })[]
+  other_organizations: UsageFigures | null
+  days: { date: string; reads: number; cost_usd: number }[]
 }
 
 /** Finished invoices by the UTC day of their upload. */

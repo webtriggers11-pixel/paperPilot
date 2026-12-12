@@ -53,7 +53,8 @@ type AdminInvoice = InvoiceSummary & { organization: { id: string; name: string 
 | `GET /admin/organizations/{id}/prompts` | | 200 Page\<Prompt>, newest first |
 | `POST /admin/organizations/{id}/prompts` | `{body}` (1 to 20000 characters) | 201 Prompt |
 | `GET /admin/audit-events` | `?organization_id=&before=` | 200 CursorPage\<AuditEvent>, newest first |
-| `GET /admin/invoices` | `?organization_id=&status=&search=&uploaded_after=&uploaded_before=&before=` | 200 CursorPage\<AdminInvoice> |
+| `GET /admin/invoices` | `?organization_id=&status=&search=&uploaded_after=&uploaded_before=&before=` | 200 CursorPage\<AdminInvoice>; AdminInvoice and the admin invoice also carry `cost_usd`, `price_input_per_million`, `price_output_per_million` (null until read) |
+| `GET /admin/usage` | `?days=30` (1–366) | 200 Usage: `since`, `prices {model, input_per_million, output_per_million}` (US$), `totals`, `failed_reads`, `failed_cost_usd`, `models`, `organizations` (top 50 by cost) and `other_organizations`, `days [{date, reads, cost_usd}]`. Figures: reads, pages, input/output tokens, cost_usd, cost_per_read, cost_per_page, tokens per read |
 | `GET /admin/summary` | | 200 `{organizations, users, invoices, done, failed, in_progress}` (numbers) and `days` |
 | `POST /client/invoices` | multipart, field `file` | 202 Invoice |
 | `GET /client/invoices` | `?status=&search=&uploaded_after=&uploaded_before=&before=` | 200 CursorPage\<InvoiceSummary>, newest first |

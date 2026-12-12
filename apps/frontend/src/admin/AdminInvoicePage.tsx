@@ -10,6 +10,7 @@ import { ScanTable } from '../client/ScanTable'
 import { Monogram } from '../ui/Monogram'
 import { Status } from '../ui/Status'
 import { LoadError, LoadingRows } from '../ui/states'
+import { money } from '../ui/format'
 import { Time } from '../ui/Time'
 import { useTitle } from '../ui/useTitle'
 
@@ -50,7 +51,7 @@ export function AdminInvoicePage() {
     )
   }
 
-  const { organization, input_tokens, output_tokens } = invoice
+  const { organization, input_tokens, output_tokens, cost_usd, price_input_per_million, price_output_per_million } = invoice
   const finished = isFinished(invoice.status)
   const facts: [string, React.ReactNode][] = [
     ['Organization', (
@@ -69,6 +70,17 @@ export function AdminInvoicePage() {
         ? finished ? 'None' : 'None yet'
         : `${(input_tokens ?? 0).toLocaleString('en-GB')} in, ${(output_tokens ?? 0).toLocaleString('en-GB')} out`,
     ],
+    [
+      'Cost',
+      cost_usd === null ? (
+        finished ? 'None' : 'None yet'
+      ) : (
+        <span key="c" title={`At $${price_input_per_million} in and $${price_output_per_million} out per million tokens`}>
+          {money(cost_usd)}
+          {invoice.page_count ? <span className="text-slate"> ({money(cost_usd / invoice.page_count)} a page)</span> : null}
+        </span>
+      ),
+    ],
   ]
   return (
     <>
@@ -79,7 +91,7 @@ export function AdminInvoicePage() {
         </h1>
         <Status status={invoice.status} />
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-4 sm:grid-cols-3 xl:grid-cols-6">
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-4 sm:grid-cols-4 xl:grid-cols-7">
         {facts.map(([term, detail]) => (
           <div key={term} className="min-w-0">
             <dt className="text-sm text-slate">{term}</dt>

@@ -3,6 +3,19 @@ export function fileSize(bytes: number) {
   return `${(bytes / 1_000_000).toFixed(1)} MB`
 }
 
+const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fractions = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 })
+
+/** US dollars. A read costs about a cent, so amounts under a dollar keep four decimals: "$0.0104". */
+export function money(usd: number) {
+  return (Math.abs(usd) < 1 ? fractions : cents).format(usd)
+}
+
+/** "12,480" */
+export function count(value: number) {
+  return Math.round(value).toLocaleString('en-GB')
+}
+
 /** "12 seconds", "6 hours": how long something takes, in the largest unit that still reads naturally. */
 export function duration(seconds: number) {
   const [value, unit] =

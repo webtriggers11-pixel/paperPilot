@@ -255,3 +255,11 @@ Tags: item=FEAT-002 task=T9 V1:pass attempts=4 decision=ADR-0018
 ## 2026-12-12 — FEAT-002 T9 follow-up: commit f4b12ee went in with verify failing
 The loop check refused ADR-0018 (a quick check without a source URL); the commit command piped verify into grep, so it committed anyway. Sources added; full verify passes (100 backend, 58 frontend). Lesson L-004.
 Tags: item=FEAT-002 task=T9 V1:pass attempts=5 lesson=L-004
+
+## 2026-12-12 — Triage: sign-in page redesign added as FEAT-003 T13
+From the human's screenshot of /login: looks plain, the button contrast is weak in both modes, and it must work on phones; asked for a more creative entrance, e.g. the plane coming in from the right once.
+Tags: event=triage item=FEAT-003 task=T13
+
+## 2026-12-12 — FEAT-003 T12 done: cost for admins and a Usage page
+Admin invoice lists have a Cost column (in the first cell on phones); the admin invoice page shows the cost, the cost per page and the prices it was read at. New Usage page (nav, `/admin/usage?days=7|30|90`): total spent, per invoice, per page, tokens, failed reads' cost, cost per day chart (pointer and arrow keys, table for screen readers), by organization. Checked in headless Chrome at 1440x900 and 390x844: no overflow, no console errors; real figures US$0.0634 for 4 reads.
+Tags: item=FEAT-003 task=T12 V1:pass attempts=3
