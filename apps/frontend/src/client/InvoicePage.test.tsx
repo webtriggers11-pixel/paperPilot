@@ -1,11 +1,38 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { animate } from 'motion/react'
+import { useEffect } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Invoice, InvoiceResult, ModeratedField, PredictedField, ResultMetadata } from '../api/types'
-import { type Api, clientUser, invoice as queued, openApp, problem, stubApi } from '../test/app'
+import type {
+  CursorPage,
+  Invoice,
+  InvoiceEdit,
+  InvoiceResult,
+  ModeratedField,
+  PredictedField,
+  ResultEdit,
+  ResultMetadata,
+} from '../api/types'
+import { type Api, type Call, clientUser, invoice as queued, openApp, problem, stubApi } from '../test/app'
+import type { Run } from './findValue'
 
-// Drawing a PDF needs a real browser. `animate` is the flight of the values from the paper.
-vi.mock('./PdfPage', () => ({ PdfPage: ({ page }: { page: number }) => <div>Page {page} of the PDF</div> }))
+/** A fixture text layer: page 1 prints the invoice number, page 2 the total. */
+const { RUNS } = vi.hoisted(() => ({
+  RUNS: [
+    [{ str: 'Invoice no: INV-10482', x: 0.1, y: 0.1, w: 0.4, h: 0.02 }],
+    [{ str: 'Total due 1,200.00', x: 0.5, y: 0.8, w: 0.3, h: 0.02 }],
+  ],
+}))
+// Drawing a PDF needs a real browser: the stand-in reports two pages and the fixture text, as the real one does
+// once per document. `animate` is the flight of the values from the paper.
+vi.mock('./PdfPage', () => ({
+  PdfPage: ({ page, onPages, onText }: { page: number; onPages: (count: number) => void; onText: (pages: Run[][]) => void }) => {
+    useEffect(() => {
+      onPages(2)
+      onText(RUNS)
+    }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once per document, as the real one
+    return <div>Page {page} of the PDF</div>
+  },
+}))
 vi.mock('motion/react', async (original) => {
   const motion = await original<typeof import('motion/react')>()
   return { ...motion, animate: vi.fn(motion.animate) }
@@ -185,7 +212,7 @@ test('the tabs show what the invoice holds now; the JSON is the whole result, co
   }
 
   const fields = within(await screen.findByRole('tabpanel', { name: 'Fields' }))
-  expect(fields.getByText('Supplier GSTIN').parentElement).toHaveTextContent('Not on this invoiceRequired')
+  expect(fields.getByText('Supplier GSTIN').parentElement).toHaveTextContent('Supplier GSTINNot on this invoiceEditRequired')
   expect(screen.getByRole('status')).toHaveTextContent('2 values read')
   expect(screen.getByText(/Required but not on this invoice/)).toHaveTextContent('Supplier GSTIN')
   // The value a person corrected, not the AI's; a removed field is gone.
@@ -202,6 +229,8 @@ test('the tabs show what the invoice holds now; the JSON is the whole result, co
     'GST',
     'Amount (₹)',
     'Discount',
+    // The row controls.
+    'Lines',
   ])
   expect(items.getByRole('row', { name: /Pallet storage/ })).toHaveTextContent(
     'Pallet storage480245–not given4,275.00–not given',
@@ -298,4 +327,183 @@ test('an uploaded invoice shows no sender or subject', async () => {
   expect(await screen.findByText('INV-10482')).toBeInTheDocument()
   expect(screen.queryByText('Subject')).not.toBeInTheDocument()
   expect(screen.queryByText('Emailed by')).not.toBeInTheDocument()
+})
+
+// Review: the number is printed on page 1, the total on page 2, and the notes on no known page.
+const total = read('total', 'Total', '1,200.00', { page: 2 })
+const notes = read('notes', 'Notes', 'Call first', { page: null })
+const reviewed = (version = 4, number = 'INV-10482'): Invoice => ({
+  ...done,
+  cost_usd: 0.0104085,
+  result: {
+    ...result,
+    version,
+    prediction: { ...result.prediction, fields: [read('number', 'Invoice number', 'INV-1O482'), total, notes] },
+    moderated: {
+      ...result.moderated,
+      fields: [kept(read('number', 'Invoice number', number), { is_edited: true }), kept(total), kept(notes)],
+    },
+  },
+})
+const PATCH = 'PATCH /client/invoices/i-1/result'
+/** The API's answer to `set_field` and `add_field`: the result with the ops applied and the version moved on. */
+const patched = ({ body }: Call) => {
+  const { version, ops } = body as ResultEdit
+  const stored = reviewed(version).result!
+  let fields = stored.moderated.fields
+  for (const op of ops) {
+    if (op.op === 'set_field') {
+      fields = fields.map((field) =>
+        field.key === op.key ? { ...field, value: op.value, page: op.page ?? field.page, box: op.box ?? field.box, is_edited: true } : field,
+      )
+    } else if (op.op === 'add_field') {
+      fields = [...fields, { ...kept(read(op.key, op.label, op.value, { page: op.page })), box: op.box, source: 'user', is_edited: true }]
+    }
+  }
+  return { ...stored, version: version + 1, moderated: { ...stored.moderated, fields } }
+}
+const openTab = async (name: string) => {
+  fireEvent.mouseDown(await screen.findByRole('tab', { name }), { button: 0 })
+  return within(screen.getByRole('tabpanel', { name }))
+}
+
+test('AC15: a Save in the popup updates the right panel, the box and the JSON from the answer, with no new GET', async () => {
+  const { to } = open(reviewed(), { [PATCH]: patched })
+  const json = (await openTab('JSON')).getByLabelText('Extracted data as JSON')
+  expect(json).toHaveTextContent('"version": 4')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Invoice number: INV-10482' }))
+  const popup = await screen.findByRole('dialog', { name: 'Invoice number' })
+  expect(popup).toHaveTextContent('Page 1')
+  fireEvent.change(within(popup).getByRole('textbox', { name: 'Value' }), { target: { value: 'INV-10999' } })
+  fireEvent.click(within(popup).getByRole('button', { name: 'Save' }))
+
+  // The box keeps its place (saved with the value) and stays selected.
+  expect(await screen.findByRole('button', { name: 'Invoice number: INV-10999' })).toHaveAttribute('aria-current', 'true')
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  const [sent] = to('PATCH', '/client/invoices/i-1/result')
+  expect(sent.body).toEqual({
+    version: 4,
+    ops: [{ op: 'set_field', key: 'number', value: 'INV-10999', page: 1, box: expect.objectContaining({ x: expect.any(Number) }) }],
+  })
+  expect(json).toHaveTextContent('"version": 5')
+  expect(json).toHaveTextContent('"value": "INV-10999"')
+  const fields = await openTab('Fields')
+  expect(fields.getByText('INV-10999')).toBeInTheDocument()
+  expect(to('GET', '/client/invoices/i-1')).toHaveLength(1)
+})
+
+test('AC16: a field on page 2 turns the PDF to page 2 and selects its box; a field on no page leaves the PDF alone', async () => {
+  open(reviewed())
+  const fields = within(await screen.findByRole('tabpanel', { name: 'Fields' }))
+  expect(await screen.findByText('Page 1 of the PDF')).toBeInTheDocument()
+  // Boxes are found from the text of every page, so the right panel knows where each value is.
+  await waitFor(() => expect(document.getElementById('field-total')).toHaveTextContent('Page 2'))
+  expect(document.getElementById('field-notes')).toHaveTextContent('Not found on the page')
+
+  fireEvent.click(fields.getByText('Total'))
+  expect(await screen.findByText('Page 2 of the PDF')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Total: 1,200.00' })).toHaveAttribute('aria-current', 'true')
+
+  fireEvent.click(fields.getByText('Notes'))
+  await later(1)
+  expect(screen.getByText('Page 2 of the PDF')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Total: 1,200.00' })).toHaveAttribute('aria-current', 'true')
+
+  // From the keyboard too.
+  fireEvent.keyDown(document.getElementById('field-number')!, { key: 'Enter' })
+  expect(await screen.findByText('Page 1 of the PDF')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Invoice number: INV-10482' })).toHaveAttribute('aria-current', 'true')
+})
+
+test('an edit in the right panel is sent with the version shown; a 409 fetches the invoice and says it changed', async () => {
+  const { api, to } = open(reviewed(), { [PATCH]: problem(409, { detail: 'Changed by someone else. The latest version is shown.' }) })
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Invoice number' }))
+  // Someone else saved meanwhile.
+  api[INVOICE] = reviewed(6, 'INV-20000')
+  const input = screen.getByRole('textbox', { name: 'Invoice number' })
+  fireEvent.change(input, { target: { value: 'INV-1' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(await screen.findByText('Changed by someone else. The latest version is shown.')).toBeInTheDocument()
+  expect(await screen.findByText('INV-20000')).toBeInTheDocument()
+  expect(to('PATCH', '/client/invoices/i-1/result')[0].body).toEqual({ version: 4, ops: [{ op: 'set_field', key: 'number', value: 'INV-1' }] })
+  expect(to('GET', '/client/invoices/i-1')).toHaveLength(2)
+})
+
+test('"Add field" from the keyboard opens the popup with no box; saving adds the field and ends add mode', async () => {
+  const { to } = open(reviewed(), { [PATCH]: patched })
+  const add = await screen.findByRole('button', { name: 'Add field' })
+  // With a mouse it turns on drawing; a second click turns it off.
+  fireEvent.click(add, { detail: 1 })
+  expect(add).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(add, { detail: 1 })
+  expect(add).toHaveAttribute('aria-pressed', 'false')
+
+  fireEvent.click(add, { detail: 0 })
+  const popup = await screen.findByRole('dialog', { name: 'Add a field' })
+  expect(popup).toHaveTextContent('Not placed on a page')
+  fireEvent.change(within(popup).getByRole('textbox', { name: 'Value' }), { target: { value: 'PO-77' } })
+  fireEvent.change(within(popup).getByRole('textbox', { name: 'Name of the new field' }), { target: { value: 'PO number' } })
+  fireEvent.click(within(popup).getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(within(screen.getByRole('tabpanel', { name: 'Fields' })).getByText('PO-77')).toBeInTheDocument()
+  expect(to('PATCH', '/client/invoices/i-1/result')[0].body).toEqual({
+    version: 4,
+    ops: [{ op: 'add_field', key: 'po_number', label: 'PO number', value: 'PO-77', page: null, box: null }],
+  })
+  expect(add).toHaveAttribute('aria-pressed', 'false')
+})
+
+const actor = (kind: 'user' | 'admin', name: string) => ({ kind, id: `${kind}-1`, name })
+const change = (id: string, path: string, before: unknown, after: unknown, who = actor('user', 'Priya Raman')): InvoiceEdit => ({
+  id, at: at(60), version: 4, actor: who, path, before, after,
+})
+const edits = (items: InvoiceEdit[], next: string | null = null): CursorPage<InvoiceEdit> => ({ items, next, total: null, total_is_limited: false })
+
+test('AC11: the History tab says who changed what and when, and loads older changes', async () => {
+  const { to } = open(reviewed(), {
+    'GET /client/invoices/i-1/edits': ({ search }: Call) =>
+      search.get('before') === 'e-2'
+        ? edits([change('e-1', 'prediction', {}, null, actor('admin', 'Nisha Admin'))])
+        : edits([change('e-3', 'fields.number.value', 'INV-1O482', 'INV-10482'), change('e-2', 'line_items.0.values.qty', '4', '45')], 'e-2'),
+  })
+  const history = await openTab('History')
+
+  const entries = () => history.getAllByRole('listitem')
+  await waitFor(() => expect(entries()).toHaveLength(2))
+  expect(entries()[0]).toHaveTextContent('Invoice numberFrom INV-1O482 to INV-10482Priya Raman')
+  expect(entries()[1]).toHaveTextContent('Line 1, QtyFrom 4 to 45')
+  fireEvent.click(history.getByRole('button', { name: 'Load more' }))
+  await waitFor(() => expect(entries()).toHaveLength(3))
+  expect(entries()[2]).toHaveTextContent('Read againNisha Admin (admin)')
+  expect(to('GET', '/client/invoices/i-1/edits')).toHaveLength(2)
+})
+
+test('AC20: Read again asks first with the cost; cancelling sends nothing; confirming follows the new read to its end', async () => {
+  const READ_AGAIN = 'POST /client/invoices/i-1/read-again'
+  const { api, to } = open(reviewed(), { [READ_AGAIN]: problem(500) })
+  fireEvent.click(await screen.findByRole('button', { name: 'Read again' }))
+  const asking = await screen.findByRole('alertdialog', { name: 'Read this invoice again?' })
+  expect(asking).toHaveTextContent('Reading it has cost $0.0104 so far')
+  fireEvent.click(within(asking).getByRole('button', { name: 'Keep this reading' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  expect(to('POST', '/client/invoices/i-1/read-again')).toHaveLength(0)
+
+  // The old result stays on the row while it is read again.
+  const reading = { ...reviewed(), status: 'extracting', finished_at: null, extracting_at: at(70) }
+  api[READ_AGAIN] = Response.json(reading, { status: 202 })
+  api[INVOICE] = reading
+  fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Read again' }))
+  expect(await screen.findByRole('heading', { name: 'Reading your invoice' })).toBeInTheDocument()
+  expect(to('POST', '/client/invoices/i-1/read-again')).toHaveLength(1)
+  const files = to('GET', '/client/invoices/i-1/file').length
+
+  api[INVOICE] = reviewed(5)
+  await later(1)
+  expect(await screen.findByText('INV-10482')).toBeInTheDocument()
+  // The new read may have made a text copy of the PDF: it is fetched for the highlights.
+  await waitFor(() => expect(to('GET', '/client/invoices/i-1/file')).toHaveLength(files + 1))
 })
