@@ -399,3 +399,11 @@ Tags: event=session-end item=FEAT-004 lesson=L-006 lesson=L-007
 ## 2026-12-12 — FEAT-004: Gmail set-up guide for the human
 Human saw "Email import is not configured." (checked without reading values: client ID, secret and key empty; redirect has its default) and asked for one file with what is needed and the steps 0 to 10. Added important/gmail-email-import-setup.md: requirements, Internal vs External, Google Cloud steps, key, .env, restart, connect, test, troubleshooting, key rotation.
 Tags: item=FEAT-004 event=docs
+
+## 2026-12-12 — Human: PDFs will later be stored in S3
+Human: "later we will use s3 to store the PDF files", to be included in the upcoming reliability work. Today PDFs are on a Docker volume (ADR-0009, FileStorage in app/core/storage.py). To be planned with the whole-app data-loss and audit review (two review agents running): a storage interface with a local and an S3 backend; needs a new ADR superseding ADR-0009 and the human's yes on the S3 client dependency.
+Tags: event=note topic=s3-storage
+
+## 2026-12-12 — Triage: whole-app reliability and audit review → FEAT-005, BUG-007 to BUG-010
+Human asked whether the DLQ is maintained, whether data can be lost unknowingly, and whether everything is audited, for the whole app, and that PDFs move to S3 later. Two read-only review agents; findings in loop/work/FEAT-005-reliability-audit-storage/review.md. Bugs (wrong today): BUG-007 billed cost lost on temporary failure / duplicate delivery; BUG-008 invoices stuck without reason (hard time limit acks, crash-loop dead-letter, DB error while failing); BUG-009 ambiguous upload commit deletes a saved invoice's PDF; BUG-010 Gmail mail outside the window or behind a failing message silently skipped. FEAT-005 (size L): backups, reconciler + DLQ consumer, health and alerts, log rotation, audit gaps (data access, tamper-proof table, lockouts/sign-outs, IP/user agent, imports, filters/export, retention), S3 storage.
+Tags: event=triage items=FEAT-005,BUG-007,BUG-008,BUG-009,BUG-010
