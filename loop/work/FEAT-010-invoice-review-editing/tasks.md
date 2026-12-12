@@ -16,7 +16,7 @@ Per-task fields (the planner fills them; the orchestrator uses them to fan out):
 - wave 1: T1 ‖ T2
 - wave 2: T3 ‖ T4 ‖ T5 ‖ T6
 - wave 3: T7 ‖ T8
-- wave 3b: T11 (crash on a second field click), then T10 (dates in their printed forms); both added after the first approval
+- wave 3b: T11 (crash on a second field click), T12 (zoom to and centre a chosen field), then T10 (dates in their printed forms); all added after the first approval
 - wave 4: T9 (orchestrator)
 
 **At approval (orchestrator, before T1):** move `adr-0025-draft.md` and `adr-0026-draft.md` to
@@ -423,7 +423,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: yes. It shares no file with T7.
   - covers: AC20 (end to end), AC6 (`prediction` unchanged by edits, through a re-read)
 
-- [ ] T11: Clicking a second field in the right panel crashes the page (found by the human, 2026-12-12).
+- [x] T11: Clicking a second field in the right panel crashes the page (found by the human, 2026-12-12).
   - Cause: `Highlights.tsx:39`, `useEffect(() => chosen.current?.scrollIntoView?.(...))`, returns
     what `scrollIntoView` returns. In current Chrome that is a Promise. React keeps it as the
     effect's clean-up and calls it on the next selection, which throws
@@ -439,6 +439,26 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - files: `fe/src/client/Highlights.tsx`, `fe/src/client/Highlights.test.tsx`
   - parallel: no
   - covers: AC16
+
+- [ ] T12: Choosing a field zooms to it and centres its box (AC23), on digital and scanned PDFs.
+  - `ScanTable.tsx`: `useZoom().focus(box)` and the `focusBox` prop (plan, Task T12).
+  - `InvoicePage.tsx`: the field choice sets the page, the selection and `focusBox`.
+  - Tests:
+    - **`ScanTable.test.tsx`:**
+      - at the fit zoom, a focus zooms to step 2 and centres the box: scrollLeft and scrollTop are
+        computed from the scroller's sizes;
+      - a second focus on the same box runs again;
+      - with no box, only the page turns;
+      - reduced motion gives no smooth scroll.
+    - **`InvoicePage.test.tsx`:**
+      - clicking a field on page 2 turns the page, zooms and focuses its box;
+      - a "needs a check" link does the same.
+    - **A scan, through the PDF stand-in:** fixture runs as the OCR copy gives them; the box is
+      found and focused the same way.
+  - depends: T7, T11
+  - files: `fe/src/client/ScanTable.tsx`, `fe/src/client/ScanTable.test.tsx`, `fe/src/client/InvoicePage.tsx`, `fe/src/client/InvoicePage.test.tsx`
+  - parallel: no
+  - covers: AC23, AC16
 
 - [ ] T10: Dates match their printed forms (AC22), in the backend and the browser alike.
   - **`pages.py`:** add `value_variants`; `_pages_with` and the line-item vote use it.
@@ -478,7 +498,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
     (AC19). Also ask for code-reviewer, security-reviewer (the edit API, input never echoed, CSRF)
     and test-auditor (size L).
   - Then run `bash scripts/verify.sh` and `bash scripts/v3.sh`.
-  - depends: T7, T8, T10, T11
+  - depends: T7, T8, T10, T11, T12
   - files:
     - `loop/work/FEAT-003-web-portals/api-contract.md`
     - `STACK.md`

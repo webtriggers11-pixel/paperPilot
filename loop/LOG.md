@@ -658,3 +658,15 @@ Tags: item=FEAT-010
 ## 2026-12-12 — FEAT-010 crash found by the human; T11 added to the plan
 The human reported that clicking a field in the right panel shows "This page could not be shown". Reproduced on the mock at 1440 wide: the first click works, and the second click throws `TypeError: destroy is not a function` in <Highlights>. Cause: Highlights.tsx:39 has an expression-body useEffect that returns scrollIntoView's Promise (current Chrome) as the clean-up. Missed by V1 because happy-dom's scrollIntoView returns undefined. Added T11 (failing test with a Promise-returning stub, then a block-body effect) to tasks.md and plan.md together with T10. The plan awaits the human's approval again.
 Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 changed plan approved (T10, T11)
+The human typed `approve FEAT-010` (plan 6fd9aaf7a1aa), which covers AC22/T10 (dates in their printed forms) and T11 (the crash on a second field click). Status stays in-progress. Next: T11 (failing test first), then T10, then T9.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan change: focus on a chosen field (AC23, T12)
+The human asked that choosing a field finds its box and scrolls to that part of the PDF, for digital and scanned PDFs alike. At the fit zoom the page is about 180 px wide, so the existing scrollIntoView does nothing visible. Added AC23 and T12: zoom to step 2 at least and centre the box, smoothly unless reduced motion is set. Scans work through the OCR text copy (ADR-0026); no dependency. This changes plan.md, so the approval of 6fd9aaf7a1aa is void and the human must approve again before T12 (and any further apps/ edit). T11 test and fix are already written under the earlier approval; its full verify is running.
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T11 done: no crash on a second field click
+The test in Highlights.test.tsx stubs scrollIntoView to return a Promise. It failed before the fix (the second selection threw AggregateError, from React's destroy-is-not-a-function) and passes after it: a block-body effect in Highlights.tsx. Written under the approval of plan 6fd9aaf7a1aa, before T12 changed the plan. Searched src/ for other expression-body effects: Plane.tsx and PaperScene.tsx:92 return clean-up functions (fine); PaperScene.tsx:130 returns invalidate() (void today, older code outside FEAT-010, left as is). Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 182). Lesson candidate: an effect never uses an expression body; a lint rule could enforce it.
+Tags: V1:pass attempts=1 item=FEAT-010

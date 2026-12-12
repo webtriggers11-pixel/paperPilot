@@ -122,6 +122,16 @@ the AI said apart from what people changed, so every change can be tracked.
   - The browser and the backend use the same list, pinned by shared test vectors.
   - A value that isn't a date is matched exactly as before.
 
+- [ ] AC23 (added 2026-12-12, the human: "find the bounding box, then scroll to that section", digital and scanned): Choosing a field, by clicking or pressing Enter on it in the right panel, or through a "needs a check" link, does three things:
+  - turns the PDF to the field's page;
+  - zooms in to at least the second zoom step, so the value is readable;
+  - scrolls the view so the field's box is centred, then marks the box as selected.
+
+  It works the same on a scanned PDF, through the OCR text copy (AC21), and the tests show that.
+  - A field with no box still turns to its page, at the zoom it has, with no scroll.
+  - A field with no page does nothing on the PDF.
+  - Scrolling is smooth unless the user prefers reduced motion.
+
 **Unchanged**
 - [ ] AC20: Retry of failed or stuck invoices is unchanged. A new "Read again" action on a `done` invoice (human, Q4) asks for confirmation, shows the cost, and then reads the invoice again. Its cost is added to the invoice (ADR-0019). The new read replaces `prediction`. In `moderated`, edited fields (`is_edited: true`) and user rows and columns are kept by key, and everything else comes from the new read (Q4b, agreed). The history records the re-read.
 - [ ] AC21: A page with no text layer (a scan) is read by local OCR in the worker, never by the model. Its words and boxes are stored with the invoice, so the PDF view can highlight and box-select on scans as on text PDFs. Proposed library (stack research, 2026-12-12, Confidence: Medium): **OCRmyPDF 17.x with Tesseract 5** (MPL-2.0 / Apache-2.0, CPU only, runs in the worker).

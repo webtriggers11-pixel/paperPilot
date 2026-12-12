@@ -109,6 +109,19 @@ where the invoice prints "28 November 2026". The human chose to fix this inside 
   refines the matching rule of ADR-0026 within its decision ("our code finds each value"), and
   no LLM tokens are added.
 - **Task T10**, sequential, before T9.
+- **Task T12** (added with T10 and T11; the human asked for it): focus on a field (AC23).
+  - **`ScanTable`:**
+    - `useZoom` gets `focus(box)`. It zooms to step 2 if the view is below it. After layout, it
+      sets `scrollLeft` and `scrollTop` so the box's centre is the view's centre. The scroll is
+      smooth unless `prefers-reduced-motion` is set.
+    - A new prop `focusBox: {box, at} | null` triggers `focus`. `at` is a counter, so a second
+      click on the same field focuses it again.
+  - **`InvoicePage`:** on a field choice it sets the page, the selection and `focusBox` from the
+    same box the highlights use (stored, else found in the text, which is the OCR copy's text on a
+    scan).
+  - **`Highlights`:** its own scrollIntoView stays, for a box clicked on the PDF.
+  - **No new dependency.** Scans need nothing extra, because the OCR copy already gives pdf.js a
+    text layer (ADR-0026).
 - **Task T11** (added with it): a crash the human found. Clicking a second field in the right
   panel shows "This page could not be shown", because a Highlights effect returns
   `scrollIntoView`'s Promise as its clean-up. It gets a failing test first, then a block-body

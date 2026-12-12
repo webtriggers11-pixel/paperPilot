@@ -35,8 +35,11 @@ export function Highlights({ fields, runs, page, selected, onBoxClick, addMode, 
     return box ? [{ field, box }] : []
   })
   const chosen = useRef<HTMLButtonElement>(null)
-  // A selected value off the zoomed view is brought into it.
-  useEffect(() => chosen.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), [selected, page])
+  // A selected value off the zoomed view is brought into it. A block body: current Chrome's
+  // scrollIntoView returns a Promise, which React must never get back as the clean-up (T11).
+  useEffect(() => {
+    chosen.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [selected, page])
 
   return (
     <div className="absolute inset-0">

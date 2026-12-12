@@ -70,6 +70,25 @@ test('AC16: the page shown decides which boxes are drawn, and the selected box s
   expect(due.className).toContain('border-2')
 })
 
+test('AC16: choosing one field after another does not crash when scrollIntoView returns a Promise (T11)', () => {
+  // Current Chrome returns a Promise; an effect that hands it back to React as its clean-up throws
+  // "destroy is not a function" on the next selection.
+  const scroll = vi
+    .spyOn(Element.prototype, 'scrollIntoView')
+    .mockImplementation(() => Promise.resolve() as unknown as void)
+  try {
+    const fields = [field('number', 'INV-4471'), field('total', '1200')]
+    const props = { runs: RUNS, page: 1, addMode: false }
+    const { rerender } = render(<Highlights fields={fields} selected="number" {...props} />)
+    expect(() => rerender(<Highlights fields={fields} selected="total" {...props} />)).not.toThrow()
+    expect(() => rerender(<Highlights fields={fields} selected="number" {...props} />)).not.toThrow()
+    expect(screen.getByRole('button', { name: 'number: INV-4471' })).toHaveAttribute('aria-current', 'true')
+    expect(scroll).toHaveBeenCalled()
+  } finally {
+    scroll.mockRestore()
+  }
+})
+
 test('AC15: clicking a box hands over its key and the box to anchor the popup to', () => {
   const { onBoxClick } = show()
   const box = screen.getByRole('button', { name: 'total: 1200' })
