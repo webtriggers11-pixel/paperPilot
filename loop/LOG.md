@@ -331,3 +331,7 @@ Tags: item=FEAT-004 event=spec-revised adr=ADR-0021 critic=needs-work-folded
 ## 2026-12-12 — FEAT-004 plan ready (planner), callback changed by orchestrator; awaiting human approval
 planner: plan.md + tasks.md, waves T1 → T2 ‖ T3 ‖ T4 → T5 (orchestrator). Planner found the admin cookie is SameSite=Strict, so Google's redirect arrives without a session; it proposed a meta-refresh bounce page. Orchestrator chose instead a portal landing page (/admin/mailboxes/return) that POSTs {state, code} same-origin: no state change on GET, cookie unchanged. Spec AC2 and ADR-0021 updated. Also: AdminNotClient (403 for clients) on mailbox routes only; organization row lock for exact daily limit and duplicates. Human sign-off needed: requests + cryptography as direct deps (already pinned), test_soft_delete allow-list gains the importer, migration 0006 (additive).
 Tags: item=FEAT-004 event=plan
+
+## 2026-12-12 — FEAT-004 approved by the human; implementation started
+Human typed `approve FEAT-004` (plan fa998232915a). Covers requests + cryptography as direct deps, migration 0006 (additive), mail-scheduler and worker-mail services, importer in the soft-delete allow-list. Status planned → in-progress; .active = FEAT-004. T1 (foundation) next, then T2 ‖ T3 ‖ T4 as implementers in worktrees.
+Tags: item=FEAT-004 event=approved

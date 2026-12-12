@@ -23,7 +23,7 @@
 | BUG-005 | A failed read loses the model and the tokens it spent | in-review | P2 | 2026-12-12 | — | loop/work/BUG-005-failed-read-loses-tokens/ | — |
 | BUG-006 | Retrying an invoice wipes what its earlier read cost | in-review | P2 | 2026-12-12 | — | loop/work/BUG-006-retry-wipes-spend/ | ADR-0019 |
 | CHORE-002 | Deploy PaperPilot to the Oracle server (paperpilot.webtriggers.online) | in-progress | P1 | 2026-12-12 | — | loop/work/CHORE-002-deploy-oracle/ | — |
-| FEAT-004 | Gmail connectors: pull invoice PDFs from several Gmail accounts per organization | specced | P1 | 2026-12-12 | — | loop/work/FEAT-004-gmail-connectors/ | ADR-0021 |
+| FEAT-004 | Gmail connectors: pull invoice PDFs from several Gmail accounts per organization | in-progress | P1 | 2026-12-12 | — | loop/work/FEAT-004-gmail-connectors/ | ADR-0021 |
 
 ## Priority scale
 

@@ -1,6 +1,6 @@
 # Plan FEAT-004 — Gmail connectors
 
-**Derived from:** spec.md (revised after spec-critic, 15 ACs) · **Approved by:** <who> on <date>
+**Derived from:** spec.md (revised after spec-critic, 15 ACs) · **Approved by:** Nishant Shedage on 2026-12-12
 
 ## Technical approach
 
