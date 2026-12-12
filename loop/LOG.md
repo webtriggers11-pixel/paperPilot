@@ -710,3 +710,11 @@ Tags: item=FEAT-010
 ## 2026-12-12 — FEAT-010 T14 done: a larger PDF on a finished invoice
 A done invoice uses a 3fr/2fr grid. ScanTable fitTo="width" fits the page to 96% of the column width and scrolls it vertically at 100%; a chosen field zooms to 150% (step 1) instead of 200%, because the page is already large. StageTrack compact shows "Read in N seconds" plus a Details toggle (aria-expanded/controls). The panel padding drops from sm:p-7 to sm:p-4 on a done invoice; the plan does not name it, and it is needed to reach the 600 px target (589 px before). Tests: StageTrack compact and while-reading, ScanTable width fit and 150% focus, admin 480/720 px and Details, page 150%. Two existing tests pinned the old sizes (430/645 px and 200%) and were updated on purpose. Live on the mock: page 611 px wide at 1440 and 520 px at 1280, no sideways overflow, light and dark checked, choosing Supplier gives 150% with the box in view and the popup beside it, no console errors. Screenshots: screenshot-1797098268338-11, -12, -13, -14. Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 202).
 Tags: V1:pass attempts=2 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T9: the human said yes to migration 0007 on the local DB and one real Gemini read
+Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 plan change: the whole page and one row of tools (AC25 changed, T15)
+The human, with a screenshot of the page cut off at 100%: "show PDF full and make tools in bottom in line". The fit-to-width part of T14 is replaced: the fit shows the whole page, as large as width and height allow, and Add field, zoom, open and "Read in N seconds · Details" share one row. This changes plan.md; the approval of c17f03311ec3 is void until the human approves again.
+T9 live so far (yes given): migration 0007 applied (alembic 0007), all services healthy, /health/ready 200, tesseract 5.5.0 in worker-intake. Real OCR on a generated scanned invoice: page 1 was scanned, the text layer was made in 4.0 s, and no page was scanned afterwards. Creating a separate test client account was refused by the auto-mode check, so the real Gemini read waits for the human to sign in.
+Tags: item=FEAT-010

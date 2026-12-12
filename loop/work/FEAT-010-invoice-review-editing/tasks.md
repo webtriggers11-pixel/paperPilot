@@ -528,6 +528,25 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: no
   - covers: AC25, AC19 (layout)
 
+- [ ] T15: The whole page at fit, and one row of tools under it (AC25 as changed).
+  - `ScanTable.tsx` (fit = whole page, `fitTo` removed, focus at 200%, tools in one wrapping row),
+    `StageTrack.tsx` (the compact line inside the row, the track under it), `InvoicePage.tsx`
+    (no `fitTo`).
+  - Tests:
+    - **`ScanTable.test.tsx`:** the whole-page fit; the tools in one row; focus at 200%.
+    - **`StageTrack.test.tsx`:** unchanged behaviour.
+    - **`InvoicePage.test.tsx`:** 200%.
+    - **`AdminInvoicePage.test.tsx`:** the fitted sizes.
+  - Live: 1440x900 and 1280x680, light and dark, whole page and one row. LOG them.
+  - depends: T14
+  - files:
+    - `fe/src/client/ScanTable.tsx`, `fe/src/client/ScanTable.test.tsx`
+    - `fe/src/client/StageTrack.tsx`, `fe/src/client/StageTrack.test.tsx`
+    - `fe/src/client/InvoicePage.tsx`, `fe/src/client/InvoicePage.test.tsx`
+    - `fe/src/admin/AdminInvoicePage.test.tsx`
+  - parallel: no
+  - covers: AC25
+
 - [ ] T9: Integration, docs and live checks (the orchestrator, after merging wave 3).
   - **`api-contract.md`** (FEAT-003): the v3 result, PATCH and its ops, edits, read-again, and
     `cost_usd` on the client.
@@ -548,7 +567,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
     (AC19). Also ask for code-reviewer, security-reviewer (the edit API, input never echoed, CSRF)
     and test-auditor (size L).
   - Then run `bash scripts/verify.sh` and `bash scripts/v3.sh`.
-  - depends: T7, T8, T10, T11, T12, T13, T14
+  - depends: T7, T8, T10, T11, T12, T13, T14, T15
   - files:
     - `loop/work/FEAT-003-web-portals/api-contract.md`
     - `STACK.md`

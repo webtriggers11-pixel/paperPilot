@@ -141,10 +141,9 @@ the AI said apart from what people changed, so every change can be tracked.
 
 - [ ] AC25 (added 2026-12-12, the human: "make pdf more in size, right now it is too small"): On a finished invoice, the PDF is shown as large as the screen allows, on both portals.
   - **Wider page:** at 1440x900 and wider, the PDF column takes three fifths of the width (it was half).
-  - **Fitted to the width:** at the fit zoom the page fills the column's width (less its padding), no longer its height. A page taller than the view scrolls inside the PDF panel. Zooming and centring a field (AC23) work from that size.
-  - **Smaller progress track:** it is replaced by one line, "Read in 12 seconds", with the full track on hover/focus or a "Details" button. While an invoice is being read, the full track stays as it is.
-  - **Same controls:** "Add field" and the zoom controls stay in one row under the page.
-  - **Measurement:** at 1440x900 the page is at least 600 px wide (it was about 260 px), and at 1280x680 at least 480 px. Nothing overflows (L-003).
+  - **Whole page** (changed 2026-12-12 after T14, the human: "show PDF full and make tools in bottom in line"): at the fit zoom the whole page shows. It is as large as both the column's width and the panel's height allow, with no scrolling at 100%. Zooming in still scrolls, and choosing a field (AC23) zooms to 200% as before.
+  - **One row of tools:** "Add field", the zoom controls, "Open in a new tab" and "Read in N seconds · Details" sit in one row under the page. On a narrow screen the row wraps rather than overflowing. The full track opens below the row when Details is chosen. While an invoice is being read, the full track shows as before.
+  - **Measurement:** at 1440x900 and 1280x680 the whole page is visible with no scrolling at 100%, the tools take one row, and nothing overflows (L-003). The page is larger than before T14.
 
 **Unchanged**
 - [ ] AC20: Retry of failed or stuck invoices is unchanged. A new "Read again" action on a `done` invoice (human, Q4) asks for confirmation, shows the cost, and then reads the invoice again. Its cost is added to the invoice (ADR-0019). The new read replaces `prediction`. In `moderated`, edited fields (`is_edited: true`) and user rows and columns are kept by key, and everything else comes from the new read (Q4b, agreed). The history records the re-read.

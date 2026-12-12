@@ -140,6 +140,20 @@ where the invoice prints "28 November 2026". The human chose to fix this inside 
 - **T10 also covers currency codes** (correction of AC22). `value_variants` and `valueVariants`
   add a needle with a leading or trailing currency code or sign removed: `GBP INR USD EUR Rs Rs. ₹
   $ € £`, case folded.
+- **Task T15** (added after T14; the human, with a screenshot of the page cut off: "show PDF full and make tools in bottom in line"): the whole page, and one row of tools (AC25 as changed).
+  - **`ScanTable`:**
+    - `fitTo` is dropped. The fit is the whole page again: `min(width × 0.96, height / ratio)`.
+    - `focus` zooms to 200% (`FOCUS_STEP`) on every layout.
+    - The controls become one `flex flex-wrap items-center justify-center` row:
+      Add field · zoom group · open link · the compact track's line.
+    - With the row taking one line, the page gets the height the three rows used.
+  - **`StageTrack` compact:** the one line goes in the row. Details opens the full track under the
+    row (it is still `aria-controls`).
+  - **`InvoicePage`:** keeps the 3fr/2fr grid and the smaller padding from T14.
+  - **Tests:**
+    - ScanTable: the fit is the smaller of width and height; the tools share one row element.
+    - InvoicePage and Admin: the sizes and 200% go back to fitting the whole page.
+  - **Live:** screenshots at 1440x900 and 1280x680, with the whole page visible and one row of tools.
 - **Task T14** (added after T10; the human: "make pdf more in size"): a larger PDF (AC25).
   - **`InvoicePage.Review`:** the grid is `xl:grid-cols-[3fr_2fr]` when the invoice is done; while
     it is being read, it stays `1fr 1fr`.
