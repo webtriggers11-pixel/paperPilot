@@ -1,17 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ExternalLink, ZoomIn, ZoomOut } from 'lucide-react'
-import { type PointerEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, ExternalLink, SquareDashedMousePointer, ZoomIn, ZoomOut } from 'lucide-react'
+import { type MouseEvent, type PointerEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { useViewTransitionState } from 'react-router'
 import { fileUrl, getFile } from '../api/client'
-import type { Invoice } from '../api/types'
+import type { Box, Invoice, ModeratedField } from '../api/types'
 import { BlankInvoice } from '../ui/BlankInvoice'
+import type { Run } from './findValue'
+import { Highlights } from './Highlights'
 import { fileKey, INVOICES, isFinished } from './invoices'
-import { PdfPage, type Word } from './PdfPage'
+import { PdfPage } from './PdfPage'
 import { StageTrack } from './StageTrack'
 
 const A4 = Math.SQRT2
 /** Fit, then larger. Each step draws the page again at its size, so small print stays sharp. */
 const ZOOMS = [1, 1.5, 2, 3, 4]
+/** A page with less printed text than this is a scan: there is nothing to find values in. */
+const SCANNED = 20
 
 type Props = {
   invoice: Invoice
@@ -21,9 +25,30 @@ type Props = {
   revealing: boolean
   /** Where the invoice is read from: the client's own invoices, or an admin's view of any. */
   base?: string
+} & Review
+
+/** For reviewing a finished invoice: all optional, so a page that only shows the PDF leaves them out. */
+type Review = {
+  /** The page that is shown, when the caller turns the pages (a field clicked in the right panel). */
+  page?: number
+  onPage?: (page: number) => void
+  /** The text runs of every page, given once the PDF is loaded. */
+  onText?: (pages: Run[][]) => void
+  /** The fields to mark on the paper, removed ones left out. Without them the page shows no boxes. */
+  fields?: ModeratedField[]
+  /** The key of the field whose box stands out. */
+  selected?: string | null
+  onBoxClick?: (key: string, box: HTMLElement) => void
+  /** Dragging on the page draws a box for a new value; zooming by dragging is off meanwhile. */
+  addMode?: boolean
+  /** Shows the "Add field" button. A click turns add mode on or off. */
+  onAddMode?: (on: boolean) => void
+  /** "Add field" pressed from the keyboard: there is no box to draw, so the popup opens at once. */
+  onAddByKeyboard?: (button: HTMLElement) => void
+  onDraw?: (box: Box, drawn: HTMLElement) => void
 }
 
-export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props) {
+export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...review }: Props) {
   const { id, status } = invoice
   const path = `${base}/${id}/file`
   const file = useQuery({
@@ -32,9 +57,17 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props)
     staleTime: Infinity,
   })
   const [pages, setPages] = useState(1)
-  const [page, setPage] = useState(1)
+  const [ownPage, setOwnPage] = useState(1)
+  const page = Math.min(review.page ?? ownPage, pages)
+  const setPage = review.onPage ?? setOwnPage
   const [ratio, setRatio] = useState(A4)
-  const [words, setWords] = useState<Word[]>([])
+  /** Null until the PDF has given its text. */
+  const [text, setText] = useState<Run[][] | null>(null)
+  const runs = text?.[page - 1]
+  const adding = !!review.addMode && status === 'done'
+  const reviewing = !!review.fields && status === 'done'
+  // Only a page whose text was read can be told to be a scan: pages after the 30th are never read.
+  const scanned = reviewing && !!runs && runs.reduce((count, run) => count + run.str.trim().length, 0) < SCANNED
   const travelling = useViewTransitionState(`/invoices/${id}`)
 
   // The paper is as large as the free space allows, whatever its shape.
@@ -65,12 +98,15 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props)
       <div ref={space} className="relative min-h-[17rem] flex-1 sm:min-h-[24rem] xl:min-h-40">
         <div
           ref={zoom.scroller}
-          className={`absolute inset-0 ${zoom.level > 1 ? 'cursor-grab overflow-auto overscroll-contain active:cursor-grabbing' : 'overflow-hidden'}`}
-          onPointerDown={zoom.grab}
-          onPointerMove={zoom.drag}
-          onPointerUp={zoom.drop}
-          onPointerCancel={zoom.drop}
-          onDoubleClick={zoom.toggle}
+          className={`absolute inset-0 ${
+            zoom.level === 1 ? 'overflow-hidden' : `overflow-auto overscroll-contain ${adding ? '' : 'cursor-grab active:cursor-grabbing'}`
+          }`}
+          // In add mode a drag draws a box instead of moving the page.
+          onPointerDown={adding ? undefined : zoom.grab}
+          onPointerMove={adding ? undefined : zoom.drag}
+          onPointerUp={adding ? undefined : zoom.drop}
+          onPointerCancel={adding ? undefined : zoom.drop}
+          onDoubleClick={adding ? undefined : zoom.toggle}
         >
         <div className={`grid min-h-full w-max min-w-full place-items-center select-none ${zoom.level > 1 ? 'p-3' : ''}`}>
         <div ref={paper} className="relative" style={{ width, height }}>
@@ -85,7 +121,10 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props)
                 width={width}
                 onPages={setPages}
                 onRatio={setRatio}
-                onWords={setWords}
+                onText={(pages) => {
+                  setText(pages)
+                  review.onText?.(pages)
+                }}
                 loading={blank}
                 error={unreadable}
               />
@@ -98,13 +137,49 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES }: Props)
             {!isFinished(status) && status !== 'queued' && (
               <div aria-hidden className={`scan-tint absolute inset-x-0 -top-1/2 h-full animate-sweep ${PACE[status]}`} />
             )}
-            {status === 'extracting' && <Glints words={words} />}
+            {status === 'extracting' && <Glints runs={runs ?? []} />}
+            {reviewing && (
+              <Highlights
+                fields={review.fields!}
+                runs={text ?? []}
+                page={page}
+                selected={review.selected ?? null}
+                onBoxClick={review.onBoxClick}
+                addMode={adding}
+                onDraw={review.onDraw}
+              />
+            )}
           </div>
           <Light status={status} revealing={revealing} />
         </div>
         </div>
         </div>
       </div>
+
+      {reviewing && (review.onAddMode || scanned) && (
+        // Kept whole on a short window: the preview gives up room instead (L-003).
+        <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          {review.onAddMode && (
+            <button
+              type="button"
+              aria-pressed={adding}
+              onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                // From the keyboard there is no box to draw: the popup opens with an empty value.
+                if (event.detail === 0 && !adding && review.onAddByKeyboard) review.onAddByKeyboard(event.currentTarget)
+                else review.onAddMode!(!adding)
+              }}
+              className={`inline-flex min-h-11 items-center gap-2 border px-4 font-bold transition-colors ${
+                adding ? 'border-hero-ink bg-hero-ink text-hero' : 'border-hero-ink/40 hover:border-hero-ink'
+              }`}
+            >
+              <SquareDashedMousePointer aria-hidden className="size-5" />
+              Add field
+            </button>
+          )}
+          {adding && <p className="text-sm">Drag over the value on the page.</p>}
+          {scanned && <p className="text-sm">No text on this page; highlights need a text PDF</p>}
+        </div>
+      )}
 
       <div className="relative flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1">
           {pages > 1 && isFinished(status) && (
@@ -170,17 +245,27 @@ function Light({ status, revealing }: { status: Invoice['status']; revealing: bo
   )
 }
 
-/** Printed words that light up here and there while the page is read. */
-function Glints({ words }: { words: Word[] }) {
+/** Up to 14 printed words, spread over the page, that light up here and there while it is read. A scan has none. */
+function Glints({ runs }: { runs: Run[] }) {
+  const step = Math.max(1, Math.ceil(runs.length / 14))
+  const share = (value: number) => `${value * 100}%`
   return (
     <div aria-hidden className="motion-reduce:hidden">
-      {words.map((word, index) => (
-        <span
-          key={index}
-          className="absolute animate-glint rounded-[2px] bg-teal/30 opacity-0 ring-1 ring-teal"
-          style={{ ...word, animationDelay: `${(index * 0.67) % 2.4}s` }}
-        />
-      ))}
+      {runs
+        .filter((_, index) => index % step === 0)
+        .map((run, index) => (
+          <span
+            key={index}
+            className="absolute animate-glint rounded-[2px] bg-teal/30 opacity-0 ring-1 ring-teal"
+            style={{
+              left: share(run.x - 0.003),
+              top: share(run.y),
+              width: share(run.w + 0.006),
+              height: share(run.h * 1.3),
+              animationDelay: `${(index * 0.67) % 2.4}s`,
+            }}
+          />
+        ))}
     </div>
   )
 }
