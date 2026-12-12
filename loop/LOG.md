@@ -634,3 +634,11 @@ T7 (implementer commit 19718af) merged; full verify after the merge is running. 
 Tags: item=FEAT-010
 Verify on main after the T7 merge: VERIFY: PASS steps=13 mode=full shuffle=off.
 Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T3 done: page finding and OCR in the workers
+Implementer commit 5d58c16, merged into main. Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. The worker writes v3 through fresh_result/merge_reread; pages come from pypdf text and an OCR text copy (<id>.ocr.pdf) made only for scanned pages; OCR failure leaves pages null. Measured: tesseract 5.5.0, 2.5 s for one scanned page including container start, OCR image +238 MB (ADR-0026 within limits). Deviations: Dockerfile stages runtime/ocr/app so apt stays cached; Processor ocr optional; the real-OCR test runs in every backend run (needs a built image; first build needs network), to be weighed in V2. Not done yet: the real stack with the ocr worker (L-001), which goes to T9.
+Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T4 done: edit API, edit history, Read again endpoints
+Implementer commit f078fa1, merged into main. Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. PATCH result (lock, version 409, 422 with fixed texts, history rows and audit in the same transaction), GET edits (cursor), POST read-again (202) on both portals; 47 unit and 21 API tests, including two concurrent PATCHes. Deviations: page and box changes get their own history rows; a renamed label counts as edited; add_row is stricter than the mock; 422 texts add a reason. For T9: the read-again history row holds the whole prediction in `before`, so the History tab must not print it raw. Lesson candidates: a test that holds a row lock needs try/finally or the TRUNCATE at teardown hangs the suite; pydantic discriminator and dict-key errors echo input.
+Tags: V1:pass attempts=1 item=FEAT-010

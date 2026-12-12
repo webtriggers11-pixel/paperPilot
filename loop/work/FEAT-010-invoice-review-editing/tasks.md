@@ -153,7 +153,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - covers: AC7 (client reload and message), AC12 (tabs use moderated; JSON is whole), AC14
     (matching rule on a fixture text layer), AC18 (words in box, reading order)
 
-- [ ] T3: Page per value and OCR in the workers.
+- [x] T3: Page per value and OCR in the workers.
   - **`invoices/pages.py`** (plan §2): `page_texts`, `scanned` (fewer than 20 characters),
     `normalise`, `normalise_value` and `locate` (note 6: exactly one page, otherwise null).
   - **`invoices/ocr.py`.** `Ocr(languages, timeout).make_text_copy(source, target, pages) -> bool`
@@ -219,7 +219,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - covers: AC1 (stored by the worker), AC2 (end to end), AC3, AC21, AC20 (the worker merges a
     re-read)
 
-- [ ] T4: Edit API, edit history and the Read again endpoints.
+- [x] T4: Edit API, edit history and the Read again endpoints.
   - **`invoices/editing.py`** (plan §3):
     - the `Op` union with pydantic limits (key pattern, label ≤ 100, value ≤ 2,000, box bounds,
       1–50 ops);
