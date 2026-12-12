@@ -109,6 +109,10 @@ where the invoice prints "28 November 2026". The human chose to fix this inside 
   refines the matching rule of ADR-0026 within its decision ("our code finds each value"), and
   no LLM tokens are added.
 - **Task T10**, sequential, before T9.
+- **Task T11** (added with it): a crash the human found. Clicking a second field in the right
+  panel shows "This page could not be shown", because a Highlights effect returns
+  `scrollIntoView`'s Promise as its clean-up. It gets a failing test first, then a block-body
+  effect.
 
 ## Technical approach
 

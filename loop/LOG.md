@@ -654,3 +654,7 @@ Tags: V1:pass attempts=1 item=FEAT-010
 ## 2026-12-12 — FEAT-010 plan changed: dates in their printed forms (AC22, T10)
 The human typed `approve FEAT-010` in answer to "A (add date matching to FEAT-010) or B (follow-up)". The hook recorded it against the plan as it then read (f71d3245843f), which did not yet hold the change, so it is read as choosing A. Added AC22 to spec.md, a "Change after the first approval" section to plan.md (value variants for dates in pages.py and findValue.ts, shared vectors, no dependency, no ADR: it refines ADR-0026 matching) and T10 to tasks.md (sequential, before T9). Changing plan.md voids the earlier approval, so the human must approve again before T10 touches apps/. Live checks (migration 0007 on the local DB, one real Gemini read) are still unanswered.
 Tags: item=FEAT-010
+
+## 2026-12-12 — FEAT-010 crash found by the human; T11 added to the plan
+The human reported that clicking a field in the right panel shows "This page could not be shown". Reproduced on the mock at 1440 wide: the first click works, and the second click throws `TypeError: destroy is not a function` in <Highlights>. Cause: Highlights.tsx:39 has an expression-body useEffect that returns scrollIntoView's Promise (current Chrome) as the clean-up. Missed by V1 because happy-dom's scrollIntoView returns undefined. Added T11 (failing test with a Promise-returning stub, then a block-body effect) to tasks.md and plan.md together with T10. The plan awaits the human's approval again.
+Tags: item=FEAT-010

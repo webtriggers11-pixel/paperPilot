@@ -16,7 +16,7 @@ Per-task fields (the planner fills them; the orchestrator uses them to fan out):
 - wave 1: T1 ‖ T2
 - wave 2: T3 ‖ T4 ‖ T5 ‖ T6
 - wave 3: T7 ‖ T8
-- wave 3b: T10 (dates in their printed forms; added after the first approval)
+- wave 3b: T11 (crash on a second field click), then T10 (dates in their printed forms); both added after the first approval
 - wave 4: T9 (orchestrator)
 
 **At approval (orchestrator, before T1):** move `adr-0025-draft.md` and `adr-0026-draft.md` to
@@ -423,6 +423,23 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
   - parallel: yes. It shares no file with T7.
   - covers: AC20 (end to end), AC6 (`prediction` unchanged by edits, through a re-read)
 
+- [ ] T11: Clicking a second field in the right panel crashes the page (found by the human, 2026-12-12).
+  - Cause: `Highlights.tsx:39`, `useEffect(() => chosen.current?.scrollIntoView?.(...))`, returns
+    what `scrollIntoView` returns. In current Chrome that is a Promise. React keeps it as the
+    effect's clean-up and calls it on the next selection, which throws
+    `TypeError: destroy is not a function`. The route's error boundary then shows "This page could
+    not be shown".
+  - Failing test first, in `Highlights.test.tsx`: stub `Element.prototype.scrollIntoView` to return
+    a Promise, select one field and then another, and expect no error. It must fail before the
+    fix.
+  - Fix: a block body, `useEffect(() => { chosen.current?.scrollIntoView?.(...) }, ...)`.
+  - Also search `src/` for other effects whose arrow returns a value, and fix them the same way.
+  - Lesson: a lint rule or a LESSONS entry that an effect never uses an expression body.
+  - depends: T7
+  - files: `fe/src/client/Highlights.tsx`, `fe/src/client/Highlights.test.tsx`
+  - parallel: no
+  - covers: AC16
+
 - [ ] T10: Dates match their printed forms (AC22), in the backend and the browser alike.
   - **`pages.py`:** add `value_variants`; `_pages_with` and the line-item vote use it.
   - **`findValue.ts`:** add `valueVariants`; `findBox` tries each needle in order.
@@ -461,7 +478,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
     (AC19). Also ask for code-reviewer, security-reviewer (the edit API, input never echoed, CSRF)
     and test-auditor (size L).
   - Then run `bash scripts/verify.sh` and `bash scripts/v3.sh`.
-  - depends: T7, T8, T10
+  - depends: T7, T8, T10, T11
   - files:
     - `loop/work/FEAT-003-web-portals/api-contract.md`
     - `STACK.md`
