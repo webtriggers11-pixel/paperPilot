@@ -18,9 +18,10 @@
 | FEAT-003 | Client portal and admin portal (frontend) | in-review | P1 | 2026-12-11 | — | loop/work/FEAT-003-web-portals/ | ADR-0011, ADR-0013, ADR-0014, ADR-0015 |
 | BUG-001 | v3.sh always fails at the hook tests | triaged | P2 | 2026-12-11 | — | loop/work/BUG-001-v3-shuffle-leak/ | — |
 | BUG-002 | Auth tests fail after five test runs in 15 minutes | in-review | P2 | 2026-12-12 | — | loop/work/BUG-002-sign-in-limit-test-leak/ | — |
-| BUG-003 | Activity organization picker misses every organization after the first 100 | triaged | P2 | 2026-12-12 | — | loop/work/BUG-003-activity-picker-100/ | — |
+| BUG-003 | Activity organization picker misses every organization after the first 100 | in-review | P2 | 2026-12-12 | — | loop/work/BUG-003-activity-picker-100/ | — |
 | BUG-004 | Invoice scan panel: links overlap the progress track, labels spill out, long waits read "345 minutes" | in-review | P2 | 2026-12-12 | — | loop/work/BUG-004-scan-panel-overflow/ | — |
 | BUG-005 | A failed read loses the model and the tokens it spent | in-review | P2 | 2026-12-12 | — | loop/work/BUG-005-failed-read-loses-tokens/ | — |
+| CHORE-002 | Deploy PaperPilot to the Oracle server (paperpilot.webtriggers.online) | in-progress | P1 | 2026-12-12 | — | loop/work/CHORE-002-deploy-oracle/ | — |
 
 ## Priority scale
 

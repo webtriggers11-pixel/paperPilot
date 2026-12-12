@@ -284,13 +284,23 @@ test('shows the audit log as plain text and filters it by organization', async (
       }),
     }),
   )
-  openApp('/admin/activity')
+  const app = openApp('/admin/activity')
 
   expect(await screen.findByText('Organization created')).toBeInTheDocument()
   expect(screen.getByText('<img src=x>')).toBeInTheDocument()
   expect(screen.getByText('r-42')).toBeInTheDocument()
 
-  await screen.findByRole('option', { name: 'Meridian Foods' })
-  type('Organization', 'o-1')
+  // Any organization can be found, not only the first 100: the name is searched on the server.
+  type('Organization', 'Meri')
+  await waitFor(() => expect(api.to('GET', '/admin/organizations').at(-1)?.search.get('search')).toBe('Meri'))
+  expect(api.to('GET', '/admin/organizations').every((call) => call.search.get('limit') !== '100')).toBe(true)
+  fireEvent.click(await screen.findByRole('option', { name: 'Meridian Foods' }))
   await waitFor(() => expect(api.to('GET', '/admin/audit-events').at(-1)?.search.get('organization_id')).toBe('o-1'))
+  expect(screen.getByRole('combobox', { name: 'Organization' })).toHaveValue('Meridian Foods')
+
+  expect(app.address()).toBe('/admin/activity?organization=o-1')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show all organizations' }))
+  await waitFor(() => expect(app.address()).toBe('/admin/activity'))
+  expect(screen.getByRole('combobox', { name: 'Organization' })).toHaveValue('')
 })

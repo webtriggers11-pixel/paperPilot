@@ -223,3 +223,11 @@ Tags: item=BUG-004 V1:pass attempts=2
 ## 2026-12-12 — BUG-005 fixed: a failed read keeps its model and tokens
 Reproduced as `test_a_read_that_finds_nothing_still_keeps_what_it_spent` (no data, and a cut-off answer; red, then green). `PermanentError` now carries what the answer cost and the worker stores it on the failed invoice. The admin page says "Not sent to the AI service" / "None" for a finished invoice instead of "Not read yet" / "None yet". Earlier failed invoices keep empty counts; their tokens were never stored.
 Tags: item=BUG-005 V1:pass attempts=1
+
+## 2026-12-12 — CHORE-002 — opened: deploy to the Oracle server
+The human asked to deploy PaperPilot on the shared Oracle server under a webtriggers.online subdomain, with a deploy script like the other apps. Plan: Docker Compose stack from GitHub `main` in `/production/paperpilot`, server-side override for production settings (frontend only on 127.0.0.1:3030; Redis host port 6381 is already Idea Atlas's), host nginx + certbot, `deploy paperpilot`. No repo code changes.
+Tags: item=CHORE-002 event=opened size=M
+
+## 2026-12-12 — BUG-003 fixed: the Activity organization picker finds any organization
+Reproduced in `Admin.test.tsx` (typing a name never reached the API; red, then green). The `<select>` filled from `limit=100` is replaced by a combobox (`OrganizationPicker`) that searches names on the server, 8 at a time, with arrow keys, Enter, Escape, a clear button and "N more. Type more of the name.". The chosen organization stays in the address.
+Tags: item=BUG-003 V1:pass attempts=4

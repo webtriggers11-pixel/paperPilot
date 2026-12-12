@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { Activity, Building2, FileText, KeyRound, type LucideIcon, PenLine, UserRound } from 'lucide-react'
 import { useSearchParams } from 'react-router'
-import { get } from '../api/client'
 import { usePaged } from '../api/paged'
-import type { AuditEvent, Organization, Page } from '../api/types'
-import { SelectField } from '../ui/Field'
+import type { AuditEvent } from '../api/types'
+import { OrganizationPicker } from './OrganizationPicker'
 import { dayOf, fullTime } from '../ui/format'
 import { MoreButton } from '../ui/MoreButton'
 import { PageHead } from '../ui/Panel'
@@ -38,11 +36,6 @@ export function ActivityPage() {
   useTitle('Activity')
   const [search, setSearch] = useSearchParams()
   const organizationId = search.get('organization') ?? ''
-  // 100 is the most the API gives at once.
-  const organizations = useQuery({
-    queryKey: ['/admin/organizations', 'choices'],
-    queryFn: ({ signal }) => get<Page<Organization>>('/admin/organizations?limit=100', signal),
-  })
   const events = usePaged<AuditEvent>('/admin/audit-events', { organization_id: organizationId })
   const days = new Map<string, AuditEvent[]>()
   for (const event of events.items ?? []) days.set(dayOf(event.at), [...(days.get(dayOf(event.at)) ?? []), event])
@@ -51,18 +44,11 @@ export function ActivityPage() {
     <>
       <PageHead title="Activity">
         <div className="w-full sm:w-72">
-          <SelectField
+          <OrganizationPicker
             label="Organization"
             value={organizationId}
-            onChange={({ target }) => setSearch(target.value ? { organization: target.value } : {}, { replace: true })}
-          >
-            <option value="">All organizations</option>
-            {organizations.data?.items.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </SelectField>
+            onChange={(id) => setSearch(id ? { organization: id } : {}, { replace: true })}
+          />
         </div>
       </PageHead>
       <div className="fill overflow-y-auto border border-line bg-white p-4 sm:p-6">
