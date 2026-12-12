@@ -1228,3 +1228,27 @@ def test_an_upload_whose_commit_fails_leaves_no_file(
         == []
     )
     assert list(tmp_path.glob("*.pdf")) == [] and list(tmp_path.glob("*.part")) == []
+
+
+def test_a_late_duplicate_that_fails_for_a_while_keeps_the_saved_model(
+    client: TestClient, member: Account, admin: Account, two_models: Queue, gemini: FakeGemini
+) -> None:
+    # BUG-007 review: the duplicate's temporary failure relabelled the saved result's model.
+    invoice = uploaded(client)
+    two_models.run(two_models.jobs.pop(0))
+    [extraction] = two_models.jobs
+    gemini.meanwhile = lambda: two_models.run(extraction)
+    unusable = FakeGemini.completed("not in the format")
+    # The duplicate reads first and is done with the cheap model; then both of the first
+    # delivery's answers are unusable, a temporary failure.
+    gemini.answers = [
+        FakeGemini.completed(ANSWER),
+        unusable,
+        unusable,
+        FakeGemini.completed(ANSWER),
+    ]
+    two_models.run_all()
+
+    seen = admin_view(client, admin, invoice)
+    assert seen["status"] == "done" and seen["model"] == FIRST
+    assert seen["cost_usd"] == pytest.approx(2 * CHEAP + CAREFUL)

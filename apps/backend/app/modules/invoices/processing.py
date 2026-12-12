@@ -23,6 +23,7 @@ from app.modules.invoices.models import Invoice
 from app.modules.organizations.models import Prompt
 
 MAX_PAGES = 30
+WORKING = ("checking", "extracting")
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,7 @@ class Processor:
                 self._audit(invoice, job, "invoice.done")
                 return
         # Another delivery of this job got there first, but this read was billed too.
-        self.keep(job.invoice_id, reading.spent)
+        self.keep(job, reading.spent)
 
     def fail(self, job: Job, reason: str, spent: tuple[Spent, ...] = ()) -> None:
         with self._waiting(job, "queued", "checking", "extracting") as invoice:
@@ -91,21 +92,23 @@ class Processor:
                     invoice.record(each)
                 self._audit(invoice, job, "invoice.failed", reason=reason)
                 return
-        self.keep(job.invoice_id, spent)
+        self.keep(job, spent)
 
-    def keep(self, invoice_id: UUID, spent: tuple[Spent, ...], *, latest: bool = False) -> None:
+    def keep(self, job: Job, spent: tuple[Spent, ...], *, latest: bool = False) -> None:
         """Adds what billed answers cost, whatever became of the job: the AI service charged it.
 
-        `latest` when these are the newest reads of the invoice (a temporary failure), not those
-        of a late delivery whose result was not used.
+        `latest` when these may be the newest reads of the invoice (a temporary failure). They
+        name its model only while the invoice still waits for this job: a duplicate delivery
+        or an older attempt must not relabel another read's result.
         """
         if not spent:
             return
         with self._sessions.begin() as db:
-            invoice = db.get(Invoice, invoice_id, with_for_update=True)
+            invoice = db.get(Invoice, job.invoice_id, with_for_update=True)
             if invoice is not None:
+                current = invoice.attempt == job.attempt and invoice.status in WORKING
                 for each in spent:
-                    invoice.record(each, latest=latest)
+                    invoice.record(each, latest=latest and current)
 
     @contextmanager
     def _waiting(self, job: Job, *statuses: str) -> Iterator[Invoice | None]:

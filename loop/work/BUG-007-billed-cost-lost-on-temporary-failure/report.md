@@ -52,3 +52,7 @@ its spend).
 ## V2 round 2 low, fixed
 
 A temporary failure's reads are the newest reads of the invoice, so the worker now keeps them with `latest=True`; only late deliveries use `latest=False`. Test: `test_a_retry_that_fails_for_a_while_names_its_own_model`, red first with `'gemini-4-hydrogen' == 'gemini-3.1-flash-lite'`.
+
+## Follow-up review (request-changes) and change
+
+With `latest=True` from the worker, a duplicate delivery that failed temporarily after another delivery had saved the result relabelled that result's model. `keep` now takes the job and names the model only while the invoice still waits for that attempt (`checking`/`extracting`). Test: `test_a_late_duplicate_that_fails_for_a_while_keeps_the_saved_model`, red first with `'gemini-4-hydrogen' == 'gemini-3.1-flash-lite'`.
