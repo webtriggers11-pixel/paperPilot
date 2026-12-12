@@ -12,7 +12,7 @@ from google.genai._interactions import APIConnectionError, APIError
 
 from app.core.config import Settings
 from app.modules.invoices.answer import UnusableAnswer, parse_answer
-from app.modules.invoices.errors import PermanentError, TemporaryError
+from app.modules.invoices.errors import PermanentError, Spent, TemporaryError
 from app.modules.invoices.result import Extraction
 
 logger = logging.getLogger(__name__)
@@ -122,28 +122,33 @@ class GeminiExtractor:
         except APIError as error:
             raise _explain(error) from None  # the original may quote the request
 
-        if answer.status == "incomplete":
-            raise PermanentError("This invoice has too much content to extract in one go.")
-        if answer.status != "completed":
-            logger.error("Gemini ended with status %s", answer.status)
-            raise PermanentError("The AI service could not process this invoice.")
-        try:
-            extraction = parse_answer(answer.output_text or "")
-        except UnusableAnswer as error:
-            logger.warning("Gemini answer not in the format: %s", error)
-            raise TemporaryError("The AI service gave an unusable answer.") from None
-        if not extraction.fields and not extraction.line_items:
-            raise PermanentError("No invoice data was found in this PDF.")
-
         usage = answer.usage
-        return Reading(
-            extraction=extraction,
+        spent = Spent(
             model=self._model,
             input_tokens=usage.total_input_tokens if usage else None,
             # Thinking is billed as output.
             output_tokens=(usage.total_output_tokens or 0) + (usage.total_thought_tokens or 0)
             if usage
             else None,
+        )
+        if answer.status == "incomplete":
+            raise PermanentError("This invoice has too much content to extract in one go.", spent)
+        if answer.status != "completed":
+            logger.error("Gemini ended with status %s", answer.status)
+            raise PermanentError("The AI service could not process this invoice.", spent)
+        try:
+            extraction = parse_answer(answer.output_text or "")
+        except UnusableAnswer as error:
+            logger.warning("Gemini answer not in the format: %s", error)
+            raise TemporaryError("The AI service gave an unusable answer.") from None
+        if not extraction.fields and not extraction.line_items:
+            raise PermanentError("No invoice data was found in this PDF.", spent)
+
+        return Reading(
+            extraction=extraction,
+            model=spent.model,
+            input_tokens=spent.input_tokens,
+            output_tokens=spent.output_tokens,
         )
 
 

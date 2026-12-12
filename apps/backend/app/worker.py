@@ -63,7 +63,7 @@ def _task(step: Callable[[Job], None], processor: Processor) -> Callable[..., No
         try:
             step(job)
         except PermanentError as error:
-            processor.fail(job, str(error))
+            processor.fail(job, str(error), error.spent)
         except (TemporaryError, DatabaseError, QueueError, SoftTimeLimitExceeded) as error:
             logger.warning("temporary failure, invoice=%s: %s", invoice_id, type(error).__name__)
             if task.request.retries < MAX_RETRIES:

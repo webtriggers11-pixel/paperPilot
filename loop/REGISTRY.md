@@ -20,7 +20,7 @@
 | BUG-002 | Auth tests fail after five test runs in 15 minutes | in-review | P2 | 2026-12-12 | — | loop/work/BUG-002-sign-in-limit-test-leak/ | — |
 | BUG-003 | Activity organization picker misses every organization after the first 100 | triaged | P2 | 2026-12-12 | — | loop/work/BUG-003-activity-picker-100/ | — |
 | BUG-004 | Invoice scan panel: links overlap the progress track, labels spill out, long waits read "345 minutes" | in-review | P2 | 2026-12-12 | — | loop/work/BUG-004-scan-panel-overflow/ | — |
-| BUG-005 | A failed read loses the model and the tokens it spent | triaged | P2 | 2026-12-12 | — | loop/work/BUG-005-failed-read-loses-tokens/ | — |
+| BUG-005 | A failed read loses the model and the tokens it spent | in-review | P2 | 2026-12-12 | — | loop/work/BUG-005-failed-read-loses-tokens/ | — |
 
 ## Priority scale
 

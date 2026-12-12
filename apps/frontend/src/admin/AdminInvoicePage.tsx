@@ -51,6 +51,7 @@ export function AdminInvoicePage() {
   }
 
   const { organization, input_tokens, output_tokens } = invoice
+  const finished = isFinished(invoice.status)
   const facts: [string, React.ReactNode][] = [
     ['Organization', (
       <Link key="o" to={`/admin/organizations/${organization.id}`} className="inline-flex items-center gap-2 font-semibold underline-offset-4 hover:underline">
@@ -60,12 +61,12 @@ export function AdminInvoicePage() {
     )],
     ['Uploaded by', invoice.uploaded_by],
     ['Uploaded', <Time key="t" at={invoice.created_at} />],
-    ['Read by', invoice.model ?? 'Not read yet'],
-    ['Prompt', invoice.prompt_version ? `Version ${invoice.prompt_version}` : 'None yet'],
+    ['Read by', invoice.model ?? (finished ? 'Not sent to the AI service' : 'Not read yet')],
+    ['Prompt', invoice.prompt_version ? `Version ${invoice.prompt_version}` : finished ? 'None' : 'None yet'],
     [
       'Tokens',
       input_tokens === null && output_tokens === null
-        ? 'None yet'
+        ? finished ? 'None' : 'None yet'
         : `${(input_tokens ?? 0).toLocaleString('en-GB')} in, ${(output_tokens ?? 0).toLocaleString('en-GB')} out`,
     ],
   ]

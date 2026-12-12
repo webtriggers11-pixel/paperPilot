@@ -542,6 +542,31 @@ def test_an_admin_can_open_any_invoice_and_its_pdf(
     assert {client.get(u).status_code for u in (unknown, f"{unknown}/file")} == {404}
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n"),
+        FakeGemini.completed("FIELDS\n", status="incomplete"),
+    ],
+)
+def test_a_read_that_finds_nothing_still_keeps_what_it_spent(
+    client: TestClient,
+    member: Account,
+    admin: Account,
+    queue: Queue,
+    gemini: FakeGemini,
+    answer: httpx2.Response,
+) -> None:
+    gemini.answers = [answer]
+    invoice = uploaded(client)
+    queue.run_all()
+
+    sign_in(client, "admin", admin)
+    seen = client.get(f"/api/v1/admin/invoices/{invoice['id']}").json()
+    assert seen["status"] == "failed"
+    assert seen["model"] and (seen["input_tokens"], seen["output_tokens"]) == (100, 42)
+
+
 def test_the_answer_is_plain_text_and_old_results_still_open(
     client: TestClient, member: Account, queue: Queue, gemini: FakeGemini, db: Session
 ) -> None:

@@ -219,3 +219,7 @@ Tags: event=triage item=BUG-003,BUG-004,BUG-005,FEAT-002,FEAT-003
 ## 2026-12-12 — BUG-004 fixed: scan panel no longer overlaps or spills out
 Reproduced as `format.test.ts` (345 minutes read "345 minutes"; red, then green). The controls row and the progress track no longer shrink, the preview gives up room instead, "Open the PDF" is an icon button, and the admin panel is shorter. Measured in headless Chrome at 1344x756 (the human's window) and 1280x680: controls end above the track, the last label sits inside the panel, no page overflow. Lesson L-003 added.
 Tags: item=BUG-004 V1:pass attempts=2
+
+## 2026-12-12 — BUG-005 fixed: a failed read keeps its model and tokens
+Reproduced as `test_a_read_that_finds_nothing_still_keeps_what_it_spent` (no data, and a cut-off answer; red, then green). `PermanentError` now carries what the answer cost and the worker stores it on the failed invoice. The admin page says "Not sent to the AI service" / "None" for a finished invoice instead of "Not read yet" / "None yet". Earlier failed invoices keep empty counts; their tokens were never stored.
+Tags: item=BUG-005 V1:pass attempts=1

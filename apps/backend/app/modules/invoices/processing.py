@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.storage import FileStorage
 from app.modules.audit import log
-from app.modules.invoices.errors import PermanentError
+from app.modules.invoices.errors import PermanentError, Spent
 from app.modules.invoices.extraction import GeminiExtractor
 from app.modules.invoices.models import Invoice
 from app.modules.organizations.models import Prompt
@@ -81,10 +81,14 @@ class Processor:
             invoice.output_tokens = reading.output_tokens
             self._audit(invoice, job, "invoice.done")
 
-    def fail(self, job: Job, reason: str) -> None:
+    def fail(self, job: Job, reason: str, spent: Spent | None = None) -> None:
         with self._waiting(job, "queued", "checking", "extracting") as invoice:
             if invoice is not None:
                 invoice.fail(reason)
+                if spent is not None:  # the AI service answered and billed it, uselessly
+                    invoice.model = spent.model
+                    invoice.input_tokens = spent.input_tokens
+                    invoice.output_tokens = spent.output_tokens
                 self._audit(invoice, job, "invoice.failed", reason=reason)
 
     @contextmanager
