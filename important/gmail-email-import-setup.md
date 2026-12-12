@@ -99,7 +99,7 @@ Optional limits (the defaults are shown):
 ```
 MAILBOX_CHECK_SECONDS=120    # how often each mailbox is checked
 MAILBOX_DAILY_LIMIT=500      # PDFs imported per organization per day
-MAILBOX_SINCE_DAYS=30        # how far back mail can be imported
+MAILBOX_SINCE_DAYS=30        # how far back a mailbox's start date may be set
 ```
 
 ### Step 8: Restart PaperPilot
