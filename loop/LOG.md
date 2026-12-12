@@ -291,3 +291,11 @@ Tags: item=BUG-006 V1:pass attempts=3 decision=ADR-0019
 ## 2026-12-12 — FEAT-003 T15 done: questions before anything removed or lost
 Asks now before: removing a required field that has a name ("Remove IRN?", "Keep it" focused; empty rows go at once), closing New organization or Add user after typing ("Discard this organization?", "Keep editing"), and taking an old prompt version over unsaved edits ("Replace your changes with version 1?"). Already asking: disable user, suspend organization, leave unsaved prompt. Questions now sit above an open form (own backdrop, navy edge). Tests for each; screenshots light and dark, desktop and phone, focus on the safe answer, no console errors. Running stack rebuilt (BUG-006 live).
 Tags: item=FEAT-003 task=T15 V1:pass attempts=3 decision=ADR-0019
+
+## 2026-12-12 — Triage: cheaper reads, target about US$0.005 a page (FEAT-002 T10)
+Human: per page cost is over $0.01, wants about $0.005 (₹1–2 a page or less), thinking low, a much shorter answer with the JSON built in code; asked for several agents to find the best approach. Measured on the latest read (1 page): 944 input tokens ($0.0014), 1,199 output ($0.0090): about 350 thinking, 300 keys/labels/confidence, 250 values, 250 line items. Output is 87% of the cost. The price itself is unsure (ADR-0018: $1.50/$7.50 used; some sources say $0.75/$3.75, which would already be $0.0052). Three research agents started: prices and cost features, compact answer format, other levers.
+Tags: event=triage item=FEAT-002 task=T10
+
+## 2026-12-12 — FEAT-002 T10: cost study done, decision pending with the human
+Three agents (prices, compact format, other levers) and live runs on the sample invoice and a synthetic scan; results in loop/work/FEAT-002-invoice-extraction/cost-study.md. Real price today is $0.75/$3.75 (so $0.0052 a page), doubling 2027-01-01. Thinking is already 0 tokens at "low". Compact format: output 1,216 → 830 with 59/59. 3.1 Flash-Lite with it: about $0.0015 a page, same accuracy on both test files. Free tier allows 20 Flash reads a day (hit during the study). No product code changed yet: model switch and the loss of per-field confidence numbers go to the human first.
+Tags: item=FEAT-002 task=T10 event=study
