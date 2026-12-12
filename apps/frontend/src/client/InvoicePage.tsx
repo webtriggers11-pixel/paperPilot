@@ -4,7 +4,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, get, post } from '../api/client'
 import { messageFor } from '../api/messages'
-import type { Extraction, Invoice } from '../api/types'
+import type { Invoice, InvoiceResult } from '../api/types'
 import { Button } from '../ui/Button'
 import { buttonClass } from '../ui/button-class'
 import { duration } from '../ui/format'
@@ -15,6 +15,7 @@ import { FieldList } from './FieldList'
 import { fieldId, INVOICES, invoiceKey, isFinished, SUMMARY } from './invoices'
 import { JsonView } from './JsonView'
 import { LineItems } from './LineItems'
+import { visible } from './review'
 import { ScanTable } from './ScanTable'
 
 export function InvoicePage() {
@@ -165,8 +166,9 @@ function Working({ status }: { status: Invoice['status'] }) {
   )
 }
 
-export function Result({ invoice, result, from }: { invoice: Invoice; result: Extraction; from: RefObject<HTMLElement | null> | null }) {
-  const { fields, line_items, line_item_columns } = result
+export function Result({ invoice, result, from }: { invoice: Invoice; result: InvoiceResult; from: RefObject<HTMLElement | null> | null }) {
+  // What the invoice holds now; the JSON tab shows the whole result, the AI's reading included.
+  const { fields, line_items, line_item_columns } = visible(result.moderated)
   const doubtful = fields.filter(({ check }) => check)
   const read = fields.filter(({ value }) => value !== null).length
   const absent = fields.filter(({ value }) => value === null)

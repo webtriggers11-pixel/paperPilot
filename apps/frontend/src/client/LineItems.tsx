@@ -1,6 +1,6 @@
 import { Maximize2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { Column, LineItem } from '../api/types'
+import type { Column } from '../api/types'
 import { Dialog } from '../ui/Dialog'
 
 const missing = (
@@ -13,15 +13,18 @@ const missing = (
 /** Amounts, quantities, rates and percentages: read best when their right edges line up. */
 const NUMBER = /^[-–+(]?\s?[₹$€£¥]?\s?[\d.,\s]*\d[\d.,\s]*%?\)?$/
 
-function numeric(column: Column, items: LineItem[]) {
+/** One billed line: no fixed shape, its keys are the columns the invoice prints. */
+type Line = { values: Record<string, string | null> }
+
+function numeric(column: Column, items: Line[]) {
   // A printed dash means nothing is there; it says nothing about the column.
   const values = items
-    .map((item) => item[column.key]?.trim())
+    .map((item) => item.values[column.key]?.trim())
     .filter((value): value is string => !!value && !/^[-–—]+$/.test(value))
   return values.length > 0 && values.filter((value) => NUMBER.test(value)).length >= values.length * 0.8
 }
 
-type Props = { columns: Column[]; items: LineItem[] }
+type Props = { columns: Column[]; items: Line[] }
 
 /** The invoice's own table: whatever columns it prints, in its order, with the same headings. */
 export function LineItems({ columns, items }: Props) {
@@ -84,7 +87,7 @@ function ItemTable({ columns, items, roomy = false }: Props & { roomy?: boolean 
   const right = new Set(columns.filter((column) => numeric(column, items)).map((column) => column.key))
   // Only columns of real text, such as descriptions, get room to wrap; short ones stay on one line.
   const prose = new Set(
-    columns.filter(({ key }) => !right.has(key) && items.some((item) => (item[key]?.length ?? 0) > 24)).map(({ key }) => key),
+    columns.filter(({ key }) => !right.has(key) && items.some((item) => (item.values[key]?.length ?? 0) > 24)).map(({ key }) => key),
   )
   const last = columns.at(-1)?.key
   return (
@@ -106,7 +109,7 @@ function ItemTable({ columns, items, roomy = false }: Props & { roomy?: boolean 
         {items.map((item, row) => (
           <tr key={row} className="border-b border-line align-top">
             {columns.map((column, index) => {
-              const value = item[column.key]
+              const value = item.values[column.key]
               const number = right.has(column.key)
               return (
                 <td

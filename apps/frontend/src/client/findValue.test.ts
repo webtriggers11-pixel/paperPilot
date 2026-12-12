@@ -1,0 +1,124 @@
+import { describe, expect, test } from 'vitest'
+import { findBox, keyFromLabel, normalise, normaliseValue, type Run, splitWords, wordsInBox } from './findValue'
+
+// The same vectors as the server's test_pages.py (plan, Data).
+describe('normalisation', () => {
+  test.each([
+    ['₹ 1,234.00', '1234'],
+    ['INV / 0912', 'inv/0912'],
+    ['Steel Bolts\nM8', 'steelboltsm8'],
+    ['$ 99', '99'],
+  ])('the value %j compares as %j', (input, normalised) => {
+    expect(normaliseValue(input)).toBe(normalised)
+  })
+
+  test.each([
+    ['₹ 1,234.00', '1234.00'],
+    ['INV / 0912', 'inv/0912'],
+    ['Steel Bolts\nM8', 'steelboltsm8'],
+    ['$ 99', '99'],
+  ])('the page text %j compares as %j', (input, normalised) => {
+    expect(normalise(input)).toBe(normalised)
+  })
+
+  test('folds case and drops every currency symbol, but only a trailing .00 of a value', () => {
+    expect(normalise('€ 5 £ 6 ¥ 7 Ab')).toBe('567ab')
+    expect(normaliseValue('1.005')).toBe('1.005')
+    expect(normaliseValue('100.00')).toBe('100')
+  })
+})
+
+/** Two lines of a page, as pdf.js gives them: the number split over two runs, the total in one. */
+const runs: Run[] = [
+  { str: 'Invoice no: INV/', x: 0.1, y: 0.1, w: 0.32, h: 0.02 },
+  { str: '0912', x: 0.42, y: 0.1, w: 0.08, h: 0.02 },
+  { str: 'Total ₹ 1,234.00', x: 0.1, y: 0.5, w: 0.32, h: 0.03 },
+]
+
+describe('findBox', () => {
+  test('places a match inside one run on its characters only', () => {
+    // "Total ₹ 1,234.00": 16 characters over 0.32, so 0.02 each; "1,234" is characters 8 to 12.
+    const box = findBox(runs, '1234')!
+    expect(box.x).toBeCloseTo(0.1 + 8 * 0.02)
+    expect(box.w).toBeCloseTo(5 * 0.02)
+    expect(box.y).toBeCloseTo(0.5)
+    expect(box.h).toBeCloseTo(0.03)
+  })
+
+  test('finds a match across two runs and covers both', () => {
+    // "INV/" is the last 4 of 16 characters of the first run.
+    const box = findBox(runs, 'inv / 0912')!
+    expect(box.x).toBeCloseTo(0.1 + 12 * 0.02)
+    expect(box.x + box.w).toBeCloseTo(0.5)
+    expect(box.y).toBeCloseTo(0.1)
+    expect(box.h).toBeCloseTo(0.02)
+  })
+
+  test('a trailing .00 of the value is ignored, a printed one still matches', () => {
+    expect(findBox(runs, '₹1,234.00')).toEqual(findBox(runs, '1234'))
+    expect(findBox(runs, '1234.00')).not.toBeNull()
+    expect(findBox([{ str: '1,234', x: 0, y: 0, w: 0.1, h: 0.1 }], '1,234.00')).not.toBeNull()
+  })
+
+  test('takes the first match on the page', () => {
+    const twice: Run[] = [
+      { str: '45', x: 0.1, y: 0.2, w: 0.04, h: 0.02 },
+      { str: '45', x: 0.6, y: 0.7, w: 0.04, h: 0.02 },
+    ]
+    expect(findBox(twice, '45')).toMatchObject({ x: 0.1, y: 0.2 })
+  })
+
+  test('gives no box when the value is not printed, empty or null', () => {
+    expect(findBox(runs, 'INV/0913')).toBeNull()
+    expect(findBox(runs, ' ')).toBeNull()
+    expect(findBox(runs, null)).toBeNull()
+    expect(findBox([], '1234')).toBeNull()
+  })
+})
+
+describe('wordsInBox', () => {
+  const words = splitWords([
+    { str: 'Steel bolts', x: 0.1, y: 0.3, w: 0.22, h: 0.02 },
+    // Printed a little lower but on the same line, and to the left of nothing else.
+    { str: 'M8', x: 0.4, y: 0.305, w: 0.04, h: 0.02 },
+    { str: 'zinc plated', x: 0.1, y: 0.33, w: 0.22, h: 0.02 },
+    { str: 'Far away', x: 0.8, y: 0.9, w: 0.16, h: 0.02 },
+  ])
+
+  test('splits runs into words placed by their characters', () => {
+    expect(words.map(({ text }) => text)).toEqual(['Steel', 'bolts', 'M8', 'zinc', 'plated', 'Far', 'away'])
+    expect(words[1].x).toBeCloseTo(0.1 + 6 * 0.02)
+    expect(words[1].w).toBeCloseTo(5 * 0.02)
+  })
+
+  test('joins the words whose centre is inside, top to bottom then left to right', () => {
+    // In shuffled order, to show the order comes from the positions.
+    const shuffled = [words[4], words[2], words[0], words[6], words[3], words[1]]
+    expect(wordsInBox(shuffled, { x: 0.05, y: 0.28, w: 0.45, h: 0.08 })).toBe('Steel bolts M8 zinc plated')
+  })
+
+  test('leaves out words whose centre is outside, even when they overlap the box', () => {
+    // The box ends at 0.25: "Steel" (0.1 to 0.2, centre 0.15) is in, "bolts" (0.22 to 0.32) overlaps but is out.
+    expect(wordsInBox(words, { x: 0, y: 0.29, w: 0.25, h: 0.03 })).toBe('Steel')
+    expect(wordsInBox(words, { x: 0.5, y: 0.5, w: 0.1, h: 0.1 })).toBe('')
+  })
+})
+
+describe('keyFromLabel', () => {
+  test('makes a key the API accepts from any label', () => {
+    expect(keyFromLabel('Vehicle No.')).toBe('vehicle_no')
+    expect(keyFromLabel('  E-Way Bill #  ')).toBe('e_way_bill')
+    expect(keyFromLabel('2nd reference')).toBe('field_2nd_reference')
+    expect(keyFromLabel('₹ ₹')).toBe('value')
+    for (const label of ['Vehicle No.', '2nd reference', '₹', 'x'.repeat(200), 'Ünïcode Labél']) {
+      expect(keyFromLabel(label, ['x'.repeat(64)])).toMatch(/^[a-z][a-z0-9_]{0,63}$/)
+    }
+  })
+
+  test('is unique among the keys taken', () => {
+    expect(keyFromLabel('Vehicle no', ['vehicle_no'])).toBe('vehicle_no_2')
+    expect(keyFromLabel('Vehicle no', new Set(['vehicle_no', 'vehicle_no_2']))).toBe('vehicle_no_3')
+    const long = keyFromLabel('a'.repeat(80), ['a'.repeat(64)])
+    expect(long).toBe(`${'a'.repeat(62)}_2`)
+  })
+})

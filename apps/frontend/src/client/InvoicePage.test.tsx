@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { animate } from 'motion/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Invoice } from '../api/types'
+import type { Invoice, InvoiceResult, ModeratedField, PredictedField, ResultMetadata } from '../api/types'
 import { type Api, clientUser, invoice as queued, openApp, problem, stubApi } from '../test/app'
 
 // Drawing a PDF needs a real browser. `animate` is the flight of the values from the paper.
@@ -13,28 +13,62 @@ vi.mock('motion/react', async (original) => {
 
 const at = (seconds: number) => new Date(Date.parse(queued.created_at) + seconds * 1000).toISOString()
 const extracting: Invoice = { ...queued, status: 'extracting', checking_at: at(2), extracting_at: at(5) }
-const done: Invoice = {
-  ...extracting,
-  status: 'done',
-  finished_at: at(14),
-  result: {
+const metadata: ResultMetadata = {
+  file_name: queued.file_name,
+  file_size: queued.file_size,
+  page_count: 1,
+  source: 'upload',
+  uploaded_at: queued.created_at,
+  extracted_at: at(14),
+  model: 'gemini-3.6-flash',
+  prompt_id: 'p-1',
+  edited_by: { kind: 'user', id: 'u-1' },
+  edited_by_name: 'Priya Raman',
+  edited_at: at(60),
+}
+const read = (key: string, label: string, value: string | null, more: Partial<PredictedField> = {}): PredictedField => ({
+  key, label, value, page: value === null ? null : 1, confidence: null, check: false, reason: '', ...more,
+})
+const kept = (field: PredictedField, more: Partial<ModeratedField> = {}): ModeratedField => ({
+  ...field, box: null, is_editable: true, is_edited: false, source: 'ai', ...more,
+})
+// The AI misread the number, and read a reference that a person then removed.
+const number = read('number', 'Invoice number', 'INV-1O482')
+const po = read('po', 'PO number', '<img src=x onerror=alert(1)>', { check: true, reason: 'Smudged print' })
+const gstin = read('supplier_gstin', 'Supplier GSTIN', null)
+const reference = read('reference', 'Old reference', 'REF-9')
+// The invoice's own columns, in its order; a required one it does not print is null.
+const columns = [
+  { key: 'description', label: 'Description' },
+  { key: 'hsn_sac', label: 'HSN/SAC' },
+  { key: 'qty', label: 'Qty' },
+  { key: 'gst', label: 'GST' },
+  { key: 'amount', label: 'Amount (₹)' },
+  { key: 'discount', label: 'Discount' },
+]
+const line = { page: 1, values: { description: 'Pallet storage', hsn_sac: '4802', qty: '45', amount: '4,275.00', discount: null } }
+const result: InvoiceResult = {
+  version: 4,
+  metadata,
+  prediction: { fields: [number, po, gstin, reference], line_item_columns: columns, line_items: [line] },
+  moderated: {
     fields: [
-      { key: 'number', label: 'Invoice number', value: 'INV-10482', confidence: null, check: false, reason: '' },
-      { key: 'po', label: 'PO number', value: '<img src=x onerror=alert(1)>', confidence: null, check: true, reason: 'Smudged print' },
-      { key: 'supplier_gstin', label: 'Supplier GSTIN', value: null, confidence: null, check: false, reason: '' },
+      kept(number, { value: 'INV-10482', is_edited: true }),
+      kept(po),
+      kept(gstin),
+      kept(reference, { removed: true, is_edited: true }),
     ],
-    // The invoice's own columns, in its order; a required one it does not print is null.
     line_item_columns: [
-      { key: 'description', label: 'Description' },
-      { key: 'hsn_sac', label: 'HSN/SAC' },
-      { key: 'qty', label: 'Qty' },
-      { key: 'gst', label: 'GST' },
-      { key: 'amount', label: 'Amount (₹)' },
-      { key: 'discount', label: 'Discount' },
+      ...columns.map((column) => ({ ...column, is_edited: false, source: 'ai' as const })),
+      { key: 'note', label: 'Note', is_edited: true, source: 'user', removed: true },
     ],
-    line_items: [{ description: 'Pallet storage', hsn_sac: '4802', qty: '45', amount: '4,275.00', discount: null }],
+    line_items: [
+      { page: 1, values: { description: 'Wrong line', amount: '1.00' }, is_edited: true, source: 'user', removed: true },
+      { ...line, is_edited: false, source: 'ai' },
+    ],
   },
 }
+const done: Invoice = { ...extracting, status: 'done', finished_at: at(14), result }
 const failed: Invoice = {
   ...queued,
   status: 'failed',
@@ -133,7 +167,7 @@ test('an invoice that finished while the user was elsewhere does not replay the 
   expect(animate).not.toHaveBeenCalled()
 })
 
-test('switches between fields, line items and JSON, and copies and downloads the JSON', async () => {
+test('the tabs show what the invoice holds now; the JSON is the whole result, copied and downloaded', async () => {
   const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
   const files: Blob[] = []
   vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
@@ -154,6 +188,11 @@ test('switches between fields, line items and JSON, and copies and downloads the
   expect(fields.getByText('Supplier GSTIN').parentElement).toHaveTextContent('Not on this invoiceRequired')
   expect(screen.getByRole('status')).toHaveTextContent('2 values read')
   expect(screen.getByText(/Required but not on this invoice/)).toHaveTextContent('Supplier GSTIN')
+  // The value a person corrected, not the AI's; a removed field is gone.
+  expect(fields.getByText('INV-10482')).toBeInTheDocument()
+  expect(fields.queryByText('INV-1O482')).not.toBeInTheDocument()
+  expect(fields.queryByText('Old reference')).not.toBeInTheDocument()
+  expect(fields.queryByText('REF-9')).not.toBeInTheDocument()
 
   const items = await openTab('Line items (1)')
   expect(items.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
@@ -167,10 +206,19 @@ test('switches between fields, line items and JSON, and copies and downloads the
   expect(items.getByRole('row', { name: /Pallet storage/ })).toHaveTextContent(
     'Pallet storage480245–not given4,275.00–not given',
   )
+  // A removed row and a removed column are gone.
+  expect(items.getAllByRole('row')).toHaveLength(2)
+  expect(items.queryByText('Wrong line')).not.toBeInTheDocument()
+  expect(items.queryByText('Note')).not.toBeInTheDocument()
 
   const json = await openTab('JSON')
-  const formatted = JSON.stringify(done.result, null, 2)
-  expect(json.getByLabelText('Extracted data as JSON').textContent).toBe(formatted)
+  const formatted = JSON.stringify(result, null, 2)
+  const shown = json.getByLabelText('Extracted data as JSON').textContent!
+  expect(shown).toBe(formatted)
+  expect(Object.keys(JSON.parse(shown))).toEqual(['version', 'metadata', 'prediction', 'moderated'])
+  // The AI's reading and the removed entries are all there.
+  expect(shown).toContain('INV-1O482')
+  expect(shown).toContain('REF-9')
   fireEvent.click(json.getByRole('button', { name: 'Copy JSON' }))
   expect(await json.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
   expect(writeText).toHaveBeenCalledWith(formatted)

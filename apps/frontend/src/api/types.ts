@@ -57,11 +57,19 @@ export type InvoiceSummary = {
   source?: InvoiceSource
 }
 export type InvoiceSource = 'upload' | 'email'
-export type ExtractedField = {
+/** Where a value is printed, as fractions of its page: origin top-left, x + w <= 1, y + h <= 1. */
+export type Box = { x: number; y: number; w: number; h: number }
+/** Who put a value there: the AI's reading, or a person. */
+export type ValueSource = 'ai' | 'user'
+
+/** One value as the AI read it. Never changed by an edit. */
+export type PredictedField = {
   key: string
   label: string
   /** Null for a required field the invoice does not print. */
   value: string | null
+  /** The one page it is printed on; null when it is found on no page or on more than one. */
+  page: number | null
   /** 0 to 100 on results read before December 2026; null on newer ones (they carry `check`). */
   confidence: number | null
   /** The model doubts the value, or our checks (GSTIN, totals) found it wrong. */
@@ -69,16 +77,83 @@ export type ExtractedField = {
   /** Why to check it; empty when there is nothing to check. */
   reason: string
 }
+/** One value as the invoice holds it now: the AI's reading plus what people changed. */
+export type ModeratedField = PredictedField & {
+  /** Only stored when a person drew it, or saved a value found on the page. Never from the AI. */
+  box: Box | null
+  is_editable: boolean
+  is_edited: boolean
+  source: ValueSource
+  /** Kept, so the change can be traced; absent until something is removed. */
+  removed?: boolean
+}
 /** A column of the invoice's own line-item table, in printed order. */
 export type Column = { key: string; label: string }
+export type ModeratedColumn = Column & { is_edited: boolean; source: ValueSource; removed?: boolean }
 /** One billed line: no fixed shape, its keys are the columns the invoice prints. */
-export type LineItem = Record<string, string | null>
-export type Extraction = { fields: ExtractedField[]; line_item_columns: Column[]; line_items: LineItem[] }
+export type PredictedLine = { page: number | null; values: Record<string, string | null> }
+export type ModeratedLine = PredictedLine & { is_edited: boolean; source: ValueSource; removed?: boolean }
+
+export type Prediction = { fields: PredictedField[]; line_item_columns: Column[]; line_items: PredictedLine[] }
+export type Moderated = { fields: ModeratedField[]; line_item_columns: ModeratedColumn[]; line_items: ModeratedLine[] }
+
+export type ActorKind = 'user' | 'admin'
+/** Facts about the file and its read, copied from the invoice; the edit facts are null until the first edit. */
+export type ResultMetadata = {
+  file_name: string
+  file_size: number
+  page_count: number | null
+  source: InvoiceSource
+  uploaded_at: string
+  extracted_at: string | null
+  model: string | null
+  prompt_id: string | null
+  edited_by: { kind: ActorKind; id: string } | null
+  edited_by_name: string | null
+  edited_at: string | null
+}
+/** The stored result (ADR-0025). The API always answers in this shape, whatever was stored. */
+export type InvoiceResult = {
+  /** Counts edits; send it back with an edit, a stale one gets 409. */
+  version: number
+  metadata: ResultMetadata
+  prediction: Prediction
+  moderated: Moderated
+}
+
+/** One change to `moderated`. Rows are counted in stored order, removed rows included. */
+export type EditOp =
+  | { op: 'set_field'; key: string; value: string | null; page?: number | null; box?: Box | null }
+  | { op: 'add_field'; key: string; label: string; value: string | null; page: number | null; box: Box | null }
+  | { op: 'remove_field'; key: string }
+  | { op: 'set_cell'; row: number; column: string; value: string | null }
+  /** `after: null` adds the row first. */
+  | { op: 'add_row'; after: number | null; values: Record<string, string | null> }
+  | { op: 'remove_row'; row: number }
+  /** `after: null` adds the column first. */
+  | { op: 'add_column'; key: string; label: string; after: string | null }
+  | { op: 'remove_column'; key: string }
+  | { op: 'rename'; of: 'field' | 'column'; key: string; label: string }
+/** The body of `PATCH /{portal}/invoices/{id}/result`: 1 to 50 ops, applied in order, all or none. */
+export type ResultEdit = { version: number; ops: EditOp[] }
+/** One entry of an invoice's edit history, newest first. */
+export type InvoiceEdit = {
+  id: string
+  at: string
+  version: number
+  actor: { kind: ActorKind; id: string; name: string }
+  /** Relative to `moderated` (`fields.<key>.value`, `line_items.<i>.values.<col>`...), or `prediction` for a Read again. */
+  path: string
+  before: unknown
+  after: unknown
+}
 export type Invoice = InvoiceSummary & {
   checking_at: string | null
   extracting_at: string | null
   can_retry: boolean
-  result: Extraction | null
+  result: InvoiceResult | null
+  /** What reading it has cost so far, in US dollars; null before the first read. */
+  cost_usd?: number | null
   prompt_version: number | null
   model: string | null
   /** Plain text from the email it came in; null for uploads. Always shown as text, never as markup. */

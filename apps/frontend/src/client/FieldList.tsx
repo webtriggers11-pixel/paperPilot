@@ -1,6 +1,6 @@
 import { animate, useReducedMotion } from 'motion/react'
 import { type RefObject, useLayoutEffect, useRef } from 'react'
-import type { ExtractedField } from '../api/types'
+import type { ModeratedField } from '../api/types'
 import { Confidence, Verdict } from '../ui/Confidence'
 import { fieldId } from './invoices'
 
@@ -11,7 +11,8 @@ const FLIGHT = 0.7
 const leavesAt = (index: number, rows: number) => (PASS * (index + 0.5)) / rows
 
 type Props = {
-  fields: ExtractedField[]
+  /** The moderated fields still on the invoice: removed ones are left out by the caller. */
+  fields: ModeratedField[]
   /** Set when the result arrived while the user watched: the values fly from this paper to their rows. */
   from: RefObject<HTMLElement | null> | null
 }

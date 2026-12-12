@@ -6,6 +6,8 @@
  * An email starting with "new" gets an account without invoices.
  * Uploaded file names choose the outcome: "fail" fails, "fast" goes from queued straight to done.
  * Mailboxes: "Connect Gmail" skips Google and lands on /admin/mailboxes/return, which connects a new address.
+ * Results are v3 (ADR-0025): PATCH .../result applies every op with a version check, .../edits lists the
+ * changes, and .../read-again reads a done invoice again (extracting, then done), keeping people's edits.
  * Sahyadri Textiles shows email import as not configured.
  */
 import { randomUUID } from 'node:crypto'
@@ -15,8 +17,12 @@ import type {
   AdminInvoiceDetail,
   AuditEvent,
   Cost,
-  Extraction,
+  EditOp,
   Invoice,
+  InvoiceEdit,
+  InvoiceResult,
+  ModeratedField,
+  Prediction,
   InvoiceStatus,
   InvoiceSummary,
   Mailbox,
@@ -28,7 +34,15 @@ import type {
 } from '../src/api/types.ts'
 import { samplePdf } from './pdf.ts'
 
-type Stored = { invoice: Invoice; organization: Organization; startedAt: number; pdf: Buffer; tokens: [number, number] | null }
+type Stored = {
+  invoice: Invoice
+  organization: Organization
+  startedAt: number
+  pdf: Buffer
+  tokens: [number, number] | null
+  /** Newest first. */
+  edits: InvoiceEdit[]
+}
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 
@@ -50,22 +64,191 @@ const LINES: string[][] = [
   ['4', 'Fuel surcharge', '', '1', '', '1,560.00', '20%', '1,560.00'],
 ]
 
-const extraction = (number: string, supplier: string): Extraction => ({
+/** What the AI reads, as the worker stores it: every value on page 1. */
+const extraction = (number: string, supplier: string): Prediction => ({
   fields: [
-    { key: 'invoice_number', label: 'Invoice number', value: number, confidence: null, check: false, reason: '' },
-    { key: 'supplier', label: 'Supplier', value: supplier, confidence: null, check: false, reason: '' },
-    { key: 'invoice_date', label: 'Invoice date', value: '2026-11-28', confidence: null, check: false, reason: '' },
-    { key: 'due_date', label: 'Due date', value: '2026-12-28', confidence: null, check: false, reason: '' },
-    { key: 'country', label: 'Country', value: 'United Kingdom', confidence: null, check: false, reason: '' },
-    { key: 'po_number', label: 'PO number', value: 'PO-7712', confidence: null, check: true, reason: 'The last two digits are smudged and could also read 17' },
-    { key: 'net_total', label: 'Net total', value: '16,125.00', confidence: null, check: false, reason: '' },
-    { key: 'vat', label: 'VAT', value: '20%, 3,225.00', confidence: null, check: false, reason: '' },
-    { key: 'total', label: 'Total due', value: 'GBP 19,350.00', confidence: null, check: false, reason: '' },
+    { key: 'invoice_number', label: 'Invoice number', value: number, page: 1, confidence: null, check: false, reason: '' },
+    { key: 'supplier', label: 'Supplier', value: supplier, page: 1, confidence: null, check: false, reason: '' },
+    { key: 'invoice_date', label: 'Invoice date', value: '2026-11-28', page: 1, confidence: null, check: false, reason: '' },
+    { key: 'due_date', label: 'Due date', value: '2026-12-28', page: 1, confidence: null, check: false, reason: '' },
+    { key: 'country', label: 'Country', value: 'United Kingdom', page: 1, confidence: null, check: false, reason: '' },
+    { key: 'po_number', label: 'PO number', value: 'PO-7712', page: 1, confidence: null, check: true, reason: 'The last two digits are smudged and could also read 17' },
+    { key: 'net_total', label: 'Net total', value: '16,125.00', page: 1, confidence: null, check: false, reason: '' },
+    { key: 'vat', label: 'VAT', value: '20%, 3,225.00', page: 1, confidence: null, check: false, reason: '' },
+    { key: 'total', label: 'Total due', value: 'GBP 19,350.00', page: 1, confidence: null, check: false, reason: '' },
   ],
   line_item_columns: COLUMNS,
   // An empty cell is left out of its line, as the API does.
-  line_items: LINES.map((cells) => Object.fromEntries(COLUMNS.flatMap(({ key }, i) => (cells[i] ? [[key, cells[i]]] : [])))),
+  line_items: LINES.map((cells) => ({
+    page: 1,
+    values: Object.fromEntries(COLUMNS.flatMap(({ key }, i) => (cells[i] ? [[key, cells[i]]] : []))),
+  })),
 })
+
+/** A fresh read: `moderated` is the prediction plus the defaults, `version` 1. */
+function fresh(prediction: Prediction, invoice: Invoice): InvoiceResult {
+  const copy: Prediction = structuredClone(prediction)
+  return {
+    version: 1,
+    metadata: {
+      file_name: invoice.file_name, file_size: invoice.file_size, page_count: invoice.page_count ?? 1, source: invoice.source ?? 'upload',
+      uploaded_at: invoice.created_at, extracted_at: invoice.finished_at, model: 'claude-opus-5-5', prompt_id: 'mock-prompt-3',
+      edited_by: null, edited_by_name: null, edited_at: null,
+    },
+    prediction,
+    moderated: {
+      fields: copy.fields.map((field) => ({ ...field, box: null, is_editable: true, is_edited: false, source: 'ai' })),
+      line_item_columns: copy.line_item_columns.map((column) => ({ ...column, is_edited: false, source: 'ai' })),
+      line_items: copy.line_items.map((line) => ({ ...line, is_edited: false, source: 'ai' })),
+    },
+  }
+}
+
+/** A Read again: the new prediction, and the edited fields and people's rows and columns kept by key. */
+function reread(previous: InvoiceResult, next: InvoiceResult): InvoiceResult {
+  const kept = previous.moderated.fields.filter((field) => field.is_edited || field.source === 'user' || field.removed)
+  const columns = previous.moderated.line_item_columns.filter(({ source }) => source === 'user')
+  return {
+    ...next,
+    version: previous.version + 1,
+    metadata: { ...next.metadata, edited_by: previous.metadata.edited_by, edited_by_name: previous.metadata.edited_by_name, edited_at: previous.metadata.edited_at },
+    moderated: {
+      fields: [...next.moderated.fields.map((field) => kept.find(({ key }) => key === field.key) ?? field), ...kept.filter(({ key }) => !next.moderated.fields.some((field) => field.key === key))],
+      line_item_columns: [...next.moderated.line_item_columns.filter(({ key }) => !columns.some((column) => column.key === key)), ...columns],
+      line_items: [...next.moderated.line_items, ...previous.moderated.line_items.filter(({ source }) => source === 'user')],
+    },
+  }
+}
+
+class Failure extends Error {
+  status: number
+  errors?: { field: string; message: string }[]
+  constructor(status: number, detail: string, errors?: { field: string; message: string }[]) {
+    super(detail)
+    this.status = status
+    this.errors = errors
+  }
+}
+
+/** Applies ops to a copy of the result, like the API's `apply_edit`: all of them or none (422). */
+function edit(entry: Stored, version: number, ops: EditOp[], actor: InvoiceEdit['actor']): InvoiceResult {
+  const current = entry.invoice.result
+  if (entry.invoice.status !== 'done' || !current) throw new Failure(409, 'This invoice is being read again.')
+  if (version !== current.version) throw new Failure(409, 'Changed by someone else. The latest version is shown.')
+  if (!Array.isArray(ops) || !ops.length || ops.length > 50) throw new Failure(422, 'Send between 1 and 50 changes.')
+  const next: InvoiceResult = structuredClone(current)
+  const { fields, line_item_columns: columns, line_items: rows } = next.moderated
+  const changes: [path: string, before: unknown, after: unknown][] = []
+  const reject = (index: number) => new Failure(422, `Change ${index + 1} cannot be applied.`)
+  const field = (key: string, index: number) => fields.find((item) => item.key === key && !item.removed) ?? (() => { throw reject(index) })()
+  const row = (at: number, index: number) => (rows[at] && !rows[at].removed ? rows[at] : (() => { throw reject(index) })())
+  const predicted = (key: string) => next.prediction.fields.find((item) => item.key === key)?.value ?? null
+  ops.forEach((op, index) => {
+    switch (op.op) {
+      case 'set_field': {
+        const found = field(op.key, index)
+        changes.push([`fields.${op.key}.value`, found.value, op.value])
+        found.value = op.value
+        if (op.page !== undefined) found.page = op.page
+        if (op.box !== undefined) found.box = op.box
+        found.is_edited = found.source === 'user' || (op.value?.trim() ?? null) !== (predicted(op.key)?.trim() ?? null)
+        Object.assign(found, { check: false, reason: '' })
+        break
+      }
+      case 'add_field': {
+        const before = fields.findIndex((item) => item.key === op.key)
+        if (before >= 0 && !fields[before].removed) throw reject(index)
+        const added: ModeratedField = {
+          key: op.key, label: op.label, value: op.value, page: op.page, box: op.box, confidence: null, check: false, reason: '',
+          is_editable: true, is_edited: true, source: 'user',
+        }
+        if (before >= 0) fields[before] = { ...added, source: fields[before].source }
+        else fields.push(added)
+        changes.push([`fields.${op.key}`, null, added])
+        break
+      }
+      case 'remove_field':
+        Object.assign(field(op.key, index), { removed: true, is_edited: true })
+        changes.push([`fields.${op.key}.removed`, false, true])
+        break
+      case 'set_cell': {
+        const found = row(op.row, index)
+        if (!columns.some(({ key, removed }) => key === op.column && !removed)) throw reject(index)
+        changes.push([`line_items.${op.row}.values.${op.column}`, found.values[op.column] ?? null, op.value])
+        found.values[op.column] = op.value
+        found.is_edited = true
+        break
+      }
+      case 'add_row': {
+        const at = op.after === null ? 0 : op.after + 1
+        rows.splice(at, 0, { page: null, values: op.values, is_edited: true, source: 'user' })
+        changes.push([`line_items.${at}`, null, op.values])
+        break
+      }
+      case 'remove_row':
+        Object.assign(row(op.row, index), { removed: true, is_edited: true })
+        changes.push([`line_items.${op.row}.removed`, false, true])
+        break
+      case 'add_column': {
+        if (columns.some(({ key }) => key === op.key)) throw reject(index)
+        const at = op.after === null ? 0 : columns.findIndex(({ key }) => key === op.after) + 1
+        if (op.after !== null && at === 0) throw reject(index)
+        columns.splice(at, 0, { key: op.key, label: op.label, is_edited: true, source: 'user' })
+        changes.push([`line_item_columns.${op.key}`, null, op.label])
+        break
+      }
+      case 'remove_column': {
+        const found = columns.find(({ key, removed }) => key === op.key && !removed)
+        if (!found) throw reject(index)
+        Object.assign(found, { removed: true, is_edited: true })
+        changes.push([`line_item_columns.${op.key}.removed`, false, true])
+        break
+      }
+      case 'rename': {
+        const found = op.of === 'field' ? field(op.key, index) : columns.find(({ key, removed }) => key === op.key && !removed)
+        if (!found) throw reject(index)
+        changes.push([`${op.of === 'field' ? 'fields' : 'line_item_columns'}.${op.key}.label`, found.label, op.label])
+        Object.assign(found, { label: op.label, is_edited: true })
+        break
+      }
+      default:
+        throw reject(index)
+    }
+  })
+  next.version += 1
+  next.metadata = { ...next.metadata, edited_by: { kind: actor.kind, id: actor.id }, edited_by_name: actor.name, edited_at: ago(0) }
+  for (const [path, before, after] of changes) entry.edits.unshift({ id: randomUUID(), at: ago(0), version: next.version, actor, path, before, after })
+  entry.invoice.result = next
+  return next
+}
+
+/** Reads a done invoice again: it goes through extracting to done, where `advance` merges the edits back. */
+function readAgain(entry: Stored, actor: InvoiceEdit['actor']) {
+  const { invoice } = entry
+  if (invoice.status !== 'done' || !invoice.result) throw new Failure(409, 'Only a finished invoice can be read again.')
+  entry.edits.unshift({
+    id: randomUUID(), at: ago(0), version: invoice.result.version, actor, path: 'prediction', before: invoice.result.prediction, after: null,
+  })
+  // Checked already: straight to reading.
+  entry.startedAt = Date.now() - 5000
+  Object.assign(invoice, { status: 'extracting', extracting_at: ago(0), finished_at: null })
+}
+
+/** The review calls both portals share, or undefined when it is none of them. */
+function review(
+  entry: Stored, method: string | undefined, path: string, body: { version: number; ops: EditOp[] }, actor: InvoiceEdit['actor'],
+  response: ServerResponse, page: (list: InvoiceEdit[]) => unknown,
+) {
+  if (method === 'PATCH' && path.endsWith('/result')) return edit(entry, body.version, body.ops, actor)
+  if (method === 'GET' && path.endsWith('/edits')) return page(entry.edits)
+  if (method === 'POST' && path.endsWith('/read-again')) {
+    readAgain(entry, actor)
+    response.statusCode = 202
+    return entry.invoice
+  }
+  return undefined
+}
+
 
 const organization = (name: string, country: string, days: number, users: number, status: Organization['status'] = 'active'): Organization => ({
   id: randomUUID(), name, country, status, created_at: ago(days * 1440), user_count: users, invoice_count: 0,
@@ -182,8 +365,9 @@ function add(org: Organization, file_name: string, status: InvoiceStatus, minute
   const finished = status === 'done' || status === 'failed'
   const created = Date.now() - minutes * 60_000
   const at = (seconds: number) => new Date(created + seconds * 1000).toISOString()
-  stored.push({
+  const entry: Stored = {
     organization: org,
+    edits: [],
     startedAt: created,
     pdf: samplePdf({ number, supplier, lines: LINES.map((c) => [c[1].split('\n')[0], c[3], c[5], c[7]] as const) }),
     tokens: finished ? [2140, 688] : null,
@@ -192,11 +376,13 @@ function add(org: Organization, file_name: string, status: InvoiceStatus, minute
       file_size: 84_000 + stored.length * 31_700, page_count: finished ? 1 : null,
       checking_at: finished ? at(1) : null, extracting_at: finished ? at(3) : null, finished_at: finished ? at(12) : null,
       failure_reason: status === 'failed' ? 'The PDF is protected with a password. Save a copy without one and upload that.' : null,
-      can_retry: status === 'failed', result: status === 'done' ? extraction(number, supplier) : null,
+      can_retry: status === 'failed', result: null,
       prompt_version: finished ? 3 : null, model: finished ? 'claude-opus-5-5' : null,
       source: email ? 'email' : 'upload', email_sender: email?.sender ?? null, email_subject: email?.subject ?? null,
     },
-  })
+  }
+  if (status === 'done') entry.invoice.result = fresh(extraction(number, supplier), entry.invoice)
+  stored.push(entry)
   org.invoice_count += 1
 }
 add(meridian, 'harbour-and-pine-november.pdf', 'done', 18)
@@ -252,12 +438,18 @@ function advance({ invoice, startedAt, ...entry }: Stored, record: Stored) {
   if (seconds > (fast ? 3 : 13)) {
     Object.assign(invoice, {
       status: 'done', page_count: 1, checking_at: at(2), extracting_at: at(fast ? 2.4 : 5), finished_at: at(fast ? 3 : 13),
-      result: extraction('INV-10482', 'Harbour & Pine Logistics'), prompt_version: 3, model: 'claude-opus-5-5',
+      prompt_version: 3, model: 'claude-opus-5-5',
     })
-    record.tokens = [2140, 688]
+    // A Read again keeps people's edits, and its cost is added to the first read's.
+    const next = fresh(extraction('INV-10482', 'Harbour & Pine Logistics'), invoice)
+    invoice.result = invoice.result ? reread(invoice.result, next) : next
+    record.tokens = record.tokens ? [record.tokens[0] + 2140, record.tokens[1] + 688] : [2140, 688]
     log('invoice.done', entry.organization, {}, 0, 'priya.raman@meridian.example')
   }
 }
+
+/** A client's view of an invoice: with what it has cost so far, which the Read again confirmation states. */
+const withCost = (entry: Stored): Invoice => ({ ...entry.invoice, cost_usd: costOf(entry.tokens).cost_usd })
 
 const summary = ({ invoice }: Stored): InvoiceSummary => ({
   id: invoice.id, file_name: invoice.file_name, file_size: invoice.file_size, page_count: invoice.page_count, status: invoice.status,
@@ -278,16 +470,6 @@ async function read(request: IncomingMessage) {
   const chunks: Buffer[] = []
   for await (const chunk of request) chunks.push(chunk as Buffer)
   return Buffer.concat(chunks)
-}
-
-class Failure extends Error {
-  status: number
-  errors?: { field: string; message: string }[]
-  constructor(status: number, detail: string, errors?: { field: string; message: string }[]) {
-    super(detail)
-    this.status = status
-    this.errors = errors
-  }
 }
 
 async function answer(request: IncomingMessage, response: ServerResponse, url: URL): Promise<unknown> {
@@ -371,6 +553,8 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
     const entry = mine.find(({ invoice }) => path.includes(invoice.id))
     if (!entry) throw new Failure(404, 'This invoice does not exist.')
     if (path.endsWith('/file')) return entry.pdf
+    const reviewed = review(entry, request.method, path, body, { kind: 'user', id: client.id, name: client.full_name }, response, cursorPaged)
+    if (reviewed !== undefined) return reviewed === entry.invoice ? withCost(entry) : reviewed
     if (path.endsWith('/retry')) {
       if (!entry.invoice.can_retry) throw new Failure(409, 'This invoice cannot be tried again.')
       entry.startedAt = Date.now()
@@ -380,7 +564,7 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
       })
       response.statusCode = 202
     }
-    return entry.invoice
+    return withCost(entry)
   }
 
   const org = organizations.find(({ id }) => path.includes(id))
@@ -397,10 +581,13 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
       })),
     )
   }
-  if (request.method === 'GET' && path.startsWith('/admin/invoices/')) {
+  if (path.startsWith('/admin/invoices/')) {
     const entry = stored.find(({ invoice }) => path.includes(invoice.id))
     if (!entry) throw new Failure(404, 'This invoice does not exist.')
     if (path.endsWith('/file')) return entry.pdf
+    const reviewed = review(entry, request.method, path, body, { kind: 'admin', id: admin.id, name: admin.full_name }, response, cursorPaged)
+    if (reviewed !== undefined && reviewed !== entry.invoice) return reviewed
+    if (reviewed === undefined && request.method !== 'GET') throw new Failure(404, 'Not found.')
     const detail: AdminInvoiceDetail = {
       ...entry.invoice, organization: { id: entry.organization.id, name: entry.organization.name },
       uploaded_by: users.get(entry.organization.id)?.[0]?.full_name ?? 'Demo User', ...costOf(entry.tokens),

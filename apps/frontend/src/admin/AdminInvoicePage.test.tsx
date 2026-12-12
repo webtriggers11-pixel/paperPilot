@@ -8,6 +8,12 @@ vi.mock('../client/PdfPage', () => ({
   PdfPage: ({ width }: { width: number }) => <div>PDF drawn {width} wide</div>,
 }))
 
+const columns = [
+  { key: 'description', label: 'Description' },
+  { key: 'hsn_sac', label: 'HSN/SAC' },
+  { key: 'amount', label: 'Amount (₹)' },
+]
+const line = { page: 1, values: { description: 'A4 paper', hsn_sac: '4802', amount: '12,129.60' } }
 const detail: AdminInvoiceDetail = {
   ...invoice,
   status: 'done',
@@ -22,13 +28,39 @@ const detail: AdminInvoiceDetail = {
   price_input_per_million: 1.5,
   price_output_per_million: 7.5,
   result: {
-    fields: [{ key: 'invoice_number', label: 'Invoice no.', value: 'KS/0912', confidence: 99, check: false, reason: '' }],
-    line_item_columns: [
-      { key: 'description', label: 'Description' },
-      { key: 'hsn_sac', label: 'HSN/SAC' },
-      { key: 'amount', label: 'Amount (₹)' },
-    ],
-    line_items: [{ description: 'A4 paper', hsn_sac: '4802', amount: '12,129.60' }],
+    version: 1,
+    metadata: {
+      file_name: invoice.file_name,
+      file_size: invoice.file_size,
+      page_count: 1,
+      source: 'upload',
+      uploaded_at: invoice.created_at,
+      extracted_at: '2026-12-11T10:00:12Z',
+      model: 'gemini-3.6-flash',
+      prompt_id: 'p-3',
+      edited_by: null,
+      edited_by_name: null,
+      edited_at: null,
+    },
+    prediction: {
+      fields: [{ key: 'invoice_number', label: 'Invoice no.', value: 'KS/0912', page: 1, confidence: 99, check: false, reason: '' }],
+      line_item_columns: columns,
+      line_items: [line],
+    },
+    moderated: {
+      fields: [
+        {
+          key: 'invoice_number', label: 'Invoice no.', value: 'KS/0912', page: 1, confidence: 99, check: false, reason: '',
+          box: null, is_editable: true, is_edited: false, source: 'ai',
+        },
+        {
+          key: 'po_number', label: 'PO number', value: 'PO-1', page: null, confidence: null, check: false, reason: '',
+          box: null, is_editable: true, is_edited: true, source: 'user', removed: true,
+        },
+      ],
+      line_item_columns: columns.map((column) => ({ ...column, is_edited: false, source: 'ai' as const })),
+      line_items: [{ ...line, is_edited: false, source: 'ai' }],
+    },
   },
 }
 
@@ -52,7 +84,9 @@ test('an admin sees any client invoice with who uploaded it, its cost and its re
   expect(facts).toHaveTextContent('Version 3')
   expect(facts).toHaveTextContent('944 in, 1,199 out')
   expect(within(facts).getByRole('link', { name: /Meridian Foods/ })).toHaveAttribute('href', '/admin/organizations/o-1')
+  // The removed field is not counted or shown.
   expect(screen.getByRole('status')).toHaveTextContent('1 value read')
+  expect(screen.queryByText('PO number')).not.toBeInTheDocument()
 
   // The table is wider than its panel: it says so and opens in full.
   const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900)
@@ -65,6 +99,11 @@ test('an admin sees any client invoice with who uploaded it, its cost and its re
   expect(whole.getByRole('row', { name: /A4 paper/ })).toHaveTextContent('A4 paper480212,129.60')
   fireEvent.click(whole.getByRole('button', { name: 'Close' }))
   wide.mockRestore()
+
+  // The JSON is the whole result: the file's facts, the AI's reading and the reviewed copy.
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'JSON' }), { button: 0 })
+  const json = within(await screen.findByRole('tabpanel', { name: 'JSON' })).getByLabelText('Extracted data as JSON').textContent!
+  expect(JSON.parse(json)).toEqual(detail.result)
 
   // The PDF comes from the admin's door, and is drawn larger, not stretched, when zoomed.
   expect(await screen.findByText('PDF drawn 430 wide')).toBeInTheDocument()
