@@ -37,7 +37,7 @@ Frontend tasks work from the plan's "Data model / contracts" section, not from b
 
 ---
 
-- [ ] T1: Backend foundation: the v3 shape, readers, the history table and migration 0007.
+- [x] T1: Backend foundation: the v3 shape, readers, the history table and migration 0007.
   - **Dependency.** Add `ocrmypdf>=17.15,<18` to `pyproject.toml` (Q10). Re-lock both files with
     the STACK.md command, without `--upgrade`, so no other pin moves.
   - **`invoices/stored.py`** (plan §1). The v3 models, plus:

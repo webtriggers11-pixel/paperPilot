@@ -624,3 +624,7 @@ Implementer commit 03e8c13, merged (merge commit message given the FEAT-010 ID).
 Tags: item=FEAT-010
 Verify on main after the T5 merge (on top of T6): VERIFY: PASS steps=13 mode=full shuffle=off.
 Tags: V1:pass attempts=1 item=FEAT-010
+
+## 2026-12-12 — FEAT-010 T1 done: backend foundation
+Implementer commit ff35951, merged into main (merge commit named with FEAT-010). Verify on main after the merge: VERIFY: PASS steps=13 mode=full shuffle=off. Covered: the v3 stored shape and `read_stored` for both shapes, `merge_reread`, `search_text`, the `invoice_edits` table, the relaxed done constraint, `restart()` keeping the result, text-copy storage, and migration 0007 (tested on 1,203 rows, idempotent, with downgrade). Added `ocrmypdf>=17.15,<18` (approved, Q10); the re-lock only adds lines, and the lock was installed into the shared .venv. Deviations: the worker still writes the old shape until T3 (the API converts it); `Located` lives in stored.py.
+Tags: V1:pass attempts=1 item=FEAT-010
