@@ -423,3 +423,12 @@ Tags: event=reproduced item=BUG-008
 ## 2026-12-12 — ADR-0022 accepted (confidence: Medium, depth: Quick check)
 Stopped invoices are failed by a sweep in the scheduler loop; killed jobs are dead-lettered (task_acks_on_failure_or_timeout=False); limits 300/330 s; LOST_IN_WORK 35 min. For BUG-008.
 Tags: event=adr adr=ADR-0022 item=BUG-008
+
+## 2026-12-12 — BUG-008 fixed, V1
+Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (315 backend, 100 frontend). Commit 586af9b.
+Tags: V1:pass attempts=2 item=BUG-008
+
+## 2026-12-12 — BUG-007 V2 round 1: code-reviewer request-changes, fixed
+Reviewer: VERIFY: PASS steps=9 at 603196b; regression guard proven (4 tests red without the source fix: (100, 42) != (300, 126), (None, None) != (500, 210), 8.8e-05 != 0.000176, (100, 42) != (200, 84)). Findings: keep() error escapes the task (medium), late duplicate overwrites model (low), outdated-fail path untested (low). Two new tests red first ('extracting' == 'done'; 'gemini-4-hydrogen' == 'gemini-3.1-flash-lite'), then fixed. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (318 backend, 100 frontend).
+TAGS: V2:request-changes cats=error-handling,correctness,missing-test regression-guard:proven
+Tags: V1:pass attempts=1 item=BUG-007

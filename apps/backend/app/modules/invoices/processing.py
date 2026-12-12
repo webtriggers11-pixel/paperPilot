@@ -101,7 +101,7 @@ class Processor:
             invoice = db.get(Invoice, invoice_id, with_for_update=True)
             if invoice is not None:
                 for each in spent:
-                    invoice.record(each)
+                    invoice.record(each, latest=False)
 
     @contextmanager
     def _waiting(self, job: Job, *statuses: str) -> Iterator[Invoice | None]:

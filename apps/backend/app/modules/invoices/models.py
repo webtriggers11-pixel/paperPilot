@@ -123,16 +123,18 @@ class Invoice(Record):
         # What earlier reads cost stays: it was billed (BUG-006, ADR-0019).
         self.checking_at = self.extracting_at = self.finished_at = None
 
-    def record(self, spent: Spent) -> None:
+    def record(self, spent: Spent, *, latest: bool = True) -> None:
         """Adds what the AI service's answer cost, useful or not, to what earlier reads cost.
 
-        The model and prices are those of the latest read.
+        The model and prices are those of the latest read. A read whose answer was not used
+        (`latest=False`) adds its cost but names the model only when none is named yet.
         """
-        self.model = spent.model
+        if latest or self.model is None:
+            self.model = spent.model
+            self.price_input_per_million = spent.price_input_per_million
+            self.price_output_per_million = spent.price_output_per_million
         self.input_tokens = _plus(self.input_tokens, spent.input_tokens)
         self.output_tokens = _plus(self.output_tokens, spent.output_tokens)
-        self.price_input_per_million = spent.price_input_per_million
-        self.price_output_per_million = spent.price_output_per_million
         self.cost_usd = _plus(self.cost_usd, spent.cost_usd)
 
     def fail(self, reason: str) -> None:

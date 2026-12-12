@@ -42,3 +42,9 @@ BUG-008 handles the time limits.
 
 **Lesson:** none new; the same family as BUG-005 and BUG-006 (every path that ends a read must keep
 its spend).
+
+## V2 round 1 (code-reviewer: request-changes) and changes
+
+1. An error while keeping the spend escaped the task, which Celery then acknowledged, so the invoice stayed extracting. Now it is logged by type and the retry or dead-letter goes ahead. Test: `test_when_keeping_the_spend_fails_the_job_is_still_retried`.
+2. A late duplicate's spend overwrote the invoice's model and prices. Now `record(latest=False)` adds the cost and names the model only when none is named yet. Test: `test_a_late_duplicate_keeps_the_model_of_the_saved_result`.
+3. The outdated-fail path had no test. Added: `test_a_late_duplicate_that_fails_for_good_is_still_billed`.

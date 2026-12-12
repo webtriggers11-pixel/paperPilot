@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from pypdf import PdfWriter
 from sqlalchemy import select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.queue import CHECK_INVOICE, EXTRACT_INVOICE, create_queue
@@ -1079,3 +1080,58 @@ def test_a_malformed_job_goes_to_the_dead_letter_queue(queue: Queue) -> None:
     # BUG-008: it was acknowledged and dropped, seen only in the worker's log.
     queue.run((EXTRACT_INVOICE, ("not-an-id", 1, "r")))
     assert queue.dead == 1
+
+
+def test_when_keeping_the_spend_fails_the_job_is_still_retried(
+    client: TestClient,
+    member: Account,
+    queue: Queue,
+    gemini: FakeGemini,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BUG-007 review: an error while keeping the spend escaped the task, which was acknowledged.
+    def broken(*_: object) -> None:
+        raise OperationalError("UPDATE", {}, Exception("down"))
+
+    monkeypatch.setattr(Processor, "keep", broken)
+    gemini.answers = [FakeGemini.completed("not in the format"), FakeGemini.completed(ANSWER)]
+    invoice = uploaded(client)
+    queue.run_all()
+    assert get(client, invoice)["status"] == "done"
+
+
+def test_a_late_duplicate_keeps_the_model_of_the_saved_result(
+    client: TestClient, member: Account, admin: Account, two_models: Queue, gemini: FakeGemini
+) -> None:
+    invoice = uploaded(client)
+    two_models.run(two_models.jobs.pop(0))
+    [extraction] = two_models.jobs
+    gemini.meanwhile = lambda: two_models.run(extraction)
+    # The duplicate reads first and is done with the cheap model; the first delivery doubted its
+    # cheap answer and asked the careful model, too late.
+    gemini.answers = [
+        FakeGemini.completed(ANSWER),
+        FakeGemini.completed(DOUBTED),
+        FakeGemini.completed(ANSWER),
+    ]
+    two_models.run_all()
+
+    seen = admin_view(client, admin, invoice)
+    assert seen["status"] == "done" and seen["model"] == FIRST
+    assert seen["cost_usd"] == pytest.approx(2 * CHEAP + CAREFUL)
+
+
+def test_a_late_duplicate_that_fails_for_good_is_still_billed(
+    client: TestClient, member: Account, admin: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    invoice = uploaded(client)
+    queue.run(queue.jobs.pop(0))
+    [extraction] = queue.jobs
+    gemini.meanwhile = lambda: queue.run(extraction)
+    nothing = FakeGemini.completed("FIELDS\nCOLUMNS\nLINES\n")
+    gemini.answers = [FakeGemini.completed(ANSWER), nothing]
+    queue.run_all()
+
+    seen = admin_view(client, admin, invoice)
+    assert seen["status"] == "done"
+    assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
