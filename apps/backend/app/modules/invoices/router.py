@@ -17,6 +17,13 @@ from app.core.infrastructure import Infrastructure
 from app.core.storage import FileStorage
 from app.modules.audit import log
 from app.modules.auth.access import Admin, Member, Membership
+from app.modules.invoices.editing import (
+    Actor,
+    EditRejected,
+    ResultEdit,
+    apply_edit,
+    history_rows,
+)
 from app.modules.invoices.intake import (
     HEAD_SIZE,
     MAX_FILE_SIZE,
@@ -25,7 +32,7 @@ from app.modules.invoices.intake import (
     is_pdf,
     send_check,
 )
-from app.modules.invoices.models import FINISHED, Invoice, InvoiceStatus
+from app.modules.invoices.models import FINISHED, Invoice, InvoiceEdit, InvoiceStatus
 from app.modules.invoices.stored import StoredResult, read_stored
 from app.modules.organizations.models import Organization, Prompt, User
 
@@ -118,6 +125,25 @@ class AdminSummary(BaseModel):
     days: list[Day]
 
 
+class EditActor(BaseModel):
+    kind: Literal["user", "admin"]
+    id: UUID
+    name: str
+
+
+class InvoiceEditOut(BaseModel):
+    """One change in an invoice's history (ADR-0025). `path` is relative to `moderated`, or
+    `prediction` for a Read again, whose `before` is the reading it replaced."""
+
+    id: UUID
+    at: datetime
+    version: int
+    actor: EditActor
+    path: str
+    before: Any
+    after: Any
+
+
 def _storage(request: Request) -> FileStorage:
     return request.app.state.storage
 
@@ -155,7 +181,7 @@ async def upload_invoice(
     committing = False
     try:
         await asyncio.to_thread(storage.save, invoice.id, file.file)
-        _audit(db, request, member, invoice, "invoice.uploaded")
+        _audit(db, request, _user(member), invoice, "invoice.uploaded")
         committing = True
         await db.commit()
     except BaseException:
@@ -163,7 +189,7 @@ async def upload_invoice(
         if not committing or not await _was_saved(services, invoice.id):
             await asyncio.to_thread(storage.delete, invoice.id)
         raise
-    await _start(db, request, member, invoice)
+    await _start(db, request, _user(member), invoice)
     return await _invoice_out(db, invoice)
 
 
@@ -246,9 +272,33 @@ async def retry_invoice(
     if not invoice.can_retry:
         raise HTTPException(409, "Only a failed invoice can be retried.")
     invoice.restart()
-    _audit(db, request, member, invoice, "invoice.retried")
+    _audit(db, request, _user(member), invoice, "invoice.retried")
     await db.commit()
-    await _start(db, request, member, invoice)
+    await _start(db, request, _user(member), invoice)
+    return await _invoice_out(db, invoice)
+
+
+@client_router.patch("/invoices/{invoice_id}/result")
+async def edit_result(
+    invoice_id: UUID, body: ResultEdit, member: Member, request: Request, db: Database
+) -> StoredResult:
+    invoice = await _find(db, member, invoice_id, lock=True)
+    return await _edit(db, request, _user(member), invoice, body)
+
+
+@client_router.get("/invoices/{invoice_id}/edits")
+async def list_edits(
+    invoice_id: UUID, member: Member, db: Database, cursor: Cursor
+) -> CursorPage[InvoiceEditOut]:
+    return await _edits(db, await _find(db, member, invoice_id), cursor)
+
+
+@client_router.post("/invoices/{invoice_id}/read-again", status_code=202)
+async def read_again(
+    invoice_id: UUID, member: Member, request: Request, db: Database
+) -> InvoiceOut:
+    invoice = await _find(db, member, invoice_id, lock=True)
+    await _read_again(db, request, _user(member), invoice)
     return await _invoice_out(db, invoice)
 
 
@@ -300,7 +350,10 @@ async def list_all_invoices(
 
 @admin_router.get("/invoices/{invoice_id}")
 async def get_any_invoice(invoice_id: UUID, _: Admin, db: Database) -> AdminInvoiceOut:
-    invoice = await _find_any(db, invoice_id)
+    return await _admin_invoice_out(db, await _find_any(db, invoice_id))
+
+
+async def _admin_invoice_out(db: AsyncSession, invoice: Invoice) -> AdminInvoiceOut:
     out = await _invoice_out(db, invoice)
     organization, uploader = (
         await db.execute(
@@ -321,6 +374,30 @@ async def get_any_invoice_file(
     invoice_id: UUID, _: Admin, db: Database, storage: Storage
 ) -> FileResponse:
     return await _file_response(storage, await _find_any(db, invoice_id))
+
+
+@admin_router.patch("/invoices/{invoice_id}/result")
+async def edit_any_result(
+    invoice_id: UUID, body: ResultEdit, admin: Admin, request: Request, db: Database
+) -> StoredResult:
+    invoice = await _find_any(db, invoice_id, lock=True)
+    return await _edit(db, request, _admin(admin), invoice, body)
+
+
+@admin_router.get("/invoices/{invoice_id}/edits")
+async def list_any_edits(
+    invoice_id: UUID, _: Admin, db: Database, cursor: Cursor
+) -> CursorPage[InvoiceEditOut]:
+    return await _edits(db, await _find_any(db, invoice_id), cursor)
+
+
+@admin_router.post("/invoices/{invoice_id}/read-again", status_code=202)
+async def read_any_again(
+    invoice_id: UUID, admin: Admin, request: Request, db: Database
+) -> AdminInvoiceOut:
+    invoice = await _find_any(db, invoice_id, lock=True)
+    await _read_again(db, request, _admin(admin), invoice)
+    return await _admin_invoice_out(db, invoice)
 
 
 @admin_router.get("/summary")
@@ -375,7 +452,7 @@ async def _find(
     return invoice
 
 
-async def _start(db: AsyncSession, request: Request, member: Membership, invoice: Invoice) -> None:
+async def _start(db: AsyncSession, request: Request, actor: Actor, invoice: Invoice) -> None:
     """Queues a saved invoice. The worker must be able to find it, so commit first."""
     queue = request.app.state.queue
     try:
@@ -390,13 +467,13 @@ async def _start(db: AsyncSession, request: Request, member: Membership, invoice
             return  # RabbitMQ had received it; only its confirmation was lost.
         reason = QUEUE_FAILED
         invoice.fail(reason)
-        _audit(db, request, member, invoice, "invoice.failed", reason=reason)
+        _audit(db, request, actor, invoice, "invoice.failed", reason=reason)
         await db.commit()
         raise HTTPException(503, reason) from error
 
 
-async def _find_any(db: AsyncSession, invoice_id: UUID) -> Invoice:
-    invoice = await db.get(Invoice, invoice_id)
+async def _find_any(db: AsyncSession, invoice_id: UUID, *, lock: bool = False) -> Invoice:
+    invoice = await db.get(Invoice, invoice_id, with_for_update=lock)
     if invoice is None:
         raise HTTPException(404, "This invoice does not exist.")
     return invoice
@@ -440,10 +517,92 @@ async def _invoice_out(db: AsyncSession, invoice: Invoice) -> InvoiceOut:
     return out
 
 
+def _user(member: Membership) -> Actor:
+    return Actor("user", member.user.id, member.user.full_name)
+
+
+def _admin(user: User) -> Actor:
+    return Actor("admin", user.id, user.full_name)
+
+
+async def _edit(
+    db: AsyncSession, request: Request, actor: Actor, invoice: Invoice, body: ResultEdit
+) -> StoredResult:
+    """Applies a PATCH to a locked invoice: the version is checked under the lock, so of two
+    edits sent at one version exactly one is saved (AC7). History and audit go in the same
+    transaction as the edit (AC11)."""
+    if invoice.status != "done" or invoice.result is None:
+        raise HTTPException(409, "This invoice is being read again.")
+    if body.version != read_stored(invoice.result, invoice).version:
+        raise HTTPException(409, "Changed by someone else. The latest version is shown.")
+    try:
+        changes = apply_edit(invoice, body.ops, actor)
+    except EditRejected as error:
+        # Fixed text that names the change's position, never what was sent (AC8).
+        raise HTTPException(422, str(error)) from None
+    stored = StoredResult.model_validate(invoice.result)
+    db.add_all(history_rows(invoice.id, invoice.organization_id, stored.version, changes, actor))
+    # The count only: the values are invoice contents.
+    _audit(
+        db, request, actor, invoice, "invoice.edited", version=stored.version, changes=len(changes)
+    )
+    await db.commit()
+    return stored
+
+
+async def _edits(db: AsyncSession, invoice: Invoice, cursor: Cursor) -> CursorPage[InvoiceEditOut]:
+    """The invoice's history, newest first, with each editor's name."""
+    query = (
+        select(InvoiceEdit, User.full_name)
+        .join(User, User.id == InvoiceEdit.actor_id)
+        .where(InvoiceEdit.invoice_id == invoice.id)
+    )
+    rows, after, total, limited = await read_page(db, query, InvoiceEdit.id, cursor)
+    items = [
+        InvoiceEditOut(
+            id=edit.id,
+            at=edit.created_at,
+            version=edit.version,
+            actor=EditActor(kind=edit.actor_kind, id=edit.actor_id, name=name),
+            path=edit.path,
+            before=edit.before,
+            after=edit.after,
+        )
+        for edit, name in rows
+    ]
+    return CursorPage[InvoiceEditOut](
+        items=items, next=after, total=total, total_is_limited=limited
+    )
+
+
+async def _read_again(db: AsyncSession, request: Request, actor: Actor, invoice: Invoice) -> None:
+    """Queues a done invoice for a new read (AC20). The result stays on the row and the worker
+    merges people's edits into the new read; the reading it replaces goes into the history."""
+    if invoice.status != "done" or invoice.result is None:
+        raise HTTPException(409, "Only a finished invoice can be read again.")
+    stored = read_stored(invoice.result, invoice)
+    db.add(
+        InvoiceEdit(
+            invoice_id=invoice.id,
+            organization_id=invoice.organization_id,
+            actor_kind=actor.kind,
+            actor_id=actor.id,
+            version=stored.version,
+            path="prediction",
+            before=stored.prediction.model_dump(mode="json"),
+            after=None,
+        )
+    )
+    _audit(db, request, actor, invoice, "invoice.read_again")
+    invoice.restart()
+    await db.commit()
+    await _start(db, request, actor, invoice)
+
+
 def _audit(
     db: AsyncSession,
     request: Request,
-    member: Membership,
+    actor: Actor,
     invoice: Invoice,
     action: str,
     **details: Any,
@@ -452,7 +611,7 @@ def _audit(
         db,
         request,
         action,
-        actor_id=member.user.id,
+        actor_id=actor.id,
         organization_id=invoice.organization_id,
         target_id=invoice.id,
         **details,
