@@ -441,3 +441,22 @@ Tags: V2:approve item=BUG-007
 ## 2026-12-12 — BUG-009 reproduced
 Three tests red for the right reason: upload whose commit raises after saving → file gone (`exists()` False); storage fsyncs the file but not the folder (`[False] == [False, True]`) and leaves `.part`; Gmail import whose session errors after commit → files `[]`. Decision check: ADR-0009 (files before the row) and ADR-0021 (remove files of a failed transaction) assumed a commit error means nothing was saved; that is not so for an error after COMMIT was sent.
 Tags: event=reproduced item=BUG-009
+
+## 2026-12-12 — BUG-009 fixed, V1
+Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (321 backend, 100 frontend). Commit 4f13adf.
+Tags: V1:pass attempts=3 item=BUG-009
+
+## 2026-12-12 — BUG-009 V2: code-reviewer approve, security-reviewer approve
+Code reviewer: VERIFY: PASS steps=9 mode=full shuffle=off (321 backend, 100 frontend); regression guard proven (3 tests red without the source). Lows: a fresh read may run before a just-sent COMMIT is visible (accepted, noted); no upload test that a file is deleted when nothing was saved (to add); skip the query when nothing was saved (to do). Security: no user-controlled path, logs carry types only, orphans never served, auth unchanged.
+TAGS: V2:approve cats=correctness,missing-test,simplicity regression-guard:proven
+TAGS: V2:approve cats=none
+Tags: V2:approve item=BUG-009
+
+## 2026-12-12 — BUG-008 V2 round 1: request-changes; redesigned (ADR-0023 supersedes ADR-0022)
+Reviewer: VERIFY: PASS at c2f3a0c; regression guard proven for all three tests. HIGH: time sweep fails invoices waiting in a backlog. MEDIUM: a hard-limit kill is requeued up to the delivery limit, not dead-lettered at once. Redesign: the scheduler drains invoice.dead and fails only invoices whose dead-lettered job is still current; LOST_IN_WORK back to 20 min. New tests red first (sweep failed the waiting invoices; run_once had no dead_letters). Live: rebuilt stack, scheduler drained the one real dead letter (an old attempt of a done invoice): invoice.dead 0, nothing failed, ready 200. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off (323 backend, 100 frontend).
+TAGS: V2:request-changes cats=correctness,adr-violation,weak-test regression-guard:proven
+Tags: V1:pass attempts=4 item=BUG-008
+
+## 2026-12-12 — ADR-0023 accepted (confidence: Medium, depth: Quick check)
+The scheduler drains the dead-letter queue and fails the invoices of jobs RabbitMQ gave up on; supersedes ADR-0022.
+Tags: event=adr adr=ADR-0023 item=BUG-008

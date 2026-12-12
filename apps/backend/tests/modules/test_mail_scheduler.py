@@ -1,16 +1,18 @@
 """The mail scheduler, the mail.check queue and the worker's mail task (AC9)."""
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import create_engine, select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.core.queue import CHECK_MAILBOX, MAIL_CHECK, create_queue
+from app.core.queue import CHECK_INVOICE, CHECK_MAILBOX, EXTRACT_INVOICE, MAIL_CHECK, create_queue
 from app.core.storage import FileStorage
 from app.mail_scheduler import run, run_once
 from app.models import AuditEvent, Invoice, Mailbox, Organization
@@ -207,32 +209,83 @@ def stalled_invoice(db: Session, member: Account, status: str, started: datetime
         status=status,
         queued_at=started,
         checking_at=started,
-        extracting_at=started if status == "extracting" else None,
+        extracting_at=started if status in ("extracting", "done") else None,
+        finished_at=started if status == "done" else None,
+        result={"fields": [], "line_items": []} if status == "done" else None,
     )
     db.add(invoice)
     db.commit()
     return invoice
 
 
-def test_invoices_whose_work_stopped_are_failed_with_a_reason(
+def test_invoices_waiting_long_in_a_queue_are_not_failed(
     db: Session, sessions: sessionmaker[Session], config: Settings, member: Account
 ) -> None:
-    # BUG-008: a killed or dead-lettered job left its invoice in progress for ever.
-    now = datetime.now(UTC)
-    long_ago = now - LOST_IN_WORK - timedelta(minutes=1)
-    stopped = [
+    # BUG-008 review: a long backlog is not a lost job; only RabbitMQ's dead letters say that.
+    long_ago = datetime.now(UTC) - LOST_IN_WORK - timedelta(hours=1)
+    waiting = [
         stalled_invoice(db, member, "checking", long_ago),
         stalled_invoice(db, member, "extracting", long_ago),
     ]
-    working = stalled_invoice(db, member, "extracting", now - timedelta(minutes=5))
-
-    run_once(sessions, Sent(), config, now=now)
-
+    run_once(sessions, Sent(), config)
     db.expire_all()
-    for invoice in stopped:
+    assert [db.get(Invoice, invoice.id).status for invoice in waiting] == [
+        "checking",
+        "extracting",
+    ]
+
+
+@dataclass
+class Letter:
+    task: str | None
+    args: object
+    acked: bool = False
+
+    def ack(self) -> None:
+        self.acked = True
+
+
+def test_dead_lettered_jobs_fail_their_invoice_and_leave_the_queue(
+    db: Session, sessions: sessionmaker[Session], config: Settings, member: Account
+) -> None:
+    # BUG-008: a job RabbitMQ gave up on (crash loop, hard time limit, error while failing) left
+    # its invoice in progress for ever.
+    now = datetime.now(UTC)
+    checking = stalled_invoice(db, member, "checking", now)
+    extracting = stalled_invoice(db, member, "extracting", now)
+    retried = stalled_invoice(db, member, "extracting", now)
+    retried.attempt = 2  # the client retried; the dead letter is of the first attempt
+    done = stalled_invoice(db, member, "done", now)
+    db.commit()
+    letters = [
+        Letter(CHECK_INVOICE, [str(checking.id), 1, "r1"]),
+        Letter(EXTRACT_INVOICE, [str(extracting.id), 1, "r2"]),
+        Letter(EXTRACT_INVOICE, [str(retried.id), 1, "r3"]),
+        Letter(EXTRACT_INVOICE, [str(done.id), 1, "r4"]),
+        Letter(EXTRACT_INVOICE, ["not-an-id", 1, "r5"]),
+        Letter(CHECK_MAILBOX, [str(uuid4()), "r6"]),
+        Letter(None, "not a job"),
+    ]
+
+    run_once(sessions, Sent(), config, dead_letters=lambda: letters)
+
+    assert all(letter.acked for letter in letters)
+    db.expire_all()
+    for invoice in (checking, extracting):
         failed = db.get(Invoice, invoice.id)
         assert (failed.status, failed.failure_reason) == ("failed", STOPPED)
-        assert failed.can_retry
         [event] = db.scalars(select(AuditEvent).where(AuditEvent.target_id == invoice.id))
         assert (event.action, event.details) == ("invoice.failed", {"reason": STOPPED})
-    assert db.get(Invoice, working.id).status == "extracting"
+    assert db.get(Invoice, retried.id).status == "extracting"
+    assert db.get(Invoice, done.id).status == "done"
+
+
+def test_a_dead_letter_that_cannot_be_handled_stays_in_the_queue(
+    db: Session, sessions: sessionmaker[Session], config: Settings, member: Account
+) -> None:
+    invoice = stalled_invoice(db, member, "extracting", datetime.now(UTC))
+    letter = Letter(EXTRACT_INVOICE, [str(invoice.id), 1, "r"])
+    broken = sessionmaker(create_engine("postgresql+psycopg://x:y@127.0.0.1:1/z"))
+    with pytest.raises(OperationalError):  # from the connector step that follows
+        run_once(broken, Sent(), config, dead_letters=lambda: [letter])
+    assert not letter.acked

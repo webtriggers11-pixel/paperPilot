@@ -1,6 +1,7 @@
 """Sends the Gmail connector checks: `python -m app.mail_scheduler` (AC9, ADR-0021).
 
-Each run first fails the invoices whose work stopped (BUG-008, ADR-0022).
+Each run first drains the dead-letter queue, failing the invoices of jobs RabbitMQ gave up on
+(BUG-008, ADR-0023).
 
 Every PAPERPILOT_MAILBOX_CHECK_SECONDS it moves the due active connectors of active organizations
 forward and sends one `mailboxes.check` job each to the `mail.check` queue. Any number of copies
@@ -23,7 +24,7 @@ import app.models  # noqa: F401 - foreign keys need every table
 from app.core.config import Settings
 from app.core.queue import CHECK_MAILBOX, create_queue
 from app.modules.invoices.intake import TaskSender
-from app.modules.invoices.stopped import fail_stopped
+from app.modules.invoices.stopped import DeadLetters, fail_dead_letters, read_dead_letters
 from app.modules.mailboxes.models import ACTIVE, Mailbox
 from app.modules.organizations.models import Organization
 
@@ -39,18 +40,20 @@ def run_once(
     queue: TaskSender,
     settings: Settings,
     now: datetime | None = None,
+    dead_letters: DeadLetters | None = None,
 ) -> list[UUID]:
-    """Fails stopped invoices, claims the due connectors, then sends their checks.
+    """Drains the dead-letter queue, claims the due connectors, then sends their checks.
 
     Returns the IDs of the connectors whose checks were sent.
     """
     now = now or datetime.now(UTC)
-    try:
-        if stopped := fail_stopped(sessions, now):
-            logger.warning("failed %s invoices whose work stopped", stopped)
-    except Exception as error:
-        # The type only, as below; the connectors are still checked.
-        logger.warning("stopped invoice sweep failed: %s", type(error).__name__)
+    if dead_letters is not None:
+        try:
+            if failed := fail_dead_letters(sessions, dead_letters()):
+                logger.warning("failed %s invoices whose jobs were dead-lettered", failed)
+        except Exception as error:
+            # The type only, as below; the letters stay queued and the connectors are checked.
+            logger.warning("dead-letter drain failed: %s", type(error).__name__)
     due = (
         select(Mailbox.id)
         .join(Organization, Organization.id == Mailbox.organization_id)
@@ -95,12 +98,13 @@ def run(
     settings: Settings,
     sleep: Callable[[float], None] = time.sleep,
     runs: int | None = None,
+    dead_letters: DeadLetters | None = None,
 ) -> None:
     """The loop. `runs` limits it for tests; the service runs until it is stopped."""
     done = 0
     while runs is None or done < runs:
         try:
-            run_once(sessions, queue, settings)
+            run_once(sessions, queue, settings, dead_letters=dead_letters)
         except Exception as error:
             # The type only: a database error's text can hold its connection details.
             logger.warning("mail scheduler run failed: %s", type(error).__name__)
@@ -113,4 +117,10 @@ if __name__ == "__main__":
     settings = Settings()
     engine = create_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
     logger.info("mail scheduler started, every %s s", settings.mailbox_check_seconds)
-    run(sessionmaker(engine, expire_on_commit=False), create_queue(settings), settings)
+    queue = create_queue(settings)
+    run(
+        sessionmaker(engine, expire_on_commit=False),
+        queue,
+        settings,
+        dead_letters=lambda: read_dead_letters(queue),
+    )

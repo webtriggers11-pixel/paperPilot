@@ -40,3 +40,16 @@ The time limits were also set before the two-model read (ADR-0020).
 - A malformed job is rejected to the dead-letter queue.
 
 **Lesson:** none new.
+
+## V2 round 1 (code-reviewer: request-changes) and the redesign (ADR-0023, supersedes ADR-0022)
+
+1. HIGH: the time-based sweep also failed invoices that were only waiting in a backlog. A first Gmail import of hundreds of PDFs takes longer than 35 minutes, and `checking_at` and `extracting_at` don't move while a job waits. Replaced: each scheduler run drains `invoice.dead` and fails an invoice only when its dead-lettered job is still the current step and attempt. `LOST_IN_WORK` is back to 20 minutes.
+   - `test_invoices_waiting_long_in_a_queue_are_not_failed`: red with the sweep.
+   - `test_dead_lettered_jobs_fail_their_invoice_and_leave_the_queue`
+   - `test_a_dead_letter_that_cannot_be_handled_stays_in_the_queue`
+2. MEDIUM: a hard-limit kill is requeued up to the delivery limit, not dead-lettered at once (Celery 5.7 `on_timeout`). The comment and ADR are corrected and the extra paid runs are noted. The test was renamed `..._is_not_acknowledged_...`.
+3. LOW: the test of the setting checks only values. Kept, and renamed so it no longer claims more.
+4. LOW: the setting applies to every task, mail checks included. Noted in ADR-0023.
+5. NIT: `int(attempt)` accepts floats. Accepted.
+
+Live check (compose stack, new image): one real dead letter was in `invoice.dead`, an old first attempt of an invoice later done (attempt 2). After a restart the scheduler drained it: `invoice.dead 0`, nothing failed, `/api/v1/health/ready` 200.

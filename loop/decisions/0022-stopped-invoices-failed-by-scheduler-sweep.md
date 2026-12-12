@@ -1,6 +1,6 @@
 # ADR-0022: Invoices whose work stopped are failed by a sweep in the scheduler loop; killed jobs are dead-lettered
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0023
 **Date:** 2026-12-12 · **Deciders:** Claude (human's standing instruction to fix the review findings in the loop) · **Work item:** BUG-008
 
 ## Confidence

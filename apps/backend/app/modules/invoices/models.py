@@ -16,8 +16,8 @@ FINISHED = ("done", "failed")
 # After this long without progress the job is lost, e.g. the API stopped before sending it.
 LOST_IN_QUEUE = timedelta(minutes=2)
 # Longer than all retries of one step together.
-LOST_IN_WORK = timedelta(minutes=35)
-# Given by the scheduler's sweep to an invoice whose work stopped (BUG-008).
+LOST_IN_WORK = timedelta(minutes=20)
+# Given to an invoice whose job RabbitMQ gave up on (BUG-008, ADR-0023).
 STOPPED = "Reading stopped before it finished. Try again."
 
 

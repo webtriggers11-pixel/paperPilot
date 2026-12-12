@@ -72,7 +72,8 @@ def create_queue(settings: Settings) -> Celery:
         # calls of up to 120 s each (ADR-0020), then save.
         task_soft_time_limit=300,
         task_time_limit=330,
-        # A job killed at the hard limit goes to the dead-letter queue instead of vanishing.
+        # Not acknowledged when it fails outside our handling or is killed at the hard limit: a
+        # killed job runs again, up to the delivery limit, then is dead-lettered (ADR-0023).
         task_acks_on_failure_or_timeout=False,
         broker_transport_options={"confirm_publish": True},
         broker_connection_timeout=3,

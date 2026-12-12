@@ -1069,7 +1069,7 @@ def test_a_duplicate_delivery_that_also_read_is_billed(
     assert (seen["input_tokens"], seen["output_tokens"]) == (200, 84)
 
 
-def test_a_killed_job_is_dead_lettered_and_two_reads_fit_the_time_limit(
+def test_a_killed_job_is_not_acknowledged_and_two_reads_fit_the_time_limit(
     database_url: str, tmp_path: Path
 ) -> None:
     # BUG-008: a job killed at the hard limit was acknowledged and vanished.
