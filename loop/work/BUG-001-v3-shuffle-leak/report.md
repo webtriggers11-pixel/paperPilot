@@ -1,6 +1,6 @@
 # BUG-001 — v3.sh always fails at the hook tests
 
-**Status:** in-review · **Priority:** P2 · **Opened:** 2026-12-11
+**Status:** done · **Closed:** 2026-12-12 · **Priority:** P2 · **Opened:** 2026-12-11
 
 ## What happens
 

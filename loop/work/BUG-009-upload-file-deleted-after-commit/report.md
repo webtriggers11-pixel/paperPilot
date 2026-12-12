@@ -1,6 +1,6 @@
 # BUG-009 — An upload whose commit fails ambiguously deletes the PDF of a saved invoice
 
-**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-12
+**Status:** done · **Closed:** 2026-12-12 · **Priority:** P1 · **Opened:** 2026-12-12
 
 ## What happens
 

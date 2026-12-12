@@ -16,7 +16,7 @@
 | FEAT-001 | Sign-in, organizations and prompts (backend) | in-review | P1 | 2026-12-11 | — | loop/work/FEAT-001-auth-organizations/ | ADR-0007 |
 | FEAT-002 | Invoice upload and AI extraction (backend) | in-progress | P1 | 2026-12-11 | — | loop/work/FEAT-002-invoice-extraction/ | ADR-0008, ADR-0009, ADR-0012, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020 |
 | FEAT-003 | Client portal and admin portal (frontend) | in-review | P1 | 2026-12-11 | — | loop/work/FEAT-003-web-portals/ | ADR-0011, ADR-0013, ADR-0014, ADR-0015 |
-| BUG-001 | v3.sh always fails at the hook tests | in-review | P2 | 2026-12-11 | — | loop/work/BUG-001-v3-shuffle-leak/ | — |
+| BUG-001 | v3.sh always fails at the hook tests | done | P2 | 2026-12-11 | 2026-12-12 | loop/work/BUG-001-v3-shuffle-leak/ | — |
 | BUG-002 | Auth tests fail after five test runs in 15 minutes | in-review | P2 | 2026-12-12 | — | loop/work/BUG-002-sign-in-limit-test-leak/ | — |
 | BUG-003 | Activity organization picker misses every organization after the first 100 | in-review | P2 | 2026-12-12 | — | loop/work/BUG-003-activity-picker-100/ | — |
 | BUG-004 | Invoice scan panel: links overlap the progress track, labels spill out, long waits read "345 minutes" | in-review | P2 | 2026-12-12 | — | loop/work/BUG-004-scan-panel-overflow/ | — |
@@ -25,10 +25,10 @@
 | CHORE-002 | Deploy PaperPilot to the Oracle server (paperpilot.webtriggers.online) | in-progress | P1 | 2026-12-12 | — | loop/work/CHORE-002-deploy-oracle/ | — |
 | FEAT-004 | Gmail connectors: pull invoice PDFs from several Gmail accounts per organization | in-review | P1 | 2026-12-12 | — | loop/work/FEAT-004-gmail-connectors/ | ADR-0021 |
 | FEAT-005 | Backups, restore and log rotation (split from the reliability review) | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-005-reliability-audit-storage/ | — |
-| BUG-007 | Billed AI cost is lost on temporary failures and duplicate deliveries | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-007-billed-cost-lost-on-temporary-failure/ | — |
-| BUG-008 | Invoices stay checking/extracting with no reason after a hard time limit, crash loop or DB error | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-008-invoices-stuck-without-reason/ | ADR-0022, ADR-0023 |
-| BUG-009 | An ambiguous upload commit can delete the PDF of a saved invoice | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-009-upload-file-deleted-after-commit/ | — |
-| BUG-010 | Gmail mail outside the window or behind a failing message is never imported, silently | in-progress | P1 | 2026-12-12 | — | loop/work/BUG-010-gmail-mail-silently-skipped/ | — |
+| BUG-007 | Billed AI cost is lost on temporary failures and duplicate deliveries | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-007-billed-cost-lost-on-temporary-failure/ | — |
+| BUG-008 | Invoices stay checking/extracting with no reason after a hard time limit, crash loop or DB error | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-008-invoices-stuck-without-reason/ | ADR-0022, ADR-0023 |
+| BUG-009 | An ambiguous upload commit can delete the PDF of a saved invoice | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-009-upload-file-deleted-after-commit/ | — |
+| BUG-010 | Gmail mail outside the window or behind a failing message is never imported, silently | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-010-gmail-mail-silently-skipped/ | — |
 | FEAT-006 | Stuck-invoice recovery, admin Needs attention and worker health | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-006-self-healing-queue-health/ | — |
 | FEAT-007 | Full audit trail: data access, lockouts, before/after, IP, edit-proof, filters and export | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-007-audit-trail/ | — |
 | FEAT-008 | Reasons for skipped Gmail attachments on the Mailboxes tab | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-008-gmail-skip-reasons/ | — |

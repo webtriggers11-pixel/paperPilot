@@ -527,3 +527,38 @@ Tags: size=L item=FEAT-009
 Reviewer: VERIFY: PASS steps=9 mode=full shuffle=off (342 backend, 100 frontend); shuffled hooks HOOKS: PASS failures=0. Regression guard proven: the pre-fix file under VERIFY_SHUFFLE=1 gives HOOKS: FAIL failures=3 (the three reported tests). Nit fixed in report.md. V3 on 9dda9b9: V3: PASS sha=9dda9b9 counts=0 test,100 passed,15 passed,342 passed.
 TAGS: V2:approve cats=convention regression-guard:proven
 Tags: V2:approve item=BUG-001
+
+## 2026-12-12 — BUG-001 closed: done
+The hook tests no longer inherit the outer verify_shuffle. V2 approved (see earlier entries; regression guard proven). V3 on HEAD:
+VERIFY: PASS steps=9 mode=full shuffle=off
+VERIFY: PASS steps=9 mode=full shuffle=on
+V3: PASS sha=4ced713 counts=0 test,100 passed,15 passed,342 passed
+Tags: V2:approve V3:pass sha=4ced713 regression-guard:proven
+
+## 2026-12-12 — BUG-007 closed: done
+Every billed read is counted, through retries, duplicates and the dead-letter queue. V2 approved (see earlier entries; regression guard proven). V3 on HEAD:
+VERIFY: PASS steps=9 mode=full shuffle=off
+VERIFY: PASS steps=9 mode=full shuffle=on
+V3: PASS sha=4ced713 counts=0 test,100 passed,15 passed,342 passed
+Tags: V2:approve V3:pass sha=4ced713 regression-guard:proven
+
+## 2026-12-12 — BUG-008 closed: done
+Dead-lettered jobs fail their invoice with a reason; killed jobs are requeued. V2 approved (see earlier entries; regression guard proven). V3 on HEAD:
+VERIFY: PASS steps=9 mode=full shuffle=off
+VERIFY: PASS steps=9 mode=full shuffle=on
+V3: PASS sha=4ced713 counts=0 test,100 passed,15 passed,342 passed
+Tags: V2:approve V3:pass sha=4ced713 regression-guard:proven
+
+## 2026-12-12 — BUG-009 closed: done
+An upload or import whose commit fails after saving keeps its file. V2 approved (see earlier entries; regression guard proven). V3 on HEAD:
+VERIFY: PASS steps=9 mode=full shuffle=off
+VERIFY: PASS steps=9 mode=full shuffle=on
+V3: PASS sha=4ced713 counts=0 test,100 passed,15 passed,342 passed
+Tags: V2:approve V3:pass sha=4ced713 regression-guard:proven
+
+## 2026-12-12 — BUG-010 closed: done
+Gmail mail is never skipped silently; the cutoff slides with seen mail. V2 approved (see earlier entries; regression guard proven). V3 on HEAD:
+VERIFY: PASS steps=9 mode=full shuffle=off
+VERIFY: PASS steps=9 mode=full shuffle=on
+V3: PASS sha=4ced713 counts=0 test,100 passed,15 passed,342 passed
+Tags: V2:approve V3:pass sha=4ced713 regression-guard:proven

@@ -1,6 +1,6 @@
 # BUG-008 — Invoices stay checking/extracting with no reason after a hard time limit, a crash loop, or a database error while failing
 
-**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-12
+**Status:** done · **Closed:** 2026-12-12 · **Priority:** P1 · **Opened:** 2026-12-12
 
 ## What happens
 

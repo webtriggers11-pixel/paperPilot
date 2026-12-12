@@ -1,6 +1,6 @@
 # BUG-007 — Billed AI cost is lost when a read ends in a temporary failure or a duplicate delivery
 
-**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-12
+**Status:** done · **Closed:** 2026-12-12 · **Priority:** P1 · **Opened:** 2026-12-12
 
 ## What happens
 
