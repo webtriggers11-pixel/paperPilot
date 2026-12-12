@@ -16,7 +16,7 @@
 | FEAT-001 | Sign-in, organizations and prompts (backend) | in-review | P1 | 2026-12-11 | — | loop/work/FEAT-001-auth-organizations/ | ADR-0007 |
 | FEAT-002 | Invoice upload and AI extraction (backend) | in-progress | P1 | 2026-12-11 | — | loop/work/FEAT-002-invoice-extraction/ | ADR-0008, ADR-0009, ADR-0012, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020 |
 | FEAT-003 | Client portal and admin portal (frontend) | in-review | P1 | 2026-12-11 | — | loop/work/FEAT-003-web-portals/ | ADR-0011, ADR-0013, ADR-0014, ADR-0015 |
-| BUG-001 | v3.sh always fails at the hook tests | triaged | P2 | 2026-12-11 | — | loop/work/BUG-001-v3-shuffle-leak/ | — |
+| BUG-001 | v3.sh always fails at the hook tests | in-review | P2 | 2026-12-11 | — | loop/work/BUG-001-v3-shuffle-leak/ | — |
 | BUG-002 | Auth tests fail after five test runs in 15 minutes | in-review | P2 | 2026-12-12 | — | loop/work/BUG-002-sign-in-limit-test-leak/ | — |
 | BUG-003 | Activity organization picker misses every organization after the first 100 | in-review | P2 | 2026-12-12 | — | loop/work/BUG-003-activity-picker-100/ | — |
 | BUG-004 | Invoice scan panel: links overlap the progress track, labels spill out, long waits read "345 minutes" | in-review | P2 | 2026-12-12 | — | loop/work/BUG-004-scan-panel-overflow/ | — |

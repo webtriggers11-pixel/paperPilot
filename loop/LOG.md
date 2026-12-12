@@ -510,3 +510,7 @@ Tags: V1:pass attempts=1 item=BUG-010
 Reviewer: VERIFY: PASS steps=9 mode=full shuffle=off (342 backend, 100 frontend); regression guard proven (future-date test red without the cap: after:2109853087 vs after:1796480287). Nit fixed: the guide says "already checked" (the cutoff uses every seen message). V3 on efcea42: VERIFY: FAIL step=hooks / VERIFY: PASS steps=9 mode=full shuffle=off / V3: FLAKY — BUG-001 only; cannot close until BUG-001 is fixed.
 TAGS: V2:approve cats=convention regression-guard:proven
 Tags: V2:approve item=BUG-010
+
+## 2026-12-12 — BUG-001 fixed (human agreed: "yes")
+Reproduced: VERIFY_SHUFFLE=1 test_hooks.py → HOOKS: FAIL failures=3 (test projects expected shuffle=off). Cause: sh() passed the outer VERIFY_SHUFFLE to the test projects. Fix: sh() drops VERIFY_SHUFFLE unless a test sets it. Shuffled and unshuffled: HOOKS: PASS failures=0. Full verify: VERIFY: PASS steps=9 mode=full shuffle=off.
+Tags: V1:pass attempts=1 item=BUG-001

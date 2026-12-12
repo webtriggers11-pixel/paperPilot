@@ -421,7 +421,10 @@ def real_verify_root(tmp, steps=STACK_STEPS):
 
 
 def sh(root, *cmd, env=None):
-    r = subprocess.run(list(cmd), cwd=root, capture_output=True, text=True, timeout=120, env={**os.environ, **(env or {})})
+    # The outer run's VERIFY_SHUFFLE (v3.sh's second pass) must not reach the test projects:
+    # their expectations assume shuffle=off unless a test sets it itself (BUG-001).
+    base = {k: v for k, v in os.environ.items() if k != "VERIFY_SHUFFLE"}
+    r = subprocess.run(list(cmd), cwd=root, capture_output=True, text=True, timeout=120, env={**base, **(env or {})})
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
