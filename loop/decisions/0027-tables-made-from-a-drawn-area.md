@@ -38,5 +38,5 @@ Reviewers add or move column lines on more than half of the tables they make (co
 
 ## Consequences
 
-- API answers always carry `moderated.tables` (empty for most invoices).
+- An empty `moderated.tables` is left out of the stored JSON and the API answer, as `removed` is, so results without tables keep their shape byte for byte; readers treat a missing list as empty.
 - Search text grows by the made tables' values.

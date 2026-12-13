@@ -783,3 +783,11 @@ Live on the mock at 1440x812: the digital invoice table split into 4 columns, a 
 Tests: TableMaker (10), FieldEditor Make a table (3), the page flow (draw, Make a table, Create, tab selected and focused), and pictureWidth.
 Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 263).
 Tags: V1:pass attempts=3 item=FEAT-011 tasks=T4
+
+## 2026-12-13 — FEAT-011 T1 merged (server tables)
+- Implementer branch worktree-agent-a838fd4e4ec9b8059 (2606517) merged into main; full verify after the merge: VERIFY: PASS steps=13 (backend 532, backup 9, frontend 263).
+- Server: `ModeratedTable`, `moderated.tables` (an empty list is left out of the JSON, as `removed` is), `add_table` / `remove_table` / `rename of table`, optional `table` on cell, row and column ops, limits 20/30/500/5000, history paths `tables.<key>...`, search text, Read again keeps tables, 413 over 2 MB on both PATCH routes through a route class (FastAPI parses the body before dependencies run).
+- Contract checked against the frontend `add_table` op and `rename {of:'table'}`: they match.
+- ADR-0027 Consequences corrected: an empty tables list is left out rather than always sent.
+- Lesson candidates from the implementer: FastAPI parses the body before dependencies; adding a defaulted key changes the stored JSON shape that exact-shape tests compare.
+Tags: V1:pass attempts=1 task=T1
