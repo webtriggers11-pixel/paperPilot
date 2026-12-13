@@ -757,3 +757,11 @@ Tags: item=FEAT-011 lesson=L-004
 
 ## 2026-12-13 — FEAT-011 wave 1 started: T1 (server) and T2 (split) as implementer subagents in worktrees
 Tags: item=FEAT-011
+
+## 2026-12-13 — FEAT-011 T3 and T5 done: made tables on the right panel, linked to the PDF
+Done together in one commit (cff3f41), since both change InvoicePage and the cell popup: a table cell on the page goes through chooseCell, and without T5 it would have saved into Line items. Types: ModeratedTable, `Moderated.tables?`, the op union with an optional `table` and add_table/remove_table/rename of table. review: `visible().tables`, `sheetOf`, `cellKey`, `tableTab`. LineItems takes `table` and `name`, and adds `table` to every op it sends. TableTab: the page note, Rename table, Remove table (asks first). One tab per live table after Line items; a removed table's tab falls back to Fields. History words for every `tables.` path, removed tables still named. chooseCell: the page from the table, and only runs whose centre is inside the table box (`inside`, now shared with wordsInBox). The test with a one-column table and "45" printed outside the area went red with the filter off and green with it on. Mock server: table ops and Read again keeping tables. Tests: TableTab (5), history, review helpers, FieldEditor table cell, page tab and set_cell with the table, page AC9 area, admin rename through the admin route. Verify: VERIFY: PASS steps=13 (frontend 220).
+Tags: V1:pass attempts=1 item=FEAT-011 tasks=T3,T5
+
+## 2026-12-13 — FEAT-011 T2 merged: the split in the browser
+Implementer report: branch worktree-agent-a3345cf8efe9ea42b, commit 034b725, 28 tests in splitTable.test.ts. Exports: wordsIn, rowsOf, suggestLines, cellsOf, joinWrapped, columnNames, placeLine, moveLine, nextTableName; fixtures tableDigital, tableScanned, tableBox. Departures: no pageWidth argument (lines are page fractions already), and `toTable` became `columnNames`. Join reading pinned in a test: a row takes at most one wrapped line; the heading row never joins or is joined; an empty row is never joined. Verify after the merge: VERIFY: PASS steps=13 (frontend 248).
+Tags: V1:pass attempts=1 item=FEAT-011 tasks=T2
