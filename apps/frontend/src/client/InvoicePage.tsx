@@ -18,6 +18,7 @@ import { findBox, findInRow, inside } from './findValue'
 import { fieldId, fileKey, INVOICES, invoiceKey, isFinished, SUMMARY } from './invoices'
 import { JsonView } from './JsonView'
 import { type ChosenCell, LineItems } from './LineItems'
+import { type TableArea, TableMaker } from './TableMaker'
 import { TableTab } from './TableTab'
 import { ReadAgain } from './ReadAgain'
 import { cellKey, sheetOf, tableTab, useEditResult, useReview, visible } from './review'
@@ -138,8 +139,17 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
   const review = useReview()
   const edit = useEditResult(invoice, base)
   const [target, setTarget] = useState<EditorTarget | null>(null)
+  const [tab, setTab] = useState('fields')
+  // The area a table is being made from (FEAT-011), and the key of the table just made.
+  const [making, setMaking] = useState<TableArea | null>(null)
+  const made = useRef<string | null>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const result = invoice.status === 'done' ? invoice.result : null
+  const madeTab = () => (made.current ? document.querySelector<HTMLElement>(`[data-tab="${CSS.escape(tableTab(made.current))}"]`) : null)
+  // The answer reaches the page just after the modal closes: the new table's tab takes the focus once it is there.
+  useEffect(() => {
+    madeTab()?.focus()
+  }, [result])
   const fields = useMemo(() => (result ? visible(result.moderated).fields : []), [result])
   // Once for all pages, from their text; absent until the PDF has given it.
   const boxes = useMemo(
@@ -278,7 +288,35 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
             setTarget({ mode: 'add', page: null, box: null })
           }}
         />
-        <FieldEditor invoice={invoice} base={base} target={target} anchor={anchor} runs={review.runs} onClose={close} returnFocus={row} />
+        <FieldEditor
+          invoice={invoice}
+          base={base}
+          target={target}
+          anchor={anchor}
+          runs={review.runs}
+          onClose={close}
+          returnFocus={row}
+          onMakeTable={(page, box) => {
+            close()
+            made.current = null
+            setMaking({ page, box })
+          }}
+        />
+        <TableMaker
+          area={making}
+          file={client.getQueryData<Blob>(fileKey(invoice.id))}
+          runs={making ? (review.runs[making.page - 1] ?? []) : []}
+          tables={result?.moderated.tables ?? []}
+          onSave={edit.mutateAsync}
+          onCreated={(key) => {
+            made.current = key
+            setTab(tableTab(key))
+            setMaking(null)
+          }}
+          onClose={() => setMaking(null)}
+          // After Create, the new table's tab; otherwise the "Add field" tool, since the popup is gone (AC13).
+          returnFocus={() => (made.current ? madeTab() : document.querySelector<HTMLElement>('[data-add-field]'))}
+        />
       </div>
 
       <div className={`min-w-0 border border-line bg-white px-4 py-6 sm:px-7 ${panelClass}`}>
@@ -292,6 +330,8 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
             onSelect={select}
             onChooseCell={chooseCell}
             onSave={edit.mutateAsync}
+            tab={tab}
+            onTab={setTab}
           />
         ) : (
           children
@@ -365,15 +405,17 @@ type ResultProps = {
   /** Shows a line-item cell on the PDF and opens its popup there (AC26). */
   onChooseCell: (cell: ChosenCell, button: HTMLElement) => void
   onSave: (ops: EditOp[]) => Promise<unknown>
+  /** The open tab: the page opens a new table's tab after making it (FEAT-011 AC6). */
+  tab: string
+  onTab: (tab: string) => void
 }
 
-function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, onSave }: ResultProps) {
+function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, onSave, tab, onTab: setTab }: ResultProps) {
   // What the invoice holds now; the JSON tab shows the whole result, the AI's reading included.
   const { fields, line_items, tables } = visible(result.moderated)
   const doubtful = fields.filter(({ check }) => check)
   const read = fields.filter(({ value }) => value !== null).length
   const absent = fields.filter(({ value }) => value === null)
-  const [tab, setTab] = useState('fields')
   const seconds = invoice.finished_at && (Date.parse(invoice.finished_at) - Date.parse(invoice.created_at)) / 1000
 
   const show = (key: string) => {

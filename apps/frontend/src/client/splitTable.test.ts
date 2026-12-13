@@ -3,7 +3,7 @@ import type { Box } from '../api/types'
 import type { Run } from './findValue'
 import { tableBox, tableDigital } from './fixtures/table-digital'
 import { tableScanned } from './fixtures/table-scanned'
-import { cellsOf, columnNames, joinWrapped, moveLine, nextTableName, placeLine, rowsOf, suggestLines, wordsIn } from './splitTable'
+import { cellsOf, columnNames, joinWrapped, moveLine, nextTableName, pictureWidth, placeLine, rowsOf, suggestLines, wordsIn } from './splitTable'
 
 /** The whole suggested split of an area, as the modal makes it when it opens. */
 function split(runs: Run[], box: Box) {
@@ -229,5 +229,18 @@ describe('nextTableName (AC5)', () => {
     [['Table 2', 'Table 1', 'Table 4'], 'Table 3'],
   ])('with live tables %j the default name is %j', (labels, name) => {
     expect(nextTableName(labels)).toBe(name)
+  })
+})
+
+describe('pictureWidth (AC14)', () => {
+  test('as wide as the room, at most 1,600 px, and never so wide that the whole page passes 4,096 device pixels', () => {
+    const wide = { x: 0, y: 0, w: 0.9, h: 0.2 }
+    expect(pictureWidth(800, wide, 1)).toBe(800)
+    expect(pictureWidth(3000, wide, 1)).toBe(1600)
+    // A small area: the page is drawn width / 0.1 wide, so the area is held to 4,096 x 0.1 / ratio.
+    const small = { x: 0.4, y: 0.4, w: 0.1, h: 0.05 }
+    expect(pictureWidth(1200, small, 1)).toBe(409)
+    expect(pictureWidth(1200, small, 2)).toBe(204)
+    expect(pictureWidth(0, wide, 1)).toBe(0)
   })
 })

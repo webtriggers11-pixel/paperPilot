@@ -11,7 +11,7 @@ const SHEET =
   'sheet p-6 animate-fade sm:p-8'
 
 /** Radix gives the focus back only to its own trigger. These dialogs are opened from state, so they remember the opener. */
-function useReturnFocus() {
+function useReturnFocus(returnFocus?: () => HTMLElement | null) {
   const opener = useRef<Element | null>(null)
   return {
     onOpenAutoFocus: () => {
@@ -19,7 +19,8 @@ function useReturnFocus() {
     },
     onCloseAutoFocus: (event: Event) => {
       event.preventDefault()
-      if (opener.current instanceof HTMLElement) opener.current.focus()
+      const back = returnFocus?.() ?? opener.current
+      if (back instanceof HTMLElement) back.focus()
     },
   }
 }
@@ -33,10 +34,14 @@ type DialogProps = {
   wide?: boolean
   /** A form: what typing in it makes, e.g. "this organization". Closing after typing asks first (ADR-0019). */
   discards?: string
+  /** Something was changed without typing (a line moved): closing asks first, as after typing. */
+  changed?: boolean
+  /** Where the focus goes on closing, when the opener may be gone: asked as the dialog closes. */
+  returnFocus?: () => HTMLElement | null
 }
 
-export function Dialog({ title, open, onClose, children, wide = false, discards }: DialogProps) {
-  const focus = useReturnFocus()
+export function Dialog({ title, open, onClose, children, wide = false, discards, changed = false, returnFocus }: DialogProps) {
+  const focus = useReturnFocus(returnFocus)
   const [typed, setTyped] = useState(false)
   const [asking, setAsking] = useState(false)
   // Each opening starts clean.
@@ -46,7 +51,7 @@ export function Dialog({ title, open, onClose, children, wide = false, discards 
     setTyped(false)
     setAsking(false)
   }
-  const close = () => (discards && typed ? setAsking(true) : onClose())
+  const close = () => (discards && (typed || changed) ? setAsking(true) : onClose())
   return (
     <Radix.Root open={open} onOpenChange={(next) => !next && close()}>
       <Radix.Portal>

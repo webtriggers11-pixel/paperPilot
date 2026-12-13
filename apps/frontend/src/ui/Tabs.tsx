@@ -18,11 +18,12 @@ export function Tabs({ label, tabs, value, onChange }: Props) {
   if (!opened.includes(value)) setOpened([...opened, value])
   return (
     <Radix.Root value={value} onValueChange={onChange}>
-      <Radix.List aria-label={label} className="flex gap-6 overflow-x-auto border-b border-line">
+      <Radix.List aria-label={label} className="flex flex-wrap gap-x-6 border-b border-line">
         {tabs.map((tab) => (
           <Radix.Trigger
             key={tab.value}
             value={tab.value}
+            data-tab={tab.value}
             className="relative min-h-11 rounded-t-lg font-semibold whitespace-nowrap text-slate transition-colors hover:text-ink focus-visible:-outline-offset-2 data-[state=active]:text-ink"
           >
             {tab.label}

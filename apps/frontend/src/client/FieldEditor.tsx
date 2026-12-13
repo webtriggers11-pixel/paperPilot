@@ -1,3 +1,4 @@
+import { Table2 } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
@@ -9,6 +10,7 @@ import { Problem } from '../ui/states'
 import { findBox, keyFromLabel, type Run, splitWords, wordsInBox } from './findValue'
 import { INVOICES } from './invoices'
 import { sheetOf, useEditResult, visible } from './review'
+import { wordsIn } from './splitTable'
 
 /** What the popup is open for: a value on the invoice, or a new one from a drawn box (or none, from the keyboard). */
 export type EditorTarget =
@@ -30,10 +32,12 @@ type Props = {
   onClose: () => void
   /** Where the focus goes when it closes, when that is not the anchor: the row a field was chosen from. */
   returnFocus?: HTMLElement | null
+  /** "Make a table" in the popup of a drawn box: the page opens the table modal for it (FEAT-011 AC1). */
+  onMakeTable?: (page: number, box: Box) => void
 }
 
 /** The popup beside a value on the PDF, to correct it or to add a value from a drawn box. Focus stays inside it. */
-export function FieldEditor({ invoice, base = INVOICES, target, anchor, runs, onClose, returnFocus }: Props) {
+export function FieldEditor({ invoice, base = INVOICES, target, anchor, runs, onClose, returnFocus, onMakeTable }: Props) {
   const anchorRef = useMemo(() => ({ current: anchor }), [anchor])
   // Where the focus was when it opened, for when the anchor itself cannot take it (a drawn box).
   const opener = useRef<Element | null>(null)
@@ -62,7 +66,7 @@ export function FieldEditor({ invoice, base = INVOICES, target, anchor, runs, on
           }}
           className="sheet z-50 max-h-[var(--radix-popover-content-available-height)] w-[22rem] max-w-[calc(100vw-1.5rem)] animate-pop overflow-y-auto border border-navy p-5 shadow-[0_18px_36px_-12px_rgb(15_23_42/0.45)]"
         >
-          {target && <Editor key={JSON.stringify(target)} {...{ invoice, base, target, runs, onClose, title }} />}
+          {target && <Editor key={JSON.stringify(target)} {...{ invoice, base, target, runs, onClose, title, onMakeTable }} />}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -71,7 +75,7 @@ export function FieldEditor({ invoice, base = INVOICES, target, anchor, runs, on
 
 type EditorProps = Omit<Props, 'target' | 'anchor'> & { target: EditorTarget; title: string; base: string }
 
-function Editor({ invoice, base, target, runs, onClose, title }: EditorProps) {
+function Editor({ invoice, base, target, runs, onClose, title, onMakeTable }: EditorProps) {
   const fields = invoice.result ? visible(invoice.result.moderated).fields : []
   const edit = useEditResult(invoice, base)
   const send = (ops: EditOp[]) =>
@@ -81,7 +85,7 @@ function Editor({ invoice, base, target, runs, onClose, title }: EditorProps) {
       onError: (error) => error instanceof ApiError && error.status === 409 && onClose(),
     })
   const shared = { title, busy: edit.isPending, error: edit.error, onClose }
-  if (target.mode === 'add') return <AddForm {...shared} fields={fields} target={target} runs={runs} send={send} />
+  if (target.mode === 'add') return <AddForm {...shared} fields={fields} target={target} runs={runs} send={send} onMakeTable={onMakeTable} />
   if (target.mode === 'cell') {
     const sheet = invoice.result && sheetOf(invoice.result.moderated, target.table)
     const line = sheet?.rows[target.row]
@@ -149,7 +153,8 @@ function AddForm({
   fields,
   target,
   runs,
-}: FormProps & { fields: ModeratedField[]; target: Extract<EditorTarget, { mode: 'add' }>; runs: Run[][] }) {
+  onMakeTable,
+}: FormProps & { fields: ModeratedField[]; target: Extract<EditorTarget, { mode: 'add' }>; runs: Run[][]; onMakeTable?: Props['onMakeTable'] }) {
   const { page, box } = target
   const [value, setValue] = useState(() =>
     box && page !== null ? wordsInBox(splitWords(runs[page - 1] ?? []), box) : '',
@@ -171,6 +176,7 @@ function AddForm({
   return (
     <Form title="Add a field" id={title} onSubmit={save} busy={busy} error={error} onClose={onClose}>
       <p className="text-sm text-slate">{page === null ? 'Not placed on a page' : `Page ${page}`}</p>
+      {onMakeTable && box && page !== null && <MakeTable page={page} box={box} runs={runs} onMakeTable={onMakeTable} />}
       <ValueBox value={value} onChange={setValue} onSave={save} />
       <label htmlFor={ids.choice} className="mt-4 block text-sm font-bold">
         Field
@@ -213,6 +219,31 @@ function AddForm({
         </>
       )}
     </Form>
+  )
+}
+
+/** A drawn area may be a table: offered when it holds text (FEAT-011 AC1). */
+function MakeTable({ page, box, runs, onMakeTable }: { page: number; box: Box; runs: Run[][]; onMakeTable: NonNullable<Props['onMakeTable']> }) {
+  const empty = wordsIn(runs[page - 1] ?? [], box).length === 0
+  const hint = useId()
+  return (
+    <div className="mt-3">
+      <Button
+        variant="quiet"
+        className="aria-disabled:opacity-55"
+        aria-disabled={empty || undefined}
+        aria-describedby={empty ? hint : undefined}
+        onClick={() => !empty && onMakeTable(page, box)}
+      >
+        <Table2 aria-hidden className="size-4" />
+        Make a table
+      </Button>
+      {empty && (
+        <p id={hint} className="mt-1 text-sm text-slate">
+          No text in this area
+        </p>
+      )}
+    </div>
   )
 }
 

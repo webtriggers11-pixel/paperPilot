@@ -152,3 +152,21 @@ export function nextTableName(labels: string[]): string {
   const used = new Set(labels.map((label) => label.trim()))
   for (let number = 1; ; number++) if (!used.has(`Table ${number}`)) return `Table ${number}`
 }
+
+/** The device pixels per CSS pixel the area picture is drawn at: sharp, but at most 2. */
+export const PIXEL_RATIO = () => Math.min(globalThis.devicePixelRatio || 1, 2)
+/** The widest the area picture is shown, in CSS pixels (AC14). */
+const MOST_WIDE = 1600
+/** The largest canvas side, in device pixels: a small area of a big page must not make a huge canvas. */
+const MOST_PIXELS = 4096
+
+/**
+ * How wide the area picture is shown, in CSS pixels: as wide as there is room for, at most 1,600, and no wider
+ * than keeps the whole page's canvas (drawn `width / box.w` wide) within 4,096 device pixels.
+ */
+export function pictureWidth(room: number, box: Box, ratio = PIXEL_RATIO()): number {
+  return Math.max(0, Math.floor(Math.min(room, MOST_WIDE, (MOST_PIXELS / ratio) * box.w)))
+}
+
+/** The server's limits for a made table (ADR-0027), said in the modal before anything is sent (AC6). */
+export const LIMITS = { tables: 20, columns: 30, rows: 500, cells: 5_000, value: 2_000 }

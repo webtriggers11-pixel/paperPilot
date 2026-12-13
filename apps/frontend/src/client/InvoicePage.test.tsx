@@ -41,6 +41,7 @@ vi.mock('./PdfPage', () => ({
     return <div>Page {page} of the PDF</div>
   },
 }))
+vi.mock('./PdfCrop', () => ({ PdfCrop: () => <div>The area of the PDF</div> }))
 vi.mock('motion/react', async (original) => {
   const motion = await original<typeof import('motion/react')>()
   return { ...motion, animate: vi.fn(motion.animate) }
@@ -650,4 +651,58 @@ test('FEAT-011 AC9: a made-table cell is found inside the table area only, zoome
   expect(parseFloat(outline.style.top)).toBeGreaterThan(40)
   expect(await screen.findByText('200%')).toBeInTheDocument()
   expect(await screen.findByRole('dialog', { name: 'Qty, line 1' })).toHaveTextContent('Page 1')
+})
+
+test('FEAT-011 AC1, AC6, AC13: a drawn box becomes a table: Make a table, Create, and its new tab opens with the focus', async () => {
+  const before = reviewed()
+  let sent: ResultEdit | null = null
+  const api = open(before, {
+    [PATCH]: ({ body }: Call) => {
+      sent = body as ResultEdit
+      const [op] = sent.ops
+      if (op.op !== 'add_table') throw new Error('not a table')
+      const table: ModeratedTable = {
+        key: op.key, label: op.label, page: op.page, box: op.box, is_edited: false, source: 'user',
+        columns: op.columns.map((column) => ({ ...column, is_edited: false, source: 'user' })),
+        rows: op.rows.map((values) => ({ page: op.page, values, is_edited: false, source: 'user' })),
+      }
+      return { ...before.result!, version: 5, moderated: { ...before.result!.moderated, tables: [table] } }
+    },
+  })
+  const add = await screen.findByRole('button', { name: 'Add field' })
+  fireEvent.click(add, { detail: 1 })
+  const layer = await screen.findByTestId('draw-layer')
+  vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 1000, height: 1000 }))
+  // Over the "Pallet storage 45 4,275.00" line of page 1.
+  fireEvent.pointerDown(layer, { button: 0, clientX: 50, clientY: 450, pointerId: 1 })
+  fireEvent.pointerMove(layer, { clientX: 990, clientY: 550, pointerId: 1 })
+  fireEvent.pointerUp(layer, { clientX: 990, clientY: 550, pointerId: 1 })
+
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add a field' })).getByRole('button', { name: 'Make a table' }))
+  const maker = await screen.findByRole('dialog', { name: 'Make a table' })
+  expect(screen.queryByRole('dialog', { name: 'Add a field' })).not.toBeInTheDocument()
+  // One printed line: as data, not as headings.
+  fireEvent.click(within(maker).getByRole('checkbox', { name: 'First row is the headings' }))
+  fireEvent.click(within(maker).getByRole('button', { name: 'Create table' }))
+
+  const tab = await screen.findByRole('tab', { name: 'Table 1 (1)' })
+  await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+  await waitFor(() => expect(tab).toHaveFocus())
+  expect(screen.queryByRole('dialog', { name: 'Make a table' })).not.toBeInTheDocument()
+  expect(api.to('PATCH', '/client/invoices/i-1/result')).toHaveLength(1)
+  expect(sent).toMatchObject({
+    version: 4,
+    ops: [
+      {
+        op: 'add_table', key: 'table_1', label: 'Table 1', page: 1,
+        // This fixture's letters are 2% of the page wide, so even its word space is a column gap (AC3: at least 1%).
+        columns: [
+          { key: 'column_1', label: 'Column 1' }, { key: 'column_2', label: 'Column 2' },
+          { key: 'column_3', label: 'Column 3' }, { key: 'column_4', label: 'Column 4' },
+        ],
+        rows: [{ column_1: 'Pallet', column_2: 'storage', column_3: '45', column_4: '4,275.00' }],
+      },
+    ],
+  })
+  expect(within(screen.getByRole('tabpanel', { name: 'Table 1 (1)' })).getByText('4,275.00')).toBeInTheDocument()
 })

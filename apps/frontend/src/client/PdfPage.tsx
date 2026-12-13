@@ -1,15 +1,9 @@
 import { type ReactNode, useRef } from 'react'
-import { Document, Page, pdfjs } from 'react-pdf'
+import { Document, Page } from 'react-pdf'
 import type { Run } from './findValue'
+import { PDF_OPTIONS } from './pdfOptions'
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
 
-const OPTIONS = {
-  cMapUrl: '/pdfjs/cmaps/',
-  iccUrl: '/pdfjs/iccs/',
-  standardFontDataUrl: '/pdfjs/standard_fonts/',
-  wasmUrl: '/pdfjs/wasm/',
-}
 
 /** The text of at most this many pages is read: an invoice longer than that is rare, and reading costs time. */
 const TEXT_PAGES = 30
@@ -56,7 +50,7 @@ export function PdfPage({ file, page, width, onPages, onRatio, onText, loading, 
   return (
     <Document
       file={file}
-      options={OPTIONS}
+      options={PDF_OPTIONS}
       suspense={false}
       loading={loading}
       error={error}

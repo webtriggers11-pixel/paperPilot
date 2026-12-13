@@ -176,6 +176,7 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
           {reviewing && review.onAddMode && (
             <button
               type="button"
+              data-add-field
               aria-pressed={adding}
               onClick={(event: MouseEvent<HTMLButtonElement>) => {
                 // From the keyboard there is no box to draw: the popup opens with an empty value.

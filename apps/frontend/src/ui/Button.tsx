@@ -13,7 +13,7 @@ export function Button({ variant, busy = false, className = '', type = 'button',
     <button
       {...rest}
       type={type}
-      aria-disabled={busy || undefined}
+      aria-disabled={busy || rest['aria-disabled'] || undefined}
       onClick={(event) => {
         if (busy) event.preventDefault()
         else onClick?.(event)

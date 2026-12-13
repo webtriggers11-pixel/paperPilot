@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { expect, test } from 'vitest'
-import type { Invoice, InvoiceResult, ModeratedField } from '../api/types'
+import { expect, test, vi } from 'vitest'
+import type { Box, Invoice, InvoiceResult, ModeratedField } from '../api/types'
 import { invoice as queued, problem, stubApi } from '../test/app'
 import { type EditorTarget, FieldEditor } from './FieldEditor'
 import type { Run } from './findValue'
@@ -54,7 +54,7 @@ const RUNS: Run[][] = [
 const PATH = '/client/invoices/i-1/result'
 
 /** An opener that stands for the box or button the popup is anchored to. */
-function Harness({ target: first }: { target: EditorTarget }) {
+function Harness({ target: first, onMakeTable }: { target: EditorTarget; onMakeTable?: (page: number, box: Box) => void }) {
   const [target, setTarget] = useState<EditorTarget | null>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
@@ -68,17 +68,17 @@ function Harness({ target: first }: { target: EditorTarget }) {
       >
         Opener
       </button>
-      <FieldEditor invoice={done} target={target} anchor={anchor} runs={RUNS} onClose={() => setTarget(null)} />
+      <FieldEditor invoice={done} target={target} anchor={anchor} runs={RUNS} onClose={() => setTarget(null)} onMakeTable={onMakeTable} />
     </>
   )
 }
 
-function open(target: EditorTarget, answer: unknown = RESULT) {
+function open(target: EditorTarget, answer: unknown = RESULT, onMakeTable?: (page: number, box: Box) => void) {
   const api = stubApi({ [`PATCH ${PATH}`]: answer })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <Harness target={target} />
+      <Harness target={target} onMakeTable={onMakeTable} />
     </QueryClientProvider>,
   )
   const opener = screen.getByRole('button', { name: 'Opener' })
@@ -240,4 +240,28 @@ test('FEAT-011 AC9: a made-table cell popup shows the table value and saves set_
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(sent()).toEqual([{ version: 7, ops: [{ op: 'set_cell', row: 0, column: 'qty', value: '12%', table: 'tax' }] }])
+})
+
+test('FEAT-011 AC1: a drawn box with text offers "Make a table"; one without text says why; no box, no button', async () => {
+  const onMakeTable = vi.fn()
+  const drawn = { x: 0.05, y: 0.35, w: 0.5, h: 0.12 }
+  open({ mode: 'add', page: 2, box: drawn }, RESULT, onMakeTable)
+  fireEvent.click(await screen.findByRole('button', { name: 'Make a table' }))
+  expect(onMakeTable).toHaveBeenCalledWith(2, drawn)
+})
+
+test('FEAT-011 AC1: a drawn box without text has the button turned off, with the reason', async () => {
+  const onMakeTable = vi.fn()
+  open({ mode: 'add', page: 1, box: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }, RESULT, onMakeTable)
+  const button = await screen.findByRole('button', { name: 'Make a table' })
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).toHaveAccessibleDescription('No text in this area')
+  fireEvent.click(button)
+  expect(onMakeTable).not.toHaveBeenCalled()
+})
+
+test('FEAT-011 AC1: the popup opened from the keyboard, with no box, has no table button', async () => {
+  open({ mode: 'add', page: null, box: null }, RESULT, vi.fn())
+  await screen.findByRole('dialog', { name: 'Add a field' })
+  expect(screen.queryByRole('button', { name: 'Make a table' })).not.toBeInTheDocument()
 })

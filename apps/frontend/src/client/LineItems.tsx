@@ -252,7 +252,7 @@ export function LineItems({ columns: stored, items, onSave, onChoose: chooseCell
           </div>
         )}
         <div className="relative -mx-4 sm:-mx-7">
-          <div ref={box} className="overflow-x-auto px-4 sm:px-7" tabIndex={0} role="region" aria-label={title}>
+          <div ref={box} className="relative overflow-x-auto px-4 sm:px-7" tabIndex={0} role="region" aria-label={title}>
             <ItemTable columns={columns} items={rows} edit={edit} />
           </div>
           <div
