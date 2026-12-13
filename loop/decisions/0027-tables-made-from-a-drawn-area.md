@@ -20,8 +20,12 @@ Reviewers want to turn a table printed on the invoice into data without retyping
 
 **Level:** Medium
 **Basis:** The storage and op parts follow ADR-0025's own pattern and carry little risk. The split rule is a judgment call. It suits printed tables with clear gaps between columns, and misses tables whose columns touch; the reviewer then adds lines by hand.
-**Research depth:** judgment call (the same page geometry as FEAT-010's `wordsInBox` and `findInRow`; no new library).
 **Revisit if:** reviewers add or move column lines on more than half of the tables they make; or a stored result passes 1 MB.
+
+## Research depth
+
+**Depth:** Judgment call
+The same page geometry as FEAT-010's `wordsInBox` and `findInRow`; no new library was looked for.
 
 ## Alternatives considered
 
