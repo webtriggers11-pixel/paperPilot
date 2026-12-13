@@ -106,6 +106,27 @@ function describe({ path, before }: InvoiceEdit, result: InvoiceResult): { what:
     if (leaf === 'removed') return { what: `Column ${columnName(key)} removed`, shows: false }
     if (leaf === 'label') return { what: `Column ${typeof before === 'string' ? before : columnName(key)} renamed`, shows: true }
   }
+  if (part === 'tables') {
+    // Removed tables stay in the list, so their name is still known.
+    const table = result.moderated.tables?.find((one) => one.key === key)
+    const name = `Table ${table?.label ?? key}`
+    const column = (one: string) => table?.columns.find(({ key: k }) => k === one)?.label ?? one
+    const [kind, at = '', what = '', cellColumn = ''] = rest
+    if (!kind) return { what: `${name} made`, shows: false }
+    if (kind === 'removed') return { what: `${name} removed`, shows: false }
+    if (kind === 'label') return { what: `Table ${typeof before === 'string' ? before : (table?.label ?? key)} renamed`, shows: true }
+    if (kind === 'rows') {
+      const line = `${name}, line ${Number(at) + 1}`
+      if (!what) return { what: `${line} added`, shows: true }
+      if (what === 'removed') return { what: `${line} removed`, shows: false }
+      return { what: `${line}, ${column(cellColumn)}`, shows: true }
+    }
+    if (kind === 'columns') {
+      if (!what) return { what: `${name}, column ${column(at)} added`, shows: false }
+      if (what === 'removed') return { what: `${name}, column ${column(at)} removed`, shows: false }
+      if (what === 'label') return { what: `${name}, column ${typeof before === 'string' ? before : column(at)} renamed`, shows: true }
+    }
+  }
   return { what: path, shows: true }
 }
 

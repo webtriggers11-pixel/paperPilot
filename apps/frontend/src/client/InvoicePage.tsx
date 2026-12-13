@@ -14,12 +14,13 @@ import { useTitle } from '../ui/useTitle'
 import { EditHistory } from './EditHistory'
 import { type EditorTarget, FieldEditor } from './FieldEditor'
 import { FieldList } from './FieldList'
-import { findBox, findInRow } from './findValue'
+import { findBox, findInRow, inside } from './findValue'
 import { fieldId, fileKey, INVOICES, invoiceKey, isFinished, SUMMARY } from './invoices'
 import { JsonView } from './JsonView'
 import { type ChosenCell, LineItems } from './LineItems'
+import { TableTab } from './TableTab'
 import { ReadAgain } from './ReadAgain'
-import { useEditResult, useReview, visible } from './review'
+import { cellKey, sheetOf, tableTab, useEditResult, useReview, visible } from './review'
 import { ScanTable } from './ScanTable'
 
 export function InvoicePage() {
@@ -198,14 +199,21 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
   }
   const chooseCell = (chosen: ChosenCell, button: HTMLElement) => {
     if (!result) return
-    const page = result.moderated.line_items[chosen.row]?.page ?? null
-    const values = result.moderated.line_items[chosen.row]?.values ?? {}
+    const sheet = sheetOf(result.moderated, chosen.table)
+    if (!sheet) return
+    const page = sheet.rows[chosen.row]?.page ?? null
+    const values = sheet.rows[chosen.row]?.values ?? {}
     // The row's other values, in column order, find the row's line on the page.
-    const anchors = result.moderated.line_item_columns
+    const anchors = sheet.columns
       .filter((column) => !column.removed && column.key !== chosen.column)
       .map((column) => values[column.key] ?? null)
-    const box = page === null ? null : findInRow(review.runs[page - 1] ?? [], chosen.value, anchors)
-    const key = `cell:${chosen.row}:${chosen.column}`
+    // A made table looks only inside the area it was made from, so a value printed elsewhere is passed over.
+    const area = sheet.box
+    const runs = (page === null ? [] : (review.runs[page - 1] ?? [])).filter(
+      (run) => !area || inside(area, run.x + run.w / 2, run.y + run.h / 2),
+    )
+    const box = page === null ? null : findInRow(runs, chosen.value, anchors)
+    const key = cellKey(chosen)
     const next: EditorTarget = { mode: 'cell', ...chosen, page, box }
     setRow(button)
     if (page !== null) {
@@ -225,7 +233,7 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
     const next = waiting.current
     waiting.current = null
     if (!next || next.mode === 'add') return
-    const key = next.mode === 'edit' ? next.key : `cell:${next.row}:${next.column}`
+    const key = next.mode === 'edit' ? next.key : cellKey(next)
     const box = paper.current?.querySelector<HTMLElement>(`[data-field-key="${CSS.escape(key)}"]`)
     openEditor(next, box ?? row)
   }
@@ -361,7 +369,7 @@ type ResultProps = {
 
 function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, onSave }: ResultProps) {
   // What the invoice holds now; the JSON tab shows the whole result, the AI's reading included.
-  const { fields, line_items } = visible(result.moderated)
+  const { fields, line_items, tables } = visible(result.moderated)
   const doubtful = fields.filter(({ check }) => check)
   const read = fields.filter(({ value }) => value !== null).length
   const absent = fields.filter(({ value }) => value === null)
@@ -418,7 +426,8 @@ function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, on
       <div className="mt-6">
         <Tabs
           label="Extracted data"
-          value={tab}
+          // A removed table's tab is gone: the panel falls back to Fields.
+          value={tab.startsWith(tableTab('')) && !tables.some(({ key }) => tableTab(key) === tab) ? 'fields' : tab}
           onChange={setTab}
           tabs={[
             {
@@ -441,6 +450,11 @@ function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, on
               // The stored columns: removed ones still count when a new column's key is made.
               content: <LineItems columns={result.moderated.line_item_columns} items={line_items} onSave={onSave} onChoose={onChooseCell} />,
             },
+            ...tables.map((table) => ({
+              value: tableTab(table.key),
+              label: `${table.label} (${table.rows.length})`,
+              content: <TableTab table={table} onSave={onSave} onChoose={onChooseCell} onRemoved={() => setTab('items')} />,
+            })),
             { value: 'history', label: 'History', content: <EditHistory invoiceId={invoice.id} base={base} result={result} /> },
             { value: 'json', label: 'JSON', content: <JsonView data={result} fileName={invoice.file_name} /> },
           ]}

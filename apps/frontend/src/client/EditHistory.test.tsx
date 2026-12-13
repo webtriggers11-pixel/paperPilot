@@ -22,6 +22,14 @@ const result = (version: number): InvoiceResult => ({
       { key: 'rate', label: 'Unit rate', is_edited: true, source: 'ai' },
     ],
     line_items: [],
+    tables: [
+      {
+        key: 'tax', label: 'Tax summary', page: 1, box: null, is_edited: true, source: 'user',
+        columns: [{ key: 'rate', label: 'Rate', is_edited: false, source: 'user' }],
+        rows: [{ page: 1, values: { rate: '18%' }, is_edited: true, source: 'user' }],
+      },
+      { key: 'old', label: 'Old table', page: 1, box: null, is_edited: true, source: 'user', removed: true, columns: [], rows: [] },
+    ],
   },
 })
 
@@ -126,4 +134,32 @@ test('says so when nothing has changed, and offers a retry when the history cann
   answers['GET /client/invoices/i-1/edits'] = page([])
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText(/Nothing has been changed yet/)).toBeInTheDocument()
+})
+
+test('FEAT-011 AC8: changes to a made table say the table, line and column in words', async () => {
+  open({
+    'GET /client/invoices/i-1/edits': page([
+      entry('tables.tax', null, { key: 'tax' }),
+      entry('tables.tax.rows.1.values.rate', '12%', '18%'),
+      entry('tables.tax.label', 'Taxes', 'Tax summary'),
+      entry('tables.tax.rows.2', null, { rate: null }),
+      entry('tables.tax.rows.0.removed', false, true),
+      entry('tables.tax.columns.rate.label', 'GST', 'Rate'),
+      entry('tables.tax.columns.hsn', null, 'HSN'),
+      entry('tables.old.removed', false, true),
+    ]),
+  })
+
+  await screen.findByText('Table Tax summary made')
+  const [made, cell, renamed, added, removed, column, newColumn, gone] = entries()
+  expect(made).toHaveTextContent(/^Table Tax summary madePriya Raman/)
+  expect(cell).toHaveTextContent('Table Tax summary, line 2, Rate')
+  expect(cell).toHaveTextContent('From 12% to 18%')
+  expect(renamed).toHaveTextContent('Table Taxes renamed')
+  expect(added).toHaveTextContent('Table Tax summary, line 3 added')
+  expect(removed).toHaveTextContent(/^Table Tax summary, line 1 removedPriya Raman/)
+  expect(column).toHaveTextContent('Table Tax summary, column GST renamed')
+  expect(newColumn).toHaveTextContent('Table Tax summary, column hsn added')
+  // A removed table is still named.
+  expect(gone).toHaveTextContent(/^Table Old table removedPriya Raman/)
 })

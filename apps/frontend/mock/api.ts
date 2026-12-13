@@ -116,6 +116,8 @@ function reread(previous: InvoiceResult, next: InvoiceResult): InvoiceResult {
       fields: [...next.moderated.fields.map((field) => kept.find(({ key }) => key === field.key) ?? field), ...kept.filter(({ key }) => !next.moderated.fields.some((field) => field.key === key))],
       line_item_columns: [...next.moderated.line_item_columns.filter(({ key }) => !columns.some((column) => column.key === key)), ...columns],
       line_items: [...next.moderated.line_items, ...previous.moderated.line_items.filter(({ source }) => source === 'user')],
+      // Made tables are people's work: kept as they are, removed ones included (FEAT-011 AC10).
+      tables: previous.moderated.tables ?? [],
     },
   }
 }
@@ -141,7 +143,17 @@ function edit(entry: Stored, version: number, ops: EditOp[], actor: InvoiceEdit[
   const changes: [path: string, before: unknown, after: unknown][] = []
   const reject = (index: number) => new Failure(422, `Change ${index + 1} cannot be applied.`)
   const field = (key: string, index: number) => fields.find((item) => item.key === key && !item.removed) ?? (() => { throw reject(index) })()
-  const row = (at: number, index: number) => (rows[at] && !rows[at].removed ? rows[at] : (() => { throw reject(index) })())
+  next.moderated.tables ??= []
+  const tables = next.moderated.tables
+  /** Line items, or the made table an op names: its columns, rows, history paths, and what marks it edited. */
+  const sheet = (op: { table?: string }, index: number) => {
+    if (op.table === undefined) return { columns, rows, rowPath: 'line_items', columnPath: 'line_item_columns', touch: () => {} }
+    const table = tables.find(({ key, removed }) => key === op.table && !removed)
+    if (!table) throw reject(index)
+    const path = `tables.${table.key}`
+    return { columns: table.columns, rows: table.rows, rowPath: `${path}.rows`, columnPath: `${path}.columns`, touch: () => void (table.is_edited = true) }
+  }
+  const row = (lines: typeof rows, at: number, index: number) => (lines[at] && !lines[at].removed ? lines[at] : (() => { throw reject(index) })())
   const predicted = (key: string) => next.prediction.fields.find((item) => item.key === key)?.value ?? null
   ops.forEach((op, index) => {
     switch (op.op) {
@@ -172,43 +184,82 @@ function edit(entry: Stored, version: number, ops: EditOp[], actor: InvoiceEdit[
         changes.push([`fields.${op.key}.removed`, false, true])
         break
       case 'set_cell': {
-        const found = row(op.row, index)
-        if (!columns.some(({ key, removed }) => key === op.column && !removed)) throw reject(index)
-        changes.push([`line_items.${op.row}.values.${op.column}`, found.values[op.column] ?? null, op.value])
+        const at = sheet(op, index)
+        const found = row(at.rows, op.row, index)
+        if (!at.columns.some(({ key, removed }) => key === op.column && !removed)) throw reject(index)
+        changes.push([`${at.rowPath}.${op.row}.values.${op.column}`, found.values[op.column] ?? null, op.value])
         found.values[op.column] = op.value
         found.is_edited = true
+        at.touch()
         break
       }
       case 'add_row': {
+        const on = sheet(op, index)
         const at = op.after === null ? 0 : op.after + 1
-        rows.splice(at, 0, { page: null, values: op.values, is_edited: true, source: 'user' })
-        changes.push([`line_items.${at}`, null, op.values])
+        on.rows.splice(at, 0, { page: null, values: op.values, is_edited: true, source: 'user' })
+        changes.push([`${on.rowPath}.${at}`, null, op.values])
+        on.touch()
         break
       }
-      case 'remove_row':
-        Object.assign(row(op.row, index), { removed: true, is_edited: true })
-        changes.push([`line_items.${op.row}.removed`, false, true])
+      case 'remove_row': {
+        const on = sheet(op, index)
+        Object.assign(row(on.rows, op.row, index), { removed: true, is_edited: true })
+        changes.push([`${on.rowPath}.${op.row}.removed`, false, true])
+        on.touch()
         break
+      }
       case 'add_column': {
-        if (columns.some(({ key }) => key === op.key)) throw reject(index)
-        const at = op.after === null ? 0 : columns.findIndex(({ key }) => key === op.after) + 1
+        const on = sheet(op, index)
+        if (on.columns.some(({ key }) => key === op.key)) throw reject(index)
+        const at = op.after === null ? 0 : on.columns.findIndex(({ key }) => key === op.after) + 1
         if (op.after !== null && at === 0) throw reject(index)
-        columns.splice(at, 0, { key: op.key, label: op.label, is_edited: true, source: 'user' })
-        changes.push([`line_item_columns.${op.key}`, null, op.label])
+        on.columns.splice(at, 0, { key: op.key, label: op.label, is_edited: true, source: 'user' })
+        changes.push([`${on.columnPath}.${op.key}`, null, op.label])
+        on.touch()
         break
       }
       case 'remove_column': {
-        const found = columns.find(({ key, removed }) => key === op.key && !removed)
+        const on = sheet(op, index)
+        const found = on.columns.find(({ key, removed }) => key === op.key && !removed)
         if (!found) throw reject(index)
         Object.assign(found, { removed: true, is_edited: true })
-        changes.push([`line_item_columns.${op.key}.removed`, false, true])
+        changes.push([`${on.columnPath}.${op.key}.removed`, false, true])
+        on.touch()
         break
       }
       case 'rename': {
-        const found = op.of === 'field' ? field(op.key, index) : columns.find(({ key, removed }) => key === op.key && !removed)
+        if (op.of === 'table') {
+          const found = tables.find(({ key, removed }) => key === op.key && !removed)
+          if (!found) throw reject(index)
+          changes.push([`tables.${op.key}.label`, found.label, op.label])
+          Object.assign(found, { label: op.label, is_edited: true })
+          break
+        }
+        const on = sheet(op, index)
+        const found = op.of === 'field' ? field(op.key, index) : on.columns.find(({ key, removed }) => key === op.key && !removed)
         if (!found) throw reject(index)
-        changes.push([`${op.of === 'field' ? 'fields' : 'line_item_columns'}.${op.key}.label`, found.label, op.label])
+        changes.push([`${op.of === 'field' ? 'fields' : on.columnPath}.${op.key}.label`, found.label, op.label])
         Object.assign(found, { label: op.label, is_edited: true })
+        on.touch()
+        break
+      }
+      case 'add_table': {
+        if (tables.some(({ key }) => key === op.key) || tables.length >= 20) throw reject(index)
+        const table = {
+          key: op.key, label: op.label, page: op.page, box: op.box,
+          columns: op.columns.map((column) => ({ ...column, is_edited: false, source: 'user' as const })),
+          rows: op.rows.map((values) => ({ page: op.page, values, is_edited: false, source: 'user' as const })),
+          is_edited: false, source: 'user' as const,
+        }
+        tables.push(table)
+        changes.push([`tables.${op.key}`, null, table])
+        break
+      }
+      case 'remove_table': {
+        const found = tables.find(({ key, removed }) => key === op.key && !removed)
+        if (!found) throw reject(index)
+        Object.assign(found, { removed: true, is_edited: true })
+        changes.push([`tables.${op.key}.removed`, false, true])
         break
       }
       default:

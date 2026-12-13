@@ -50,10 +50,14 @@ type Props = {
   onSave?: (ops: EditOp[]) => Promise<unknown>
   /** A cell chosen, when the page links cells to the PDF: it opens the cell's popup there instead of editing in place (AC26). */
   onChoose?: (cell: ChosenCell, button: HTMLElement) => void
+  /** A made table's key (FEAT-011): every op names it. Left out, the table is the invoice's Line items. */
+  table?: string
+  /** What the table is called on screen; "Line items" by default. */
+  name?: string
 }
 
 /** A line-item cell chosen in the table: its stored row index, its column, and what the popup shows. */
-export type ChosenCell = { row: number; column: string; label: string; line: number; value: string | null }
+export type ChosenCell = { row: number; column: string; label: string; line: number; value: string | null; table?: string }
 
 /** What a send came to: saved, overtaken by someone else's change (the page has said so), or failed. */
 type Outcome = 'saved' | 'stale' | 'failed'
@@ -87,7 +91,10 @@ const cellName = ({ row, column }: Cell) => `${row}:${column}`
 type ColumnAsk = { kind: 'rename' | 'add' | 'remove'; column: Column }
 
 /** The invoice's own table: whatever columns it prints, in its order, with the same headings. */
-export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
+export function LineItems({ columns: stored, items, onSave, onChoose: chooseCell, table, name: title = 'Line items' }: Props) {
+  // Every op of a made table names it; the server reads one without `table` as Line items.
+  const save = onSave && ((ops: EditOp[]) => onSave(table ? ops.map((op) => ({ ...op, table }) as EditOp) : ops))
+  const onChoose = chooseCell && ((cell: ChosenCell, button: HTMLElement) => chooseCell(table ? { ...cell, table } : cell, button))
   const columns = stored.filter(({ removed }) => !removed)
   const rows: Row[] = items.flatMap((item, position) => (item.removed ? [] : [{ ...item, index: item.index ?? position }]))
   /** The table is drawn (it is not while there are no rows), so there is something to measure. */
@@ -116,7 +123,7 @@ export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
   // One cell is edited at a time, in place.
   const [cell, setCell] = useState<Cell | null>(null)
   const [draft, setDraft] = useState('')
-  const cellSend = useSender(onSave)
+  const cellSend = useSender(save)
   /** The cell whose button gets the focus back once the editor is gone. */
   const refocus = useRef<string | null>(null)
   useLayoutEffect(() => {
@@ -130,9 +137,9 @@ export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
     cellSend.reset()
   }
 
-  const rowSend = useSender(onSave)
+  const rowSend = useSender(save)
   const [removing, setRemoving] = useState<{ row: Row; number: number } | null>(null)
-  const columnSend = useSender(onSave)
+  const columnSend = useSender(save)
   const [asking, setAsking] = useState<ColumnAsk | null>(null)
   const [name, setName] = useState('')
   /** A menu choice waits for its menu to give the focus back, so the dialog returns it there too. */
@@ -169,7 +176,7 @@ export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
     if ((await columnSend.send([op])) !== 'failed') setAsking(null)
   }
 
-  const edit: Editing | undefined = onSave && {
+  const edit: Editing | undefined = save && {
     choose: onChoose,
     cell,
     draft,
@@ -210,7 +217,7 @@ export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
   if (!rows.length) {
     body = (
       <div className="py-10">
-        <p className="text-slate">This invoice has no line items.</p>
+        <p className="text-slate">{table ? 'This table has no rows.' : 'This invoice has no line items.'}</p>
         {onSave && (
           <div className="mt-4">
             {columns.length ? (
@@ -245,7 +252,7 @@ export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
           </div>
         )}
         <div className="relative -mx-4 sm:-mx-7">
-          <div ref={box} className="overflow-x-auto px-4 sm:px-7" tabIndex={0} role="region" aria-label="Line items">
+          <div ref={box} className="overflow-x-auto px-4 sm:px-7" tabIndex={0} role="region" aria-label={title}>
             <ItemTable columns={columns} items={rows} edit={edit} />
           </div>
           <div
@@ -254,7 +261,7 @@ export function LineItems({ columns: stored, items, onSave, onChoose }: Props) {
           />
         </div>
         {/* The whole table is for reading; editing stays in the panel. */}
-        <Dialog title={`Line items (${rows.length})`} open={whole} onClose={() => setWhole(false)} wide>
+        <Dialog title={`${title} (${rows.length})`} open={whole} onClose={() => setWhole(false)} wide>
           <div className="overflow-x-auto">
             <ItemTable columns={columns} items={rows} roomy />
           </div>

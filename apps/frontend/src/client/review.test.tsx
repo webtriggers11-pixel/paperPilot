@@ -6,7 +6,7 @@ import { get } from '../api/client'
 import type { EditOp, Invoice, InvoiceResult, ModeratedField } from '../api/types'
 import { type Api, invoice as queued, problem, stubApi } from '../test/app'
 import { INVOICES } from './invoices'
-import { resultKey, useEditResult, visible } from './review'
+import { cellKey, resultKey, sheetOf, useEditResult, visible } from './review'
 
 const field = (key: string, value: string, more: Partial<ModeratedField> = {}): ModeratedField => ({
   key, label: key, value, page: 1, confidence: null, check: false, reason: '',
@@ -133,4 +133,24 @@ test('visible drops removed fields, columns and rows, and keeps each row’s sto
   expect(shown.fields.map(({ key }) => key)).toEqual(['a', 'c'])
   expect(shown.line_item_columns.map(({ key }) => key)).toEqual(['x'])
   expect(shown.line_items).toEqual([{ page: 1, values: { x: 'kept' }, is_edited: false, source: 'ai', index: 1 }])
+})
+
+test('FEAT-011: visible keeps live made tables with their visible rows; an answer without tables has none', () => {
+  const rows = [
+    { page: 2, values: { r: 'gone' }, is_edited: true, source: 'user' as const, removed: true },
+    { page: 2, values: { r: 'kept' }, is_edited: false, source: 'user' as const },
+  ]
+  const table = { key: 't', label: 'T', page: 2, box: null, columns: [], rows, is_edited: false, source: 'user' as const }
+  const side = { fields: [], line_item_columns: [], line_items: [], tables: [table, { ...table, key: 'old', removed: true }] }
+  const shown = visible(side)
+  expect(shown.tables.map(({ key }) => key)).toEqual(['t'])
+  expect(shown.tables[0].rows).toEqual([{ ...rows[1], index: 1 }])
+  expect(visible({ fields: [], line_item_columns: [], line_items: [] }).tables).toEqual([])
+
+  expect(sheetOf(side)?.rows).toBe(side.line_items)
+  expect(sheetOf(side, 't')?.rows).toBe(rows)
+  expect(sheetOf(side, 'old')).toBeNull()
+  expect(sheetOf(side, 'none')).toBeNull()
+  expect(cellKey({ row: 1, column: 'qty' })).toBe('cell:1:qty')
+  expect(cellKey({ table: 't', row: 1, column: 'qty' })).toBe('cell:t:1:qty')
 })

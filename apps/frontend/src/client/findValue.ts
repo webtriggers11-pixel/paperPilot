@@ -163,17 +163,20 @@ export function splitWords(runs: Run[]): Word[] {
   })
 }
 
+/** A point is inside the box, edges included. */
+export const inside = (box: Box, x: number, y: number) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h
+
 /**
  * The words whose centre is inside the box, in reading order: top to bottom, then left to right.
  * Two words are on the same line when their vertical centres are within half a line height.
  */
 export function wordsInBox(words: Word[], box: Box): string {
-  const inside = words
+  const found = words
     .map((word) => ({ word, cx: word.x + word.w / 2, cy: word.y + word.h / 2 }))
-    .filter(({ cx, cy }) => cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h)
+    .filter(({ cx, cy }) => inside(box, cx, cy))
     .sort((a, b) => a.cy - b.cy)
-  const lines: { cy: number; h: number; words: typeof inside }[] = []
-  for (const entry of inside) {
+  const lines: { cy: number; h: number; words: typeof found }[] = []
+  for (const entry of found) {
     const line = lines.at(-1)
     if (line && Math.abs(entry.cy - line.cy) <= line.h / 2) line.words.push(entry)
     else lines.push({ cy: entry.cy, h: entry.word.h, words: [entry] })

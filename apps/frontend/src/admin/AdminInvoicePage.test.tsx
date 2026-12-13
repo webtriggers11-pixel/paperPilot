@@ -1,6 +1,6 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import type { AdminInvoiceDetail, ResultEdit } from '../api/types'
+import type { AdminInvoiceDetail, ModeratedTable, ResultEdit } from '../api/types'
 import { type Api, type Call, adminUser, invoice, openApp, stubApi } from '../test/app'
 
 // Drawing a PDF needs a real browser; the test sees the width it is drawn at.
@@ -210,4 +210,31 @@ test('an admin edits a value, sees it in the history named as an admin, and can 
   expect(await screen.findByText('Still being read. This page updates by itself.')).toBeInTheDocument()
   expect(screen.getByText('Uploaded by').closest('dl')).toHaveTextContent('Meridian Foods')
   expect(api.to('POST', '/admin/invoices/i-1/read-again')).toHaveLength(1)
+})
+
+test('FEAT-011 AC12: an admin sees a made table in its own tab and edits it through the admin door', async () => {
+  const table: ModeratedTable = {
+    key: 'tax', label: 'Tax summary', page: 1, box: null, is_edited: false, source: 'user',
+    columns: [{ key: 'rate', label: 'Rate', is_edited: false, source: 'user' }],
+    rows: [{ page: 1, values: { rate: '18%' }, is_edited: false, source: 'user' }],
+  }
+  const withTable: AdminInvoiceDetail = { ...detail, result: { ...detail.result!, moderated: { ...detail.result!.moderated, tables: [table] } } }
+  const api = stubApi({
+    'GET /admin/auth/me': adminUser,
+    'GET /admin/invoices/i-1': withTable,
+    'GET /admin/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
+    'PATCH /admin/invoices/i-1/result': withTable.result,
+  })
+  openApp('/admin/invoices/i-1')
+
+  fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Tax summary (1)' }), { button: 0 })
+  const panel = within(await screen.findByRole('tabpanel', { name: 'Tax summary (1)' }))
+  fireEvent.click(panel.getByRole('button', { name: 'Rename table' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Table name' }), { target: { value: 'GST' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
+  await waitFor(() => expect(api.to('PATCH', '/admin/invoices/i-1/result')).toHaveLength(1))
+  expect(api.to('PATCH', '/admin/invoices/i-1/result')[0].body).toEqual({
+    version: 1,
+    ops: [{ op: 'rename', of: 'table', key: 'tax', label: 'GST' }],
+  })
 })

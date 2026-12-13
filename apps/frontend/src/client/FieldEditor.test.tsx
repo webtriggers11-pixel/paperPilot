@@ -32,6 +32,13 @@ const RESULT: InvoiceResult = {
       { page: 1, values: { qty: '9' }, is_edited: true, source: 'user', removed: true },
       { page: 1, values: { qty: '45' }, is_edited: false, source: 'ai' },
     ],
+    tables: [
+      {
+        key: 'tax', label: 'Tax summary', page: 2, box: null, is_edited: false, source: 'user',
+        columns: [{ key: 'qty', label: 'Rate', is_edited: false, source: 'user' }],
+        rows: [{ page: 2, values: { qty: '18%' }, is_edited: false, source: 'user' }],
+      },
+    ],
   },
 }
 const done: Invoice = { ...queued, status: 'done', page_count: 2, result: RESULT }
@@ -222,4 +229,15 @@ test('AC26: a cell not found on its page says so', async () => {
   const popup = await screen.findByRole('dialog', { name: 'Qty, line 1' })
   expect(popup).toHaveTextContent('Page not known')
   expect(popup).toHaveTextContent('Not found on the page')
+})
+
+test('FEAT-011 AC9: a made-table cell popup shows the table value and saves set_cell with the table key', async () => {
+  const { sent } = open({ mode: 'cell', row: 0, column: 'qty', label: 'Rate', line: 1, page: 2, box: null, table: 'tax' })
+  await screen.findByRole('dialog', { name: 'Rate, line 1' })
+  // The table's own value, not the Line items cell of the same row and column key.
+  expect(value().value).toBe('18%')
+  fireEvent.change(value(), { target: { value: '12%' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(sent()).toEqual([{ version: 7, ops: [{ op: 'set_cell', row: 0, column: 'qty', value: '12%', table: 'tax' }] }])
 })

@@ -95,7 +95,26 @@ export type PredictedLine = { page: number | null; values: Record<string, string
 export type ModeratedLine = PredictedLine & { is_edited: boolean; source: ValueSource; removed?: boolean }
 
 export type Prediction = { fields: PredictedField[]; line_item_columns: Column[]; line_items: PredictedLine[] }
-export type Moderated = { fields: ModeratedField[]; line_item_columns: ModeratedColumn[]; line_items: ModeratedLine[] }
+/** A table a person made from an area drawn on the PDF (FEAT-011, ADR-0027). Never from the AI. */
+export type ModeratedTable = {
+  key: string
+  label: string
+  page: number | null
+  /** The area it was made from. */
+  box: Box | null
+  columns: ModeratedColumn[]
+  rows: ModeratedLine[]
+  is_edited: boolean
+  source: 'user'
+  removed?: boolean
+}
+export type Moderated = {
+  fields: ModeratedField[]
+  line_item_columns: ModeratedColumn[]
+  line_items: ModeratedLine[]
+  /** Absent on answers from before FEAT-011; read it as empty. */
+  tables?: ModeratedTable[]
+}
 
 export type ActorKind = 'user' | 'admin'
 /** Facts about the file and its read, copied from the invoice; the edit facts are null until the first edit. */
@@ -121,19 +140,31 @@ export type InvoiceResult = {
   moderated: Moderated
 }
 
+/** Names a made table; left out, a cell, row or column op acts on Line items. */
+type InTable = { table?: string }
 /** One change to `moderated`. Rows are counted in stored order, removed rows included. */
 export type EditOp =
   | { op: 'set_field'; key: string; value: string | null; page?: number | null; box?: Box | null }
   | { op: 'add_field'; key: string; label: string; value: string | null; page: number | null; box: Box | null }
   | { op: 'remove_field'; key: string }
-  | { op: 'set_cell'; row: number; column: string; value: string | null }
+  | ({ op: 'set_cell'; row: number; column: string; value: string | null } & InTable)
   /** `after: null` adds the row first. */
-  | { op: 'add_row'; after: number | null; values: Record<string, string | null> }
-  | { op: 'remove_row'; row: number }
+  | ({ op: 'add_row'; after: number | null; values: Record<string, string | null> } & InTable)
+  | ({ op: 'remove_row'; row: number } & InTable)
   /** `after: null` adds the column first. */
-  | { op: 'add_column'; key: string; label: string; after: string | null }
-  | { op: 'remove_column'; key: string }
-  | { op: 'rename'; of: 'field' | 'column'; key: string; label: string }
+  | ({ op: 'add_column'; key: string; label: string; after: string | null } & InTable)
+  | ({ op: 'remove_column'; key: string } & InTable)
+  | ({ op: 'rename'; of: 'field' | 'column' | 'table'; key: string; label: string } & InTable)
+  | {
+      op: 'add_table'
+      key: string
+      label: string
+      page: number | null
+      box: Box | null
+      columns: Column[]
+      rows: Record<string, string | null>[]
+    }
+  | { op: 'remove_table'; key: string }
 /** The body of `PATCH /{portal}/invoices/{id}/result`: 1 to 50 ops, applied in order, all or none. */
 export type ResultEdit = { version: number; ops: EditOp[] }
 /** One entry of an invoice's edit history, newest first. */

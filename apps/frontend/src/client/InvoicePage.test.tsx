@@ -8,6 +8,7 @@ import type {
   InvoiceEdit,
   InvoiceResult,
   ModeratedField,
+  ModeratedTable,
   PredictedField,
   ResultEdit,
   ResultMetadata,
@@ -594,4 +595,59 @@ test('AC20: Read again asks first with the cost; cancelling sends nothing; confi
   expect(await screen.findByText('INV-10482')).toBeInTheDocument()
   // The new read may have made a text copy of the PDF: it is fetched for the highlights.
   await waitFor(() => expect(to('GET', '/client/invoices/i-1/file')).toHaveLength(files + 1))
+})
+
+const TABLE_COLUMN = { key: 'rate', label: 'Rate', is_edited: false, source: 'user' } as const
+const madeTable = (key: string, label: string, more: Partial<ModeratedTable> = {}): ModeratedTable => ({
+  key, label, page: 1, box: { x: 0.1, y: 0.4, w: 0.8, h: 0.2 }, is_edited: false, source: 'user',
+  columns: [TABLE_COLUMN], rows: [{ page: 1, values: { rate: '18%' }, is_edited: false, source: 'user' }], ...more,
+})
+
+test('FEAT-011 AC7, AC8: each made table that is not removed has its own tab after Line items, edited by its key', async () => {
+  const withTables = reviewed()
+  withTables.result!.moderated.tables = [madeTable('tax', 'Tax summary'), madeTable('old', 'Old table', { removed: true })]
+  const api = open(withTables, { [PATCH]: () => withTables.result })
+
+  const tabs = (await screen.findAllByRole('tab')).map((tab) => tab.textContent)
+  expect(tabs).toEqual(['Fields', 'Line items (1)', 'Tax summary (1)', 'History', 'JSON'])
+  const panel = await openTab('Tax summary (1)')
+  expect(panel.getByText('Made from an area on page 1')).toBeInTheDocument()
+  // AC9: the cell's value is not printed inside the table's area, so its popup opens by the cell at once.
+  fireEvent.click(panel.getByRole('button', { name: 'Rate, line 1: 18%. Edit' }))
+  const popup = await screen.findByRole('dialog', { name: 'Rate, line 1' })
+  expect(popup).toHaveTextContent('Page 1')
+  expect(popup).toHaveTextContent('Not found on the page')
+  const value = within(popup).getByRole('textbox', { name: 'Value' })
+  fireEvent.change(value, { target: { value: '12%' } })
+  fireEvent.click(within(popup).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(api.to('PATCH', '/client/invoices/i-1/result')).toHaveLength(1))
+  expect(api.to('PATCH', '/client/invoices/i-1/result')[0].body).toEqual({
+    version: 4,
+    ops: [{ op: 'set_cell', row: 0, column: 'rate', value: '12%', table: 'tax' }],
+  })
+})
+
+test('FEAT-011 AC9: a made-table cell is found inside the table area only, zoomed to, and opened there', async () => {
+  const withTables = reviewed()
+  // "45" is printed twice on page 1: at y 0.5 in the line items, and at y 0.3 ("Route 45"), outside this area.
+  withTables.result!.moderated.tables = [
+    madeTable('stock', 'Stock', {
+      box: { x: 0.05, y: 0.45, w: 0.9, h: 0.1 },
+      // One column: no other value of the row to find its line by, so only the area tells the two apart.
+      columns: [{ key: 'qty', label: 'Qty', is_edited: false, source: 'user' }],
+      rows: [{ page: 1, values: { qty: '45' }, is_edited: false, source: 'user' }],
+    }),
+  ]
+  open(withTables)
+  const panel = await openTab('Stock (1)')
+  fireEvent.click(panel.getByRole('button', { name: 'Qty, line 1: 45. Edit' }))
+  const outline = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>('[data-field-key="cell:stock:0:qty"]')
+    expect(found).not.toBeNull()
+    return found!
+  })
+  // Placed on the row's line inside the area (y 0.5), not on "Route 45" above it.
+  expect(parseFloat(outline.style.top)).toBeGreaterThan(40)
+  expect(await screen.findByText('200%')).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'Qty, line 1' })).toHaveTextContent('Page 1')
 })
