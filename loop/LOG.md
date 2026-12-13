@@ -746,3 +746,7 @@ Tags: item=FEAT-011 size=L type=FEAT
 ## 2026-12-13 — FEAT-011 specced and planned, waiting for approval
 Spec AC1-AC14, after the spec-critic (VERDICT: needs-work) findings were folded in: limits named (20 tables counting removed, 30 columns, 500 rows, 5,000 cells, 2 MB body cap with 413), keys made by the client and checked by the server (422, never 409), the ops and history paths listed, the split cases as tables of fixtures, the join rule with examples, the line clamps, focus rules, `merge_reread` keeps tables, ADR-0027 (amends ADR-0025, Medium, judgment call). Plan and tasks T1-T6 written by the orchestrator, not the planner subagent: the plan reuses FEAT-010 code it had just written (LineItems, chooseCell, findInRow), so a planner would have re-read the same files. T1 and T2 can run in parallel.
 Tags: item=FEAT-011
+
+## 2026-12-13 — FEAT-011 plan approved, in progress
+The human typed `approve FEAT-011` (plan 161c4ffbfaf1). ADR-0027 accepted. loop/.active is FEAT-011; FEAT-010 stays in-progress with only T9 (live Gemini read, V2, V3) left. Wave 1: T1 (server) and T2 (split) as implementer subagents in worktrees.
+Tags: item=FEAT-011

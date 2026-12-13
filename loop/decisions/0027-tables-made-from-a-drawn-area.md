@@ -1,6 +1,6 @@
 # ADR-0027: Tables made by people from a drawn area, split in the browser, stored in `moderated.tables`
 
-**Status:** Proposed (with the FEAT-011 plan)
+**Status:** Accepted (2026-12-13, with the FEAT-011 plan)
 **Date:** 2026-12-13 · **Deciders:** human (Q1: a new table beside Line items, not into Line items; the cost rule "do in code whatever code can do") + agent (how) · **Work item:** FEAT-011
 **Amends:** ADR-0025 (the stored result shape gains `moderated.tables`; `prediction` is unchanged).
 **Relates to:** ADR-0026 (the same text layer, OCR on scans, gives the words); ADR-0019 (asking before closing a changed form).

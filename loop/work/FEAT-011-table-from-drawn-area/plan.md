@@ -1,6 +1,6 @@
 # Plan FEAT-011 — Table from a drawn area
 
-**Derived from:** spec.md · **Approved by:** <who> on <date>
+**Derived from:** spec.md · **Approved by:** Nishant Shedage on 2026-12-13
 
 ## Technical approach
 

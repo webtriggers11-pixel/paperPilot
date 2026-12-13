@@ -1,6 +1,6 @@
 # FEAT-011 — Table from a drawn area
 
-**Status:** specced · **Priority:** P1 · **Owner:** Nishant Shedage · **Opened:** 2026-12-13
+**Status:** in-progress · **Priority:** P1 · **Owner:** Nishant Shedage · **Opened:** 2026-12-13
 
 ## Problem / Why
 
