@@ -13,6 +13,10 @@ from app.modules.invoices.editing import (
     MAX_COLUMNS,
     MAX_FIELDS,
     MAX_LINES,
+    MAX_TABLE_CELLS,
+    MAX_TABLE_COLUMNS,
+    MAX_TABLE_ROWS,
+    MAX_TABLES,
     Actor,
     Change,
     EditRejected,
@@ -473,3 +477,309 @@ def test_history_rows_hold_each_change() -> None:
     assert {(r.invoice_id, r.organization_id, r.actor_kind, r.actor_id) for r in rows} == {
         (invoice_id, organization_id, "user", EDITOR.id)
     }
+
+
+# Made tables (FEAT-011 AC6-AC8, ADR-0027) -----------------------------------------------
+
+TABLE_BOX = {"x": 0.1, "y": 0.4, "w": 0.8, "h": 0.2}
+TAX_COLUMNS = [{"key": "hsn", "label": "HSN"}, {"key": "rate", "label": "Rate"}]
+TAX_ROWS = [{"hsn": "9965", "rate": "18%"}, {"hsn": "9971", "rate": None}]
+
+
+def add_table(
+    key: str = "tax_summary",
+    columns: list[dict[str, str]] | None = None,
+    rows: list[dict[str, Any]] | None = None,
+    **changes: Any,
+) -> dict[str, Any]:
+    return {
+        "op": "add_table",
+        "key": key,
+        "label": "Tax summary",
+        "page": 1,
+        "box": TABLE_BOX,
+        "columns": TAX_COLUMNS if columns is None else columns,
+        "rows": TAX_ROWS if rows is None else rows,
+        **changes,
+    }
+
+
+def grid(columns: int, rows: int) -> dict[str, Any]:
+    """An `add_table` of this many columns and rows."""
+    keys = [f"c{i}" for i in range(columns)]
+    return add_table(
+        columns=[{"key": k, "label": k} for k in keys],
+        rows=[{k: "v" for k in keys} for _ in range(rows)],
+    )
+
+
+def tables(row: Row) -> dict[str, dict[str, Any]]:
+    return {table["key"]: table for table in moderated(row)["tables"]}
+
+
+def test_add_table_stores_a_users_table_on_its_page() -> None:
+    row = invoice()
+    assert row.result is not None
+    before = deepcopy(row.result)
+
+    changes = edit(row, add_table())
+
+    table = tables(row)["tax_summary"]
+    assert table == {
+        "key": "tax_summary",
+        "label": "Tax summary",
+        "page": 1,
+        "box": TABLE_BOX,
+        "columns": [
+            {"key": "hsn", "label": "HSN", "is_edited": False, "source": "user"},
+            {"key": "rate", "label": "Rate", "is_edited": False, "source": "user"},
+        ],
+        "rows": [
+            {"page": 1, "values": TAX_ROWS[0], "is_edited": False, "source": "user"},
+            {"page": 1, "values": TAX_ROWS[1], "is_edited": False, "source": "user"},
+        ],
+        "is_edited": False,
+        "source": "user",
+    }
+    assert changes == [Change("tables.tax_summary", None, table)]
+    assert row.result["version"] == 2
+    assert row.result["prediction"] == before["prediction"]
+    assert "tables" not in row.result["prediction"]
+    # Line items are not touched.
+    for part in ("fields", "line_item_columns", "line_items"):
+        assert moderated(row)[part] == before["moderated"][part]
+    assert {"9965", "18%", "9971"} <= set(row.search_text.split("\n"))
+
+
+def test_a_table_without_page_or_box_and_a_row_with_columns_left_out() -> None:
+    row = invoice()
+    edit(row, add_table(page=None, box=None, rows=[{"hsn": "1"}, {}]))
+    table = tables(row)["tax_summary"]
+    assert (table["page"], table["box"]) == (None, None)
+    assert [r["values"] for r in table["rows"]] == [{"hsn": "1"}, {}]
+
+
+def test_cell_row_and_column_ops_on_a_table_use_its_paths() -> None:
+    row = invoice()
+    edit(row, add_table())
+    line_items = deepcopy(moderated(row)["line_items"])
+    line_columns = deepcopy(moderated(row)["line_item_columns"])
+
+    changes = edit(
+        row,
+        {"op": "set_cell", "table": "tax_summary", "row": 1, "column": "rate", "value": "5%"},
+        {
+            "op": "add_column",
+            "table": "tax_summary",
+            "key": "amount",
+            "label": "Tax",
+            "after": "hsn",
+        },
+        {"op": "add_row", "table": "tax_summary", "after": 1, "values": {"amount": "12.00"}},
+        {"op": "remove_row", "table": "tax_summary", "row": 0},
+        {"op": "remove_column", "table": "tax_summary", "key": "rate"},
+        {"op": "rename", "of": "column", "table": "tax_summary", "key": "amount", "label": "Amt"},
+        {"op": "rename", "of": "table", "key": "tax_summary", "label": "GST summary"},
+    )
+
+    assert changes == [
+        Change("tables.tax_summary.rows.1.values.rate", None, "5%"),
+        Change("tables.tax_summary.columns.amount", None, "Tax"),
+        Change("tables.tax_summary.rows.2", None, {"amount": "12.00"}),
+        Change("tables.tax_summary.rows.0.removed", False, True),
+        Change("tables.tax_summary.columns.rate.removed", False, True),
+        Change("tables.tax_summary.columns.amount.label", "Tax", "Amt"),
+        Change("tables.tax_summary.label", "Tax summary", "GST summary"),
+    ]
+    table = tables(row)["tax_summary"]
+    assert (table["label"], table["is_edited"]) == ("GST summary", True)
+    assert [(c["key"], c["label"], c["is_edited"]) for c in table["columns"]] == [
+        ("hsn", "HSN", False),
+        ("amount", "Amt", True),
+        ("rate", "Rate", True),
+    ]
+    assert table["columns"][2]["removed"] is True
+    rows = table["rows"]
+    assert rows[0]["removed"] is True
+    assert rows[1]["values"] == {"hsn": "9971", "rate": "5%"}
+    assert rows[1]["is_edited"] is True
+    # A row added to a table is on the table's page.
+    assert rows[2] == {
+        "page": 1,
+        "values": {"amount": "12.00"},
+        "is_edited": True,
+        "source": "user",
+    }
+    # The same ops without `table` act on Line items, which this edit left alone.
+    assert moderated(row)["line_items"] == line_items
+    assert moderated(row)["line_item_columns"] == line_columns
+
+
+@pytest.mark.parametrize(
+    "op",
+    [
+        {"op": "set_cell", "table": "tax_summary", "row": 0, "column": "rate", "value": "x"},
+        {"op": "add_row", "table": "tax_summary", "after": None, "values": {}},
+        {"op": "remove_row", "table": "tax_summary", "row": 0},
+        {"op": "add_column", "table": "tax_summary", "key": "k", "label": "K", "after": None},
+        {"op": "remove_column", "table": "tax_summary", "key": "hsn"},
+        {"op": "rename", "of": "column", "table": "tax_summary", "key": "hsn", "label": "x"},
+        {"op": "rename", "of": "table", "key": "tax_summary", "label": "x"},
+        {"op": "remove_table", "key": "tax_summary"},
+    ],
+)
+def test_a_removed_table_takes_no_more_changes(op: dict[str, Any]) -> None:
+    row = invoice()
+    edit(row, add_table())
+    changes = edit(row, {"op": "remove_table", "key": "tax_summary"})
+    assert changes == [Change("tables.tax_summary.removed", False, True)]
+    table = tables(row)["tax_summary"]
+    assert (table["removed"], table["is_edited"]) == (True, True)
+    # Its values are no longer found.
+    assert "18%" not in row.search_text.split("\n")
+
+    with pytest.raises(EditRejected, match="the table does not exist"):
+        edit(row, op)
+
+
+def test_a_removed_tables_key_is_never_used_again() -> None:
+    row = invoice()
+    edit(row, add_table(), {"op": "remove_table", "key": "tax_summary"})
+    with pytest.raises(EditRejected, match="a table with this key exists"):
+        edit(row, add_table())
+
+
+@pytest.mark.parametrize(
+    "op",
+    [
+        add_table(key="tax_summary"),
+        add_table(key="other", page=4),
+        add_table(key="other", columns=[{"key": "no_such", "label": "A"}] * 2),
+        add_table(key="other", rows=[{"no_such_column": "x"}]),
+        add_table(key="other", rows=[{"hsn": "x" * 2001}]),
+        add_table(key="other", rows=[{"hsn": 5}]),
+        {"op": "set_cell", "table": "no_such", "row": 0, "column": "hsn", "value": "x"},
+        {"op": "set_cell", "table": "tax_summary", "row": 2, "column": "hsn", "value": "x"},
+        {"op": "set_cell", "table": "tax_summary", "row": 0, "column": "no_such", "value": "x"},
+        {"op": "add_row", "table": "tax_summary", "after": 2, "values": {}},
+        {"op": "add_row", "table": "tax_summary", "after": None, "values": {"no_such": "x"}},
+        {"op": "add_row", "table": "tax_summary", "after": None, "values": {"hsn": "x" * 2001}},
+        {"op": "remove_row", "table": "tax_summary", "row": 2},
+        {"op": "add_column", "table": "tax_summary", "key": "hsn", "label": "x", "after": None},
+        {"op": "add_column", "table": "tax_summary", "key": "k", "label": "x", "after": "no_such"},
+        {"op": "remove_column", "table": "tax_summary", "key": "no_such"},
+        {"op": "rename", "of": "column", "table": "tax_summary", "key": "no_such", "label": "x"},
+        {"op": "rename", "of": "table", "key": "no_such", "label": "x"},
+        {
+            "op": "rename",
+            "of": "field",
+            "table": "tax_summary",
+            "key": "invoice_number",
+            "label": "x",
+        },
+        {"op": "remove_table", "key": "no_such"},
+        # A line-item column is not a table column, and the other way round.
+        {"op": "set_cell", "table": "tax_summary", "row": 0, "column": "amount", "value": "x"},
+        {"op": "set_cell", "row": 0, "column": "hsn", "value": "x"},
+    ],
+)
+def test_table_ops_that_do_not_fit_are_rejected_without_change(op: dict[str, Any]) -> None:
+    row = invoice()
+    edit(row, add_table())
+    before = deepcopy(row.result)
+    search = row.search_text
+    with pytest.raises(EditRejected) as rejected:
+        edit(row, {"op": "set_field", "key": "invoice_number", "value": "ok"}, op)
+    message = str(rejected.value)
+    assert message.startswith("Change 2 cannot be applied: ")
+    assert "no_such" not in message
+    assert "xxx" not in message
+    assert row.result == before
+    assert row.search_text == search
+
+
+def test_twenty_tables_fit_and_removed_ones_count() -> None:
+    row = invoice()
+    edit(row, *[add_table(key=f"t{i}") for i in range(MAX_TABLES - 1)])
+    edit(row, {"op": "remove_table", "key": "t0"})
+    edit(row, add_table(key="t19"))
+    assert len(tables(row)) == MAX_TABLES == 20
+    with pytest.raises(EditRejected, match="at most 20 tables"):
+        edit(row, add_table(key="t20"))
+
+
+def test_the_column_row_and_cell_limits_of_add_table() -> None:
+    assert (MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, MAX_TABLE_CELLS) == (30, 500, 5_000)
+    for columns, rows in ((30, 1), (1, 500), (10, 500), (20, 250)):
+        row = invoice()
+        edit(row, grid(columns, rows))
+        table = tables(row)["tax_summary"]
+        assert (len(table["columns"]), len(table["rows"])) == (columns, rows)
+
+    for columns, rows, limit in (
+        (31, 1, "at most 30 columns"),
+        (1, 501, "at most 500 rows"),
+        # 5,001 cells cannot be drawn within 30 columns and 500 rows; 5,010 is the nearest.
+        (30, 167, "at most 5000 cells"),
+    ):
+        row = invoice()
+        with pytest.raises(EditRejected, match=limit):
+            edit(row, grid(columns, rows))
+        assert "tables" not in moderated(row)
+
+
+def test_a_full_table_takes_no_more_rows_columns_or_cells() -> None:
+    new_row = {"op": "add_row", "table": "tax_summary", "after": None, "values": {}}
+    new_column = {
+        "op": "add_column",
+        "table": "tax_summary",
+        "key": "k",
+        "label": "K",
+        "after": None,
+    }
+
+    row = invoice()
+    edit(row, grid(30, 1))
+    with pytest.raises(EditRejected, match="at most 30 columns"):
+        edit(row, new_column)
+
+    row = invoice()
+    edit(row, grid(1, 499))
+    edit(row, new_row)
+    with pytest.raises(EditRejected, match="at most 500 rows"):
+        edit(row, new_row)
+
+    row = invoice()
+    edit(row, grid(20, 249))
+    edit(row, new_row)  # 5,000 cells
+    with pytest.raises(EditRejected, match="at most 5000 cells"):
+        edit(row, new_row)
+    with pytest.raises(EditRejected, match="at most 5000 cells"):
+        edit(row, new_column)
+
+
+@pytest.mark.parametrize(
+    "op",
+    [
+        add_table(columns=[]),
+        add_table(rows=[]),
+        add_table(key="Tax Summary"),
+        add_table(columns=[{"key": "9lives", "label": "x"}]),
+        add_table(columns=[{"key": "k", "label": "x" * 101}]),
+        add_table(label=""),
+        add_table(label="x" * 101),
+        add_table(page=0),
+        add_table(box={"x": 0.9, "y": 0, "w": 0.2, "h": 0.1}),
+        add_table(rows=["not a row"]),
+        {"op": "remove_table", "key": "Not A Key"},
+        {"op": "set_cell", "table": "Not A Key", "row": 0, "column": "hsn", "value": "x"},
+        {"op": "rename", "of": "row", "key": "k", "label": "x"},
+    ],
+)
+def test_the_table_op_shape_is_checked(op: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError) as invalid:
+        ResultEdit.model_validate({"version": 1, "ops": [op]})
+    for error in invalid.value.errors():
+        assert "Tax Summary" not in error["msg"]
+        assert "Not A Key" not in error["msg"]
+        assert "not a row" not in error["msg"]

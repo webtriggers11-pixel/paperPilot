@@ -14,7 +14,10 @@ from app.modules.invoices.result import Extraction
 from app.modules.invoices.stored import (
     Box,
     Located,
+    ModeratedColumn,
     ModeratedField,
+    ModeratedLine,
+    ModeratedTable,
     StoredResult,
     fresh_result,
     merge_reread,
@@ -338,6 +341,111 @@ def test_search_text_holds_the_ai_values_and_the_reviewed_values() -> None:
     assert len(lines) == len(set(lines))
     assert "V-9" not in lines
     assert search_text("a.pdf", result.model_dump(mode="json")) == search_text("a.pdf", result)
+
+
+# Made tables (FEAT-010 AC8, AC10, AC11; ADR-0027) --------------------------------------
+
+
+def made_table(key: str, value: str, **changes: Any) -> ModeratedTable:
+    """A table a person made: two columns, two rows, the second column named `rate`."""
+    table = ModeratedTable(
+        key=key,
+        label=key.title(),
+        page=1,
+        box=Box(x=0.1, y=0.4, w=0.8, h=0.2),
+        columns=[
+            ModeratedColumn(key="hsn", label="HSN", source="user"),
+            ModeratedColumn(key="rate", label="Rate", source="user"),
+        ],
+        rows=[
+            ModeratedLine(
+                page=1, values={"hsn": f"{value}-hsn", "rate": f"{value}-rate"}, source="user"
+            ),
+            ModeratedLine(page=1, values={"hsn": f"{value}-row2", "rate": None}, source="user"),
+        ],
+    )
+    return table.model_copy(update=changes)
+
+
+def test_a_result_stored_before_tables_reads_as_none_and_keeps_its_shape() -> None:
+    stored = fresh_result(extraction(), None, metadata_for(Row()))
+    assert "tables" not in stored["moderated"]
+
+    result = read_stored(stored, Row())
+
+    assert result.moderated.tables == []
+    assert "tables" not in result.prediction.model_dump()
+    # Nothing to rewrite: a result without tables is stored as it was.
+    assert result.model_dump(mode="json") == stored
+
+
+def test_a_made_table_is_stored_with_its_page_box_columns_and_rows() -> None:
+    result = StoredResult.model_validate(fresh_result(extraction(), None, metadata_for(Row())))
+    result.moderated.tables.append(made_table("tax_summary", "9965"))
+
+    stored = result.model_dump(mode="json")
+
+    assert stored["moderated"]["tables"] == [
+        {
+            "key": "tax_summary",
+            "label": "Tax_Summary",
+            "page": 1,
+            "box": {"x": 0.1, "y": 0.4, "w": 0.8, "h": 0.2},
+            "columns": [
+                {"key": "hsn", "label": "HSN", "is_edited": False, "source": "user"},
+                {"key": "rate", "label": "Rate", "is_edited": False, "source": "user"},
+            ],
+            "rows": [
+                {
+                    "page": 1,
+                    "values": {"hsn": "9965-hsn", "rate": "9965-rate"},
+                    "is_edited": False,
+                    "source": "user",
+                },
+                {
+                    "page": 1,
+                    "values": {"hsn": "9965-row2", "rate": None},
+                    "is_edited": False,
+                    "source": "user",
+                },
+            ],
+            "is_edited": False,
+            "source": "user",
+        }
+    ]
+    assert read_stored(stored, Row()).model_dump(mode="json") == stored
+    removed = made_table("gone", "x", removed=True).model_dump(mode="json")
+    assert removed["removed"] is True
+
+
+def test_search_text_holds_the_values_of_live_tables_rows_and_columns() -> None:
+    result = StoredResult.model_validate(fresh_result(extraction(), None, metadata_for(Row())))
+    live = made_table("live", "kept")
+    live.rows[1].removed = True
+    live.columns[1].removed = True
+    result.moderated.tables += [live, made_table("gone", "dropped", removed=True)]
+
+    lines = set(search_text("acme-4471.pdf", result).split("\n"))
+
+    assert "kept-hsn" in lines
+    # A removed row, a removed column and a removed table are not found.
+    assert {"kept-row2", "kept-rate"}.isdisjoint(lines)
+    assert not any(line.startswith("dropped") for line in lines)
+    assert search_text("a.pdf", result.model_dump(mode="json")) == search_text("a.pdf", result)
+
+
+def test_a_read_again_keeps_every_made_table_removed_ones_included() -> None:
+    before = reviewed(fresh_result(extraction(), None, metadata_for(Row())))
+    edited = made_table("tax_summary", "9965", is_edited=True)
+    edited.rows[0].values["rate"] = "18%"
+    before.moderated.tables += [edited, made_table("gone", "x", removed=True, is_edited=True)]
+    fresh = fresh_result(extraction(), None, metadata_for(Row()))
+
+    merged = StoredResult.model_validate(merge_reread(before, fresh))
+
+    assert merged.moderated.tables == before.moderated.tables
+    assert merged.moderated.tables[1].removed
+    assert merged.prediction.model_dump() == fresh["prediction"]
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""People's edits to an invoice's reviewed copy (FEAT-010 AC5-AC11, ADR-0025).
+"""People's edits to an invoice's reviewed copy (FEAT-010 AC5-AC11, ADR-0025; tables ADR-0027).
 
 One service, `apply_edit`, applies a list of ops to `moderated` in order, all or none, and
 returns one change per op. The AI's reading (`prediction`) is never touched. Rejections carry
@@ -22,6 +22,7 @@ from app.modules.invoices.stored import (
     ModeratedField,
     ModeratedLine,
     ModeratedSide,
+    ModeratedTable,
     StoredResult,
     read_stored,
     search_text,
@@ -34,6 +35,12 @@ MAX_LINES = 1_000
 MAX_COLUMNS = 100
 MAX_LABEL = 100
 MAX_VALUE = 2_000
+# Made tables (ADR-0027). Removed tables count towards MAX_TABLES; rows and columns are
+# counted as stored, removed ones included, as for Line items.
+MAX_TABLES = 20
+MAX_TABLE_COLUMNS = 30
+MAX_TABLE_ROWS = 500
+MAX_TABLE_CELLS = 5_000
 
 type Key = Annotated[str, Field(pattern=KEY_PATTERN)]
 type Label = Annotated[str, Field(min_length=1, max_length=MAX_LABEL)]
@@ -65,14 +72,19 @@ class RemoveField(BaseModel):
     key: Key
 
 
-class SetCell(BaseModel):
+class _OnSheet(BaseModel):
+    # The made table the op acts on (ADR-0027). Left out: Line items.
+    table: Key | None = None
+
+
+class SetCell(_OnSheet):
     op: Literal["set_cell"]
     row: Index
     column: Key
     value: Value
 
 
-class AddRow(BaseModel):
+class AddRow(_OnSheet):
     op: Literal["add_row"]
     # Null: the new row comes first.
     after: Index | None
@@ -80,12 +92,12 @@ class AddRow(BaseModel):
     values: dict[str, Any]
 
 
-class RemoveRow(BaseModel):
+class RemoveRow(_OnSheet):
     op: Literal["remove_row"]
     row: Index
 
 
-class AddColumn(BaseModel):
+class AddColumn(_OnSheet):
     op: Literal["add_column"]
     key: Key
     label: Label
@@ -93,17 +105,39 @@ class AddColumn(BaseModel):
     after: Key | None
 
 
-class RemoveColumn(BaseModel):
+class RemoveColumn(_OnSheet):
     op: Literal["remove_column"]
     key: Key
 
 
-class Rename(BaseModel):
+class Rename(_OnSheet):
     op: Literal["rename"]
-    # Field keys and column keys share names (cgst_amount...), so the op says which.
-    of: Literal["field", "column"]
+    # Field keys and column keys share names (cgst_amount...), so the op says which. `table`
+    # names the table of a column; with `of: "table"` the key is the table's own.
+    of: Literal["field", "column", "table"]
     key: Key
     label: Label
+
+
+class NewColumn(BaseModel):
+    key: Key
+    label: Label
+
+
+class AddTable(BaseModel):
+    op: Literal["add_table"]
+    key: Key
+    label: Label
+    page: PageNumber | None
+    box: Box | None
+    columns: Annotated[list[NewColumn], Field(min_length=1)]
+    # Checked by `apply_edit`, as `AddRow.values` is: a pydantic error would name the key.
+    rows: Annotated[list[dict[str, Any]], Field(min_length=1)]
+
+
+class RemoveTable(BaseModel):
+    op: Literal["remove_table"]
+    key: Key
 
 
 _OPS = frozenset(
@@ -117,6 +151,8 @@ _OPS = frozenset(
         "add_column",
         "remove_column",
         "rename",
+        "add_table",
+        "remove_table",
     }
 )
 
@@ -135,7 +171,9 @@ type Op = Annotated[
     | Annotated[RemoveRow, Tag("remove_row")]
     | Annotated[AddColumn, Tag("add_column")]
     | Annotated[RemoveColumn, Tag("remove_column")]
-    | Annotated[Rename, Tag("rename")],
+    | Annotated[Rename, Tag("rename")]
+    | Annotated[AddTable, Tag("add_table")]
+    | Annotated[RemoveTable, Tag("remove_table")],
     # Fixed text: pydantic's own message for a string discriminator repeats the name sent.
     Discriminator(
         _op_name, custom_error_type="unknown_op", custom_error_message="This change is not known."
@@ -188,6 +226,44 @@ def _same(value: str | None, other: str | None) -> bool:
     )
 
 
+@dataclass
+class _Sheet:
+    """Line items or a made table: what the cell, row and column ops change, and where."""
+
+    columns: list[ModeratedColumn]
+    rows: list[ModeratedLine]
+    columns_path: str
+    rows_path: str
+    # Who holds the rows, in the limit's text: "an invoice" or "a table".
+    holder: str
+    max_rows: int
+    max_columns: int
+    table: ModeratedTable | None = None
+
+    @property
+    def page(self) -> int | None:
+        """The page of a new row: a table's rows are on its page."""
+        return None if self.table is None else self.table.page
+
+    def touched(self) -> None:
+        if self.table is not None:
+            self.table.is_edited = True
+
+
+def _table_sheet(table: ModeratedTable) -> _Sheet:
+    prefix = f"tables.{table.key}"
+    return _Sheet(
+        table.columns,
+        table.rows,
+        f"{prefix}.columns",
+        f"{prefix}.rows",
+        "a table",
+        MAX_TABLE_ROWS,
+        MAX_TABLE_COLUMNS,
+        table,
+    )
+
+
 class _Editor:
     def __init__(self, stored: StoredResult, page_count: int | None) -> None:
         self.stored = stored
@@ -209,23 +285,61 @@ class _Editor:
             raise self.reject("the field cannot be edited")
         return found
 
-    def column(self, key: str) -> ModeratedColumn:
-        found = next(
-            (c for c in self.side.line_item_columns if c.key == key and not c.removed), None
+    def table(self, key: str) -> ModeratedTable:
+        found = next((t for t in self.side.tables if t.key == key and not t.removed), None)
+        if found is None:
+            raise self.reject("the table does not exist")
+        return found
+
+    def sheet(self, table: str | None) -> _Sheet:
+        """Line items when no table is named, else the named table that is not removed."""
+        if table is not None:
+            return _table_sheet(self.table(table))
+        return _Sheet(
+            self.side.line_item_columns,
+            self.side.line_items,
+            "line_item_columns",
+            "line_items",
+            "an invoice",
+            MAX_LINES,
+            MAX_COLUMNS,
         )
+
+    def column(self, sheet: _Sheet, key: str) -> ModeratedColumn:
+        found = next((c for c in sheet.columns if c.key == key and not c.removed), None)
         if found is None:
             raise self.reject("the column does not exist")
         return found
 
-    def line(self, row: int) -> ModeratedLine:
-        if row >= len(self.side.line_items) or self.side.line_items[row].removed:
+    def line(self, sheet: _Sheet, row: int) -> ModeratedLine:
+        if row >= len(sheet.rows) or sheet.rows[row].removed:
             raise self.reject("the row does not exist")
-        return self.side.line_items[row]
+        return sheet.rows[row]
 
     def page(self, page: int | None) -> int | None:
         if page is not None and (self.page_count is None or page > self.page_count):
             raise self.reject("the page is not in the PDF")
         return page
+
+    def fits(self, sheet: _Sheet, rows: int, columns: int) -> None:
+        """The sheet's limits for a sheet of this many rows and columns, removed ones counted."""
+        if columns > sheet.max_columns:
+            raise self.reject(f"{sheet.holder} holds at most {sheet.max_columns} columns")
+        if rows > sheet.max_rows:
+            raise self.reject(f"{sheet.holder} holds at most {sheet.max_rows} rows")
+        if sheet.table is not None and rows * columns > MAX_TABLE_CELLS:
+            raise self.reject(f"a table holds at most {MAX_TABLE_CELLS} cells")
+
+    def values(self, sent: dict[str, Any], columns: set[str]) -> dict[str, str | None]:
+        """A new row's values, each in one of the columns and text or null."""
+        values: dict[str, str | None] = {}
+        for key, value in sent.items():
+            if key not in columns:
+                raise self.reject("the column does not exist")
+            if value is not None and (not isinstance(value, str) or len(value) > MAX_VALUE):
+                raise self.reject(f"a value is text of at most {MAX_VALUE} characters")
+            values[key] = value
+        return values
 
     def touched(self, item: ModeratedField) -> None:
         """Recomputes `is_edited` and clears the doubt: someone has looked at it (AC6)."""
@@ -258,17 +372,27 @@ class _Editor:
             case AddRow():
                 return self.add_row(op)
             case RemoveRow():
-                line = self.line(op.row)
+                sheet = self.sheet(op.table)
+                line = self.line(sheet, op.row)
                 line.removed = line.is_edited = True
-                return [Change(f"line_items.{op.row}.removed", False, True)]
+                sheet.touched()
+                return [Change(f"{sheet.rows_path}.{op.row}.removed", False, True)]
             case AddColumn():
                 return self.add_column(op)
             case RemoveColumn():
-                column = self.column(op.key)
+                sheet = self.sheet(op.table)
+                column = self.column(sheet, op.key)
                 column.removed = column.is_edited = True
-                return [Change(f"line_item_columns.{op.key}.removed", False, True)]
+                sheet.touched()
+                return [Change(f"{sheet.columns_path}.{op.key}.removed", False, True)]
             case Rename():
                 return self.rename(op)
+            case AddTable():
+                return self.add_table(op)
+            case RemoveTable():
+                table = self.table(op.key)
+                table.removed = table.is_edited = True
+                return [Change(f"tables.{op.key}.removed", False, True)]
 
     def set_field(self, op: SetField) -> list[Change]:
         item = self.field(op.key)
@@ -310,54 +434,91 @@ class _Editor:
         return [Change(f"fields.{op.key}", None, added.model_dump(mode="json"))]
 
     def set_cell(self, op: SetCell) -> list[Change]:
-        line = self.line(op.row)
-        self.column(op.column)
+        sheet = self.sheet(op.table)
+        line = self.line(sheet, op.row)
+        self.column(sheet, op.column)
         before = line.values.get(op.column)
         line.values[op.column] = op.value
         line.is_edited = True
-        return [Change(f"line_items.{op.row}.values.{op.column}", before, op.value)]
+        sheet.touched()
+        return [Change(f"{sheet.rows_path}.{op.row}.values.{op.column}", before, op.value)]
 
     def add_row(self, op: AddRow) -> list[Change]:
-        lines = self.side.line_items
+        sheet = self.sheet(op.table)
+        lines = sheet.rows
         if op.after is not None and op.after >= len(lines):
             raise self.reject("the row does not exist")
-        if len(lines) >= MAX_LINES:
-            raise self.reject(f"an invoice holds at most {MAX_LINES} rows")
-        values: dict[str, str | None] = {}
-        for key, value in op.values.items():
-            self.column(key)
-            if value is not None and (not isinstance(value, str) or len(value) > MAX_VALUE):
-                raise self.reject(f"a value is text of at most {MAX_VALUE} characters")
-            values[key] = value
+        self.fits(sheet, len(lines) + 1, len(sheet.columns))
+        live = {c.key for c in sheet.columns if not c.removed}
+        values = self.values(op.values, live)
         at = 0 if op.after is None else op.after + 1
-        lines.insert(at, ModeratedLine(values=values, is_edited=True, source="user"))
-        return [Change(f"line_items.{at}", None, values)]
+        lines.insert(
+            at, ModeratedLine(page=sheet.page, values=values, is_edited=True, source="user")
+        )
+        sheet.touched()
+        return [Change(f"{sheet.rows_path}.{at}", None, values)]
 
     def add_column(self, op: AddColumn) -> list[Change]:
-        columns = self.side.line_item_columns
+        sheet = self.sheet(op.table)
+        columns = sheet.columns
         keys = [c.key for c in columns]
         if op.key in keys:
             raise self.reject("a column with this key exists")
         if op.after is not None and op.after not in keys:
             raise self.reject("the column does not exist")
-        if len(columns) >= MAX_COLUMNS:
-            raise self.reject(f"an invoice holds at most {MAX_COLUMNS} columns")
+        self.fits(sheet, len(sheet.rows), len(columns) + 1)
         at = 0 if op.after is None else keys.index(op.after) + 1
         columns.insert(
             at, ModeratedColumn(key=op.key, label=op.label, is_edited=True, source="user")
         )
-        return [Change(f"line_item_columns.{op.key}", None, op.label)]
+        sheet.touched()
+        return [Change(f"{sheet.columns_path}.{op.key}", None, op.label)]
 
     def rename(self, op: Rename) -> list[Change]:
+        if op.table is not None and op.of != "column":
+            raise self.reject("only a column is renamed in a table")
         if op.of == "field":
             item = self.field(op.key)
             before, item.label = item.label, op.label
             self.touched(item)
             return [Change(f"fields.{op.key}.label", before, op.label)]
-        column = self.column(op.key)
+        if op.of == "table":
+            table = self.table(op.key)
+            before, table.label = table.label, op.label
+            table.is_edited = True
+            return [Change(f"tables.{op.key}.label", before, op.label)]
+        sheet = self.sheet(op.table)
+        column = self.column(sheet, op.key)
         before, column.label = column.label, op.label
         column.is_edited = True
-        return [Change(f"line_item_columns.{op.key}.label", before, op.label)]
+        sheet.touched()
+        return [Change(f"{sheet.columns_path}.{op.key}.label", before, op.label)]
+
+    def add_table(self, op: AddTable) -> list[Change]:
+        tables = self.side.tables
+        # Removed tables keep their key and count: a key never names two tables (ADR-0027).
+        if any(t.key == op.key for t in tables):
+            raise self.reject("a table with this key exists")
+        if len(tables) >= MAX_TABLES:
+            raise self.reject(f"an invoice holds at most {MAX_TABLES} tables")
+        keys = [c.key for c in op.columns]
+        if len(set(keys)) != len(keys):
+            raise self.reject("two columns have the same key")
+        table = ModeratedTable(
+            key=op.key,
+            label=op.label,
+            page=self.page(op.page),
+            box=op.box,
+            columns=[ModeratedColumn(key=c.key, label=c.label, source="user") for c in op.columns],
+            rows=[],
+        )
+        self.fits(_table_sheet(table), len(op.rows), len(keys))
+        table.rows = [
+            ModeratedLine(page=table.page, values=self.values(row, set(keys)), source="user")
+            for row in op.rows
+        ]
+        tables.append(table)
+        return [Change(f"tables.{op.key}", None, table.model_dump(mode="json"))]
 
 
 def apply_edit(invoice: Editable, ops: list[Op], actor: Actor) -> list[Change]:
