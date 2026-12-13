@@ -765,3 +765,21 @@ Tags: V1:pass attempts=1 item=FEAT-011 tasks=T3,T5
 ## 2026-12-13 — FEAT-011 T2 merged: the split in the browser
 Implementer report: branch worktree-agent-a3345cf8efe9ea42b, commit 034b725, 28 tests in splitTable.test.ts. Exports: wordsIn, rowsOf, suggestLines, cellsOf, joinWrapped, columnNames, placeLine, moveLine, nextTableName; fixtures tableDigital, tableScanned, tableBox. Departures: no pageWidth argument (lines are page fractions already), and `toTable` became `columnNames`. Join reading pinned in a test: a row takes at most one wrapped line; the heading row never joins or is joined; an empty row is never joined. Verify after the merge: VERIFY: PASS steps=13 (frontend 248).
 Tags: V1:pass attempts=1 item=FEAT-011 tasks=T2
+
+## 2026-12-13 — FEAT-011 T4 done: the table modal from a drawn area
+The "Add a field" popup of a drawn box has "Make a table". With no text in the box it is aria-disabled and says "No text in this area"; the keyboard popup (no box) has none. TableMaker, on the shared Dialog (wide, discards):
+- Name ("Table N", the lowest free number among live tables), "First row is the headings" and "Join wrapped lines" (both on).
+- The picture is PdfCrop: a second react-pdf Page, cut to the box by CSS, at `pictureWidth`: at most 1,600 px, a third of the window high, and never so wide that the whole page passes 4,096 device pixels.
+- Column lines are sliders: drag, arrows by 0.5% of the box, Delete, and a remove button. A click adds a line.
+- The preview has a "Leave out row N" button per row, plus "Show all rows".
+- Limits are checked before sending. Create sends one add_table, with keys from keyFromLabel that skip every stored table key.
+After Create, the new tab opens and takes the focus once the answer is on the page; Cancel returns the focus to Add field. Closing after a change asks first; the Dialog gained `changed` and `returnFocus` for this.
+Found live and fixed:
+- (1) **Sideways overflow.** The `sr-only` heading in the table scroller was positioned against an element outside the scroller, so `main` scrolled sideways: 1534 px of content in 1200 on Line items, before this feature too. The scroller is now `relative`; it is 1200/1200 on every tab.
+- (2) **Hidden tabs.** With a table tab, History and JSON were hidden behind a sideways tab scroll. Tabs now wrap.
+- (3) **Picture size.** The picture was too tall and Create fell below the fold. The picture height is now capped, the Create row is sticky, and the preview is at most 24dvh.
+Small shared changes: Button keeps a caller's aria-disabled; the pdf.js worker and options moved to pdfOptions.ts; Tabs triggers carry data-tab; Add field carries data-add-field.
+Live on the mock at 1440x812: the digital invoice table split into 4 columns, a heading row and 4 rows, all correct. Adding and removing a line, leaving out row 4, and renaming worked. Create made "Freight charges (3)" with the focus on its tab. Choosing Quantity line 2 zoomed to 200%, outlined the row's "45" and opened "Quantity, line 2 / Page 1". Screenshot screenshot-1797147619133-22.
+Tests: TableMaker (10), FieldEditor Make a table (3), the page flow (draw, Make a table, Create, tab selected and focused), and pictureWidth.
+Verify: VERIFY: PASS steps=13 mode=full shuffle=off (frontend 263).
+Tags: V1:pass attempts=3 item=FEAT-011 tasks=T4
