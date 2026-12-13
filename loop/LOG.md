@@ -750,3 +750,10 @@ Tags: item=FEAT-011
 ## 2026-12-13 — FEAT-011 plan approved, in progress
 The human typed `approve FEAT-011` (plan 161c4ffbfaf1). ADR-0027 accepted. loop/.active is FEAT-011; FEAT-010 stays in-progress with only T9 (live Gemini read, V2, V3) left. Wave 1: T1 (server) and T2 (split) as implementer subagents in worktrees.
 Tags: item=FEAT-011
+
+## 2026-12-13 — FEAT-011 L-004 hit: two loop commits made while check_loop failed
+`python3 scripts/check_loop.py | tail -1 && git commit` committed 3133c9b and 2270abc while LOOP: FAIL (ADR-0027 lacked the checked Depth line, then a Revisit trigger section). The pipe's status was tail's. Fixed in 0e039a0; check_loop now runs to a file with `echo exit=$?` first. Both commits touched loop/ only. Second hit of L-004: a candidate for the retrospective to automate (a commit-msg or pre-commit check_loop run).
+Tags: item=FEAT-011 lesson=L-004
+
+## 2026-12-13 — FEAT-011 wave 1 started: T1 (server) and T2 (split) as implementer subagents in worktrees
+Tags: item=FEAT-011
