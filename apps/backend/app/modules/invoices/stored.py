@@ -99,10 +99,35 @@ class PredictedSide(BaseModel):
     line_items: list[PredictedLine]
 
 
+class ModeratedTable(_Removable):
+    """A table a person made from an area drawn on the PDF (ADR-0027): rows shaped like line
+    items, each on the table's page. Only people make them, so `prediction` has none."""
+
+    key: str
+    label: str
+    page: Page | None = None
+    box: Box | None = None
+    columns: list[ModeratedColumn]
+    rows: list[ModeratedLine]
+    is_edited: bool = False
+    source: Literal["user"] = "user"
+
+
 class ModeratedSide(BaseModel):
     fields: list[ModeratedField]
     line_item_columns: list[ModeratedColumn]
     line_items: list[ModeratedLine]
+    # In creation order. Results stored before ADR-0027 have none: no migration.
+    tables: list[ModeratedTable] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def _leave_out_no_tables(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Left out until a table is made, as `removed` is: a result without tables is stored
+        # and answered in the shape it had before ADR-0027, and reads back as `[]`.
+        data = handler(self)
+        if not self.tables:
+            data.pop("tables", None)
+        return data
 
 
 class EditedBy(BaseModel):
@@ -249,6 +274,17 @@ def search_text(file_name: str, result: StoredResult | dict[str, Any]) -> str:
         for key, value in line.values.items()
         if key not in removed_columns
     ]
+    for table in moderated.tables:
+        if table.removed:
+            continue
+        live = {c.key for c in table.columns if not c.removed}
+        values += [
+            value
+            for row in table.rows
+            if not row.removed
+            for key, value in row.values.items()
+            if key in live
+        ]
     distinct = dict.fromkeys(value for value in values if value)
     return "\n".join([file_name, *distinct])
 
@@ -263,6 +299,7 @@ def merge_reread(
     - Columns a person added stay, by key, after the column they followed. Their values stay
       on rows a person added, and on the new read's rows by position while that row exists.
     - Rows a person added stay, after the new read's rows. Every other row is the new read's.
+    - Tables are people's alone: they stay as they were, removed ones included (ADR-0027).
     - `version` goes up by one and the last editor is kept.
     """
     old, new = _as_model(previous), deepcopy(_as_model(fresh))
@@ -294,6 +331,7 @@ def merge_reread(
                 if column.key in was:
                     line.values[column.key] = was[column.key]
     moderated.line_items += [line for line in old.moderated.line_items if line.source == "user"]
+    moderated.tables = old.moderated.tables
 
     metadata = old.metadata
     new.metadata = new.metadata.model_copy(

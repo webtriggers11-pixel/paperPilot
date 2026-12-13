@@ -1,12 +1,14 @@
 import asyncio
 import logging
+from collections.abc import Callable, Coroutine
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.routing import APIRoute
 from kombu.exceptions import OperationalError as QueueError
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, Date, cast, extract, func, select
@@ -153,6 +155,50 @@ Storage = Annotated[FileStorage, Depends(_storage)]
 client_router = APIRouter(prefix="/client", tags=["client invoices"])
 admin_router = APIRouter(prefix="/admin", tags=["invoices"])
 
+# The largest result edit: it bounds one `add_table` (ADR-0027).
+MAX_EDIT_BODY = 2 * 1024 * 1024
+_EDIT_TOO_LARGE = "The change is larger than 2 MB."
+
+
+class _CappedRequest(Request):
+    """A request whose body is refused past MAX_EDIT_BODY, by its stated length before a byte
+    is read, else by counting while it is read."""
+
+    async def body(self) -> bytes:
+        if not hasattr(self, "_body"):
+            stated = self.headers.get("content-length", "")
+            if stated.isdigit() and int(stated) > MAX_EDIT_BODY:
+                raise HTTPException(413, _EDIT_TOO_LARGE)
+            chunks: list[bytes] = []
+            size = 0
+            async for chunk in self.stream():
+                size += len(chunk)
+                if size > MAX_EDIT_BODY:
+                    raise HTTPException(413, _EDIT_TOO_LARGE)
+                chunks.append(chunk)
+            self._body = b"".join(chunks)
+        return self._body
+
+
+class _CappedRoute(APIRoute):
+    # FastAPI reads and parses the body before any dependency runs, so the cap sits on the
+    # request the route hands to FastAPI, not in a dependency.
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def capped(request: Request) -> Response:
+            return await handler(_CappedRequest(request.scope, request.receive))
+
+        return capped
+
+
+def _capped_patch[E: Callable[..., Any]](router: APIRouter, path: str) -> Callable[[E], E]:
+    def register(endpoint: E) -> E:
+        router.add_api_route(path, endpoint, methods=["PATCH"], route_class_override=_CappedRoute)
+        return endpoint
+
+    return register
+
 
 @client_router.post("/invoices", status_code=202)
 async def upload_invoice(
@@ -278,7 +324,7 @@ async def retry_invoice(
     return await _invoice_out(db, invoice)
 
 
-@client_router.patch("/invoices/{invoice_id}/result")
+@_capped_patch(client_router, "/invoices/{invoice_id}/result")
 async def edit_result(
     invoice_id: UUID, body: ResultEdit, member: Member, request: Request, db: Database
 ) -> StoredResult:
@@ -376,7 +422,7 @@ async def get_any_invoice_file(
     return await _file_response(storage, await _find_any(db, invoice_id))
 
 
-@admin_router.patch("/invoices/{invoice_id}/result")
+@_capped_patch(admin_router, "/invoices/{invoice_id}/result")
 async def edit_any_result(
     invoice_id: UUID, body: ResultEdit, admin: Admin, request: Request, db: Database
 ) -> StoredResult:
