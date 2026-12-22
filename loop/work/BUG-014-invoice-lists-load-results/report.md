@@ -23,10 +23,10 @@ None. ADR-0017 (cursor paging) is unchanged.
 
 ## Fix
 
-- **Commit:** <hash — `fix(BUG-014): ...`>
-- **Regression guard:** <the failing test, now green, stays forever>
-- **Guard proven (V2):** <reviewer reverted the source fix → test went red: yes / why not>
+- **Commit:** a70ef5a
+- **Regression guard:** `test_lists_do_not_read_the_results`
+- **Guard proven (V2):** yes
 
 ## Lesson
 
-<L-NNN in loop/LESSONS.md (new or hit) if an agent assumption caused this — or "none">
+none

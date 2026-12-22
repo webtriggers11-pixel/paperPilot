@@ -320,7 +320,7 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
       </div>
 
       <div className={`min-w-0 border border-line bg-white px-4 py-6 sm:px-7 ${panelClass}`}>
-        {result && invoice.status === 'failed' && <RereadFailed invoice={invoice} canRetry={base === INVOICES && invoice.can_retry} />}
+        {result && invoice.status === 'failed' && <RereadFailed invoice={invoice} isClient={base === INVOICES} />}
         {result ? (
           <Result
             invoice={invoice}
@@ -517,7 +517,7 @@ function useRetry(id: string) {
 }
 
 /** Above the earlier result when a Read again failed (BUG-013). Only the client can try again. */
-function RereadFailed({ invoice, canRetry }: { invoice: Invoice; canRetry: boolean }) {
+function RereadFailed({ invoice, isClient }: { invoice: Invoice; isClient: boolean }) {
   const retry = useRetry(invoice.id)
   return (
     <div className="mb-6 space-y-3">
@@ -525,11 +525,15 @@ function RereadFailed({ invoice, canRetry }: { invoice: Invoice; canRetry: boole
         The last reading failed: {invoice.failure_reason ?? 'No reason was given.'} The earlier reading is shown, and you can still edit it.
         {retry.error && ` ${messageFor(retry.error)}`}
       </Problem>
-      {canRetry && (
-        <Button variant="quiet" busy={retry.isPending} onClick={() => retry.mutate()}>
-          {!retry.isPending && <RotateCw aria-hidden className="size-4" />}
-          Try again
-        </Button>
+      {!isClient && <p className="text-slate">Only the client can try it again, from their invoice page.</p>}
+      {isClient && invoice.can_retry && (
+        <>
+          <p className="text-slate">Trying again replaces corrections to line items the AI read; History keeps the old values.</p>
+          <Button variant="quiet" busy={retry.isPending} onClick={() => retry.mutate()}>
+            {!retry.isPending && <RotateCw aria-hidden className="size-4" />}
+            Try again
+          </Button>
+        </>
       )}
     </div>
   )

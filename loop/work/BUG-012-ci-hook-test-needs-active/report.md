@@ -23,10 +23,10 @@ None. Same family as BUG-001 (the hook tests leaned on their surroundings).
 
 ## Fix
 
-- **Commit:** <hash — `fix(BUG-012): ...`>
-- **Regression guard:** <the failing test, now green, stays forever>
-- **Guard proven (V2):** <reviewer reverted the source fix → test went red: yes / why not>
+- **Commit:** b58d131
+- **Regression guard:** `.claude/hooks/test_hooks.py`, the allowed commands
+- **Guard proven (V2):** yes, in a fresh clone (a worktree hides it)
 
 ## Lesson
 
-<L-NNN in loop/LESSONS.md (new or hit) if an agent assumption caused this — or "none">
+none

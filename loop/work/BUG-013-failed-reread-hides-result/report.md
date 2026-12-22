@@ -19,14 +19,14 @@ The page and `_edit` both took "not done" to mean "no result", but since ADR-002
 
 ## Decision-log check
 
-ADR-0025 is unchanged: the merge keeps the same entries. The status stays `failed`; showing it as `done` again would need a new column and a migration.
+ADR-0025 refused edits on any invoice that is not `done`; ADR-0028 amends that. The merge is unchanged. The status stays `failed`; showing it as `done` again would need a new column and a migration.
 
 ## Fix
 
-- **Commit:** <hash — `fix(BUG-013): ...`>
-- **Regression guard:** <the failing test, now green, stays forever>
-- **Guard proven (V2):** <reviewer reverted the source fix → test went red: yes / why not>
+- **Commit:** 5f35718, bb1dd27 and the review fixes after them
+- **Regression guard:** `test_read_again.py`, `InvoicePage.test.tsx` and `AdminInvoicePage.test.tsx` BUG-013
+- **Guard proven (V2):** yes, backend and frontend
 
 ## Lesson
 
-<L-NNN in loop/LESSONS.md (new or hit) if an agent assumption caused this — or "none">
+L-008

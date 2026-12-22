@@ -295,8 +295,21 @@ test('BUG-013: after a failed Read again the earlier result stays, with the reas
   expect(screen.queryByRole('heading', { name: 'This invoice could not be read' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Edit Invoice number' })).toBeInTheDocument()
 
+  // It replaces what Read again replaces, so it says so too.
+  expect(screen.getByText(/Trying again replaces corrections to line items the AI read/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(to('POST', '/client/invoices/i-1/retry')).toHaveLength(1))
+})
+
+test('BUG-013: an edit after a failed Read again is saved, and the reason stays', async () => {
+  const { to } = open({ ...reviewed(), status: 'failed', failure_reason: 'The AI service is busy.', can_retry: true }, { [PATCH]: patched })
+  fireEvent.click(await screen.findByRole('button', { name: 'Invoice number: INV-10482' }))
+  const popup = await screen.findByRole('dialog', { name: 'Invoice number' })
+  fireEvent.change(within(popup).getByRole('textbox', { name: 'Value' }), { target: { value: 'INV-10999' } })
+  fireEvent.click(within(popup).getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('button', { name: 'Invoice number: INV-10999' })).toBeInTheDocument()
+  expect(to('PATCH', '/client/invoices/i-1/result')).toHaveLength(1)
+  expect(screen.getByRole('alert')).toHaveTextContent('The last reading failed: The AI service is busy.')
 })
 
 test('a failed invoice that cannot be tried again offers no retry', async () => {

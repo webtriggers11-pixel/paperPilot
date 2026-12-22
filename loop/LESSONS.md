@@ -76,3 +76,10 @@ Entry format (`check_loop.py` validates it):
 - **Rule:** the Mac disk is case-insensitive: `mailboxReturn.ts` and `MailboxReturn.tsx` resolve to each other and break imports; give them different names
 - **Source:** FEAT-004 T4, TS1261 on `import './MailboxReturn'` (2026-12-12)
 - **Hits:** 1 (2026-12-12)
+
+## L-008 — Run a layer's whole suite before calling a fix green
+- **Status:** active
+- **Trigger:** a fix changes an answer, a message or a status that other tests may check
+- **Rule:** run `bash scripts/verify.sh --quick --layer <layer>` before committing; a few chosen test files are not evidence for "all green"
+- **Source:** BUG-013, V2 and V3 (2026-12-22)
+- **Hits:** 1 (2026-12-22)

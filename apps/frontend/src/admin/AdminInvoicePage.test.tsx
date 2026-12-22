@@ -248,5 +248,6 @@ test('BUG-013: an admin still sees the earlier result after a failed Read again'
   openApp('/admin/invoices/i-1')
   expect(await screen.findByText('KS/0912')).toBeInTheDocument()
   expect(screen.getByRole('alert')).toHaveTextContent('The last reading failed: The AI service is busy.')
+  expect(screen.getByText('Only the client can try it again, from their invoice page.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })

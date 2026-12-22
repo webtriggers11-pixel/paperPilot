@@ -848,3 +848,10 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: V3 runs again after the reviews, at the final commit
 - By: agent
 - Tags: V3:fail sha=c7e6589
+
+## 2026-12-22 — BUG-012, BUG-013, BUG-014 — V2 code review
+- What: BUG-012 and BUG-014 approved; BUG-013 request-changes. Fixed: the banner says what trying again replaces, the admin reads who can try again, a test saves an edit on a failed invoice, ADR-0028 amends ADR-0025. The outdated edit test was already corrected in bb1dd27.
+- Evidence: all three guards proven red without their fix. Correction: "All green after the fixes" in the earlier entry was wrong; the whole backend suite had not been run.
+- Decisions: ADR-0028 (High, judgment call); lesson L-008
+- By: code-reviewer, agent
+- Tags: V2:request-changes cats=correctness,weak-test,adr-violation,missing-test,convention regression-guard:proven lesson=L-008
