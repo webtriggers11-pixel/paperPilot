@@ -791,3 +791,33 @@ Tags: V1:pass attempts=3 item=FEAT-011 tasks=T4
 - ADR-0027 Consequences corrected: an empty tables list is left out rather than always sent.
 - Lesson candidates from the implementer: FastAPI parses the body before dependencies; adding a defaulted key changes the stored JSON shape that exact-shape tests compare.
 Tags: V1:pass attempts=1 task=T1
+
+## 2026-12-22 — BUG-012 — opened
+- What: CI always fails: a hook test needs the git-ignored loop/.active
+- Evidence: codebase review; the human said "fix all"
+- By: agent
+- Tags: size=S
+
+## 2026-12-22 — BUG-013 — opened
+- What: A failed Read again hides the reviewed result and refuses edits
+- Evidence: codebase review; the human said "fix all"
+- By: agent
+- Tags: size=M
+
+## 2026-12-22 — BUG-014 — opened
+- What: Invoice lists load every invoice's full result
+- Evidence: codebase review; the human said "fix all"
+- By: agent
+- Tags: size=S
+
+## 2026-12-22 — FEAT-012 — opened
+- What: Password change and reset, and sign-in limits that cannot lock an admin out
+- Evidence: codebase review; the human said "fix all"; needs an approved plan before code
+- By: agent
+- Tags: size=L
+
+## 2026-12-22 — FEAT-013 — opened
+- What: Daily limit on paid reads, and a warning for duplicate uploads
+- Evidence: codebase review; the human said "fix all"; needs an approved plan before code
+- By: agent
+- Tags: size=L

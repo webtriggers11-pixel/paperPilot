@@ -127,8 +127,12 @@ def test_guard():
                 "head -3 config/.env.staging", "base64 < .env", "cp .env /tmp/leak", "bash -c 'cat .env'"]
     for c, (code, _, err) in guard_many(blocked):
         expect("guard should block:", code == 2 and "BLOCKED" in err, repr(c))
-    for c, (code, out, err) in guard_many(allowed):
-        expect("guard should allow:", code == 0 and not out.strip(), f"{c!r} -> {(err or out).strip()[:80]}")
+    # In a project of its own with an active item: this checkout's loop/.active is gitignored, so a fresh
+    # clone (CI) has none and the apps/ gate would rightly block the write in the list (BUG-012).
+    with tempfile.TemporaryDirectory() as t:
+        r = make_root(t, registry_rows=[("FEAT-001", "in-progress")], active="FEAT-001")
+        for c, (code, out, err) in guard_many(allowed, r):
+            expect("guard should allow:", code == 0 and not out.strip(), f"{c!r} -> {(err or out).strip()[:80]}")
 
 
 def make_root(tmp, stack_placeholders=False, registry_rows=(), active=None, plan_approved=True, recorded=True):

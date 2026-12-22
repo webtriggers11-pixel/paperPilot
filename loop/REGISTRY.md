@@ -36,6 +36,11 @@
 | FEAT-010 | Invoice review: PDF-linked editing, prediction/moderated result, page per value | in-progress | P1 | 2026-12-12 | — | loop/work/FEAT-010-invoice-review-editing/ | ADR-0025, ADR-0026 |
 | BUG-011 | Extraction misses most values beyond the required fields | triaged | P1 | 2026-12-12 | — | loop/work/BUG-011-extraction-misses-values/ | — |
 | FEAT-011 | Table from a drawn area: split it into columns, add it as a new editable table | in-progress | P1 | 2026-12-13 | — | loop/work/FEAT-011-table-from-drawn-area/ | ADR-0027 |
+| BUG-012 | CI always fails: a hook test needs the git-ignored loop/.active | triaged | P1 | 2026-12-22 | — | loop/work/BUG-012-ci-hook-test-needs-active/ | — |
+| BUG-013 | A failed Read again hides the reviewed result and refuses edits | triaged | P1 | 2026-12-22 | — | loop/work/BUG-013-failed-reread-hides-result/ | — |
+| BUG-014 | Invoice lists load every invoice's full result | triaged | P2 | 2026-12-22 | — | loop/work/BUG-014-invoice-lists-load-results/ | — |
+| FEAT-012 | Password change and reset, and sign-in limits that cannot lock an admin out | triaged | P1 | 2026-12-22 | — | loop/work/FEAT-012-account-security/ | — |
+| FEAT-013 | Daily limit on paid reads, and a warning for duplicate uploads | triaged | P1 | 2026-12-22 | — | loop/work/FEAT-013-read-limits-duplicates/ | — |
 
 ## Priority scale
 
