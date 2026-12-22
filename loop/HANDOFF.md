@@ -7,12 +7,12 @@
 
 - **Date:** 2026-12-22
 - **Goal:** fix the findings of a review of the whole codebase ("fix all")
-- **Result:** BUG-012, BUG-013 and BUG-014 closed. FEAT-005 (backups, restore, log limits) built; its last code re-review is open. Specs for FEAT-006, FEAT-012 and FEAT-013 written and criticized, waiting for the human's answers. All on `fix/review-findings`, not pushed
-- **Active item:** FEAT-005
+- **Result:** BUG-012, BUG-013, BUG-014 and FEAT-005 (backups, restore, log limits) closed. Specs for FEAT-006, FEAT-012 and FEAT-013 written and criticized, waiting for the human's answers. All on `fix/review-findings`, not pushed
+- **Active item:** none
 
 ## Verification evidence
 
-- `V3: PASS sha=3e4b7dc counts=0 test,266 passed,28 passed,536 passed,60 passed` (full and shuffled)
+- V3 passed at c645980 (full and shuffled): 536 backend, 266 frontend, 63 backup tests
 - The restore runbook was followed in a second scratch Compose project: copy, restore, start, healthy
 
 ## Unverified assumptions
@@ -28,6 +28,7 @@ ADR-0028 (a result kept after a failed Read again stays editable; amends ADR-002
 
 ## Blockers
 
+- BUG-015: the approval hook records agents' messages as the human's approval. Until the human agrees to the hook change, trust an APPROVALS.md entry only if the human typed it; the entry of 2026-12-22 13:11 (FEAT-005) is false and left uncommitted
 - The human's answers: the open questions in the specs of FEAT-006, FEAT-012 and FEAT-013; whether the backup service may remove `.tmp-*` folders left by a hard kill (widens ADR-0024); whether the volumes of the scratch projects `paperpilot-drill` and `paperpilot-drill2` may be removed
 - BUG-011 needs sample invoices with missing values from the human
 - Real Gmail needs the human's Google Cloud OAuth client (STACK.md "Gmail connectors")
@@ -36,4 +37,4 @@ ADR-0028 (a result kept after a failed Read again stays editable; amends ADR-002
 
 ## Next safe action
 
-Read the FEAT-005 re-review. If it approves, close FEAT-005 with V3 at 3e4b7dc, provided `git diff 3e4b7dc -- apps scripts compose.yaml` is empty; otherwise fix and run V3 again. Then write the plan for FEAT-013 once the human has answered its questions.
+Fix BUG-015 once the human agrees (test first in `.claude/hooks/test_hooks.py`). Then write the plan for FEAT-013 from the human's answers to its open questions.

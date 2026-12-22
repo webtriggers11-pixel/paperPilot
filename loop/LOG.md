@@ -918,3 +918,15 @@ Tags: V1:pass attempts=1 task=T1
 - Evidence: 63 backup tests pass. Ten breaks, the auditor's among them, were made one at a time: each turned its test red.
 - By: test-auditor, agent
 - Tags: V2:request-changes cats=missing-test,weak-test
+
+## 2026-12-22 — FEAT-005 — V2 test re-audit: approved
+- What: all findings closed at c645980, three more breaks caught. One low note kept for later: a wait in the AC9 test has no limit of its own; if the lock broke it would fail only after 600 s, never pass falsely.
+- By: test-auditor
+- Tags: V2:approve cats=weak-test
+
+## 2026-12-22 — FEAT-005 — done
+- What: closed; AC1 to AC10 each have a test that fails without it (test audit). Reviews by code-reviewer, security-reviewer and test-auditor all approve.
+- Evidence: VERIFY: PASS steps=13 mode=full shuffle=off / VERIFY: PASS steps=13 mode=full shuffle=on / the V3 line at c645980
+- Decisions: open for the human: removing `.tmp-*` folders left by a hard kill; copies off the machine belong to CHORE-002
+- By: agent
+- Tags: V2:approve V3:pass sha=c645980
