@@ -16,6 +16,12 @@ export const fieldId = (key: string) => `field-${key}`
 
 export const isFinished = (status: InvoiceStatus) => status === 'done' || status === 'failed'
 
+/**
+ * The result to review: also the earlier one after a failed Read again (BUG-013), but none while the
+ * invoice is being read, when it cannot be edited.
+ */
+export const resultOf = (invoice: Pick<Invoice, 'status' | 'result'>) => (isFinished(invoice.status) ? invoice.result : null)
+
 export function useInvoices(status = '', filters: Record<string, string> = {}) {
   return useCursorPaged<InvoiceSummary>(INVOICES, { status, ...filters }, (items) =>
     items.some((item) => !isFinished(item.status)) ? 3000 : false,

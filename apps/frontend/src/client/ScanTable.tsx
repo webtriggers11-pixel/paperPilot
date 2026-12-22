@@ -7,7 +7,7 @@ import type { Box, Invoice, ModeratedField } from '../api/types'
 import { BlankInvoice } from '../ui/BlankInvoice'
 import type { Run } from './findValue'
 import { Highlights } from './Highlights'
-import { fileKey, INVOICES, isFinished } from './invoices'
+import { fileKey, INVOICES, isFinished, resultOf } from './invoices'
 import { PdfPage } from './PdfPage'
 import { StageTrack } from './StageTrack'
 
@@ -68,8 +68,8 @@ export function ScanTable({ invoice, paper, revealing, base = INVOICES, ...revie
   /** Null until the PDF has given its text. */
   const [text, setText] = useState<Run[][] | null>(null)
   const runs = text?.[page - 1]
-  const adding = !!review.addMode && status === 'done'
-  const reviewing = !!review.fields && status === 'done'
+  const reviewing = !!review.fields && (status === 'done' || !!resultOf(invoice))
+  const adding = !!review.addMode && reviewing
   // Only a page whose text was read can be told to be a scan: pages after the 30th are never read.
   const scanned = reviewing && !!runs && runs.reduce((count, run) => count + run.str.trim().length, 0) < SCANNED
   const travelling = useViewTransitionState(`/invoices/${id}`)

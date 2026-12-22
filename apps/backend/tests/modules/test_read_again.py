@@ -11,6 +11,7 @@ import pytest
 from celery import Celery
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from kombu.exceptions import OperationalError
 from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -245,9 +246,15 @@ def test_a_failed_read_again_keeps_the_result_and_try_again_merges_the_edits(
     assert failed["result"] == before
     stored = db.get(Invoice, UUID(invoice["id"]))
     assert stored is not None and stored.result == before
-    # A failed invoice is neither edited nor read again: it is tried again.
-    edit = client.patch(f"{INVOICES}/{invoice['id']}/result", json={"version": 2, "ops": EDITS})
-    assert edit.status_code == 409
+    # The earlier result can still be corrected (BUG-013); a new read is asked for by Try again.
+    correction = {"op": "set_field", "key": "invoice_number", "value": "EDITED-1"}
+    edit = client.patch(
+        f"{INVOICES}/{invoice['id']}/result", json={"version": 2, "ops": [correction]}
+    )
+    assert edit.status_code == 200, edit.text
+    before = edit.json()
+    assert before["version"] == 3
+    assert get(client, invoice)["status"] == "failed"
     assert client.post(f"{INVOICES}/{invoice['id']}/read-again").status_code == 409
 
     retried = client.post(f"{INVOICES}/{invoice['id']}/retry")
@@ -261,3 +268,33 @@ def test_a_failed_read_again_keeps_the_result_and_try_again_merges_the_edits(
         select(InvoiceEdit.path).where(InvoiceEdit.invoice_id == UUID(invoice["id"]))
     ).all()
     assert history.count("prediction") == 1
+
+
+def test_a_read_again_that_never_reached_the_queue_leaves_the_result_editable(
+    client: TestClient, member: Account, queue: Queue
+) -> None:
+    """BUG-013: the page count stays too, or an edit naming a page would be refused."""
+    invoice = read_and_edit(client, queue)
+
+    def down(*_: object, **__: object) -> None:
+        raise OperationalError("no broker")
+
+    queue.send_task = down  # type: ignore[method-assign]
+    assert client.post(f"{INVOICES}/{invoice['id']}/read-again").status_code == 503
+    assert get(client, invoice)["status"] == "failed"
+    on_page_1 = {"op": "set_field", "key": "invoice_number", "value": "EDITED-2", "page": 1}
+    edit = client.patch(
+        f"{INVOICES}/{invoice['id']}/result", json={"version": 2, "ops": [on_page_1]}
+    )
+    assert edit.status_code == 200, edit.text
+
+
+def test_a_failed_invoice_without_a_result_cannot_be_edited(
+    client: TestClient, member: Account, queue: Queue, gemini: FakeGemini
+) -> None:
+    gemini.answers = [httpx2.Response(400, json={"error": {}})]
+    invoice = uploaded(client)
+    queue.run_all()
+    assert get(client, invoice)["status"] == "failed"
+    edit = client.patch(f"{INVOICES}/{invoice['id']}/result", json={"version": 1, "ops": EDITS})
+    assert edit.status_code == 409

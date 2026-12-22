@@ -286,6 +286,19 @@ test('a failed invoice shows its reason and can be tried again', async () => {
   expect(screen.getByText('INV-10482')).toBeInTheDocument()
 })
 
+test('BUG-013: after a failed Read again the earlier result stays, with the reason and Try again', async () => {
+  const { to } = open({ ...done, status: 'failed', failure_reason: 'The AI service is busy.', can_retry: true }, {
+    'POST /client/invoices/i-1/retry': Response.json({ ...queued, result }, { status: 202 }),
+  })
+  expect(await screen.findByText('INV-10482')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('The last reading failed: The AI service is busy.')
+  expect(screen.queryByRole('heading', { name: 'This invoice could not be read' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Edit Invoice number' })).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(to('POST', '/client/invoices/i-1/retry')).toHaveLength(1))
+})
+
 test('a failed invoice that cannot be tried again offers no retry', async () => {
   open({ ...failed, can_retry: false })
   expect(await screen.findByRole('link', { name: 'Upload another file' })).toBeInTheDocument()
@@ -577,6 +590,8 @@ test('AC20: Read again asks first with the cost; cancelling sends nothing; confi
   fireEvent.click(await screen.findByRole('button', { name: 'Read again' }))
   const asking = await screen.findByRole('alertdialog', { name: 'Read this invoice again?' })
   expect(asking).toHaveTextContent('Reading it has cost $0.0104 so far')
+  // BUG-013: what is not kept is said before it is replaced.
+  expect(asking).toHaveTextContent('Corrections to line items the AI read are replaced')
   fireEvent.click(within(asking).getByRole('button', { name: 'Keep this reading' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   expect(to('POST', '/client/invoices/i-1/read-again')).toHaveLength(0)

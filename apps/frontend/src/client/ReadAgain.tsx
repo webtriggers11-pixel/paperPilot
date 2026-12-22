@@ -52,7 +52,7 @@ export function ReadAgain({ invoice, base = INVOICES }: Props) {
       <ConfirmDialog
         open={asking}
         title="Read this invoice again?"
-        text={`The AI reads the whole invoice again, and its new reading replaces the values it gave. Fields people edited or added, and rows and columns people added, are kept. ${spent}`}
+        text={`The AI reads the whole invoice again, and its new reading replaces the values it gave. Fields people edited or added, and rows and columns people added, are kept. Corrections to line items the AI read are replaced; History keeps the old values. ${spent}`}
         confirm="Read again"
         cancel="Keep this reading"
         busy={again.isPending}

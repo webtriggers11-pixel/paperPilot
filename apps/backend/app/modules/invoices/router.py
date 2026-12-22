@@ -577,8 +577,12 @@ async def _edit(
     """Applies a PATCH to a locked invoice: the version is checked under the lock, so of two
     edits sent at one version exactly one is saved (AC7). History and audit go in the same
     transaction as the edit (AC11)."""
-    if invoice.status != "done" or invoice.result is None:
+    # A failed invoice with a result is one whose Read again failed: people keep working on the
+    # earlier reading, and Try again merges their edits like any new read (BUG-013).
+    if invoice.status not in FINISHED:
         raise HTTPException(409, "This invoice is being read again.")
+    if invoice.result is None:
+        raise HTTPException(409, "This invoice has no result to edit.")
     if body.version != read_stored(invoice.result, invoice).version:
         raise HTTPException(409, "Changed by someone else. The latest version is shown.")
     try:

@@ -238,3 +238,15 @@ test('FEAT-011 AC12: an admin sees a made table in its own tab and edits it thro
     ops: [{ op: 'rename', of: 'table', key: 'tax', label: 'GST' }],
   })
 })
+
+test('BUG-013: an admin still sees the earlier result after a failed Read again', async () => {
+  stubApi({
+    'GET /admin/auth/me': adminUser,
+    'GET /admin/invoices/i-1': { ...detail, status: 'failed', failure_reason: 'The AI service is busy.', can_retry: true },
+    'GET /admin/invoices/i-1/file': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
+  })
+  openApp('/admin/invoices/i-1')
+  expect(await screen.findByText('KS/0912')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('The last reading failed: The AI service is busy.')
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})

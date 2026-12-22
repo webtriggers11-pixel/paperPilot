@@ -122,7 +122,10 @@ class Invoice(Record):
         self.queued_at = datetime.now(UTC)
         # The result stays: a Read again merges the edits into the next one (ADR-0025). An
         # invoice that never finished has none.
-        self.failure_reason = self.page_count = self.prompt_id = None
+        self.failure_reason = self.prompt_id = None
+        if self.result is None:
+            # Kept with a result: edits name pages, also when the new read fails (BUG-013).
+            self.page_count = None
         # What earlier reads cost stays: it was billed (BUG-006, ADR-0019).
         self.checking_at = self.extracting_at = self.finished_at = None
 

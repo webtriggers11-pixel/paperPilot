@@ -15,7 +15,7 @@ import { EditHistory } from './EditHistory'
 import { type EditorTarget, FieldEditor } from './FieldEditor'
 import { FieldList } from './FieldList'
 import { findBox, findInRow, inside } from './findValue'
-import { fieldId, fileKey, INVOICES, invoiceKey, isFinished, SUMMARY } from './invoices'
+import { fieldId, fileKey, INVOICES, invoiceKey, isFinished, resultOf, SUMMARY } from './invoices'
 import { JsonView } from './JsonView'
 import { type ChosenCell, LineItems } from './LineItems'
 import { type TableArea, TableMaker } from './TableMaker'
@@ -144,7 +144,7 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
   const [making, setMaking] = useState<TableArea | null>(null)
   const made = useRef<string | null>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const result = invoice.status === 'done' ? invoice.result : null
+  const result = resultOf(invoice)
   const madeTab = () => (made.current ? document.querySelector<HTMLElement>(`[data-tab="${CSS.escape(tableTab(made.current))}"]`) : null)
   // The answer reaches the page just after the modal closes: the new table's tab takes the focus once it is there.
   useEffect(() => {
@@ -252,10 +252,10 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
     // A finished invoice gives the PDF three fifths of the width; while it is read, half (AC25).
     <div
       className={`grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-5 ${
-        invoice.status === 'done' ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'xl:grid-cols-2'
+        result ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'xl:grid-cols-2'
       }`}
     >
-      <div className={`hero flex flex-col p-5 xl:sticky xl:top-0 ${invoice.status === 'done' ? 'sm:p-4' : 'sm:p-7'} ${pdfClass}`}>
+      <div className={`hero flex flex-col p-5 xl:sticky xl:top-0 ${result ? 'sm:p-4' : 'sm:p-7'} ${pdfClass}`}>
         <ScanTable
           invoice={invoice}
           paper={paper}
@@ -320,6 +320,7 @@ export function Review({ invoice, base = INVOICES, paper, revealing, pdfClass, p
       </div>
 
       <div className={`min-w-0 border border-line bg-white px-4 py-6 sm:px-7 ${panelClass}`}>
+        {result && invoice.status === 'failed' && <RereadFailed invoice={invoice} canRetry={base === INVOICES && invoice.can_retry} />}
         {result ? (
           <Result
             invoice={invoice}
@@ -416,7 +417,8 @@ function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, on
   const doubtful = fields.filter(({ check }) => check)
   const read = fields.filter(({ value }) => value !== null).length
   const absent = fields.filter(({ value }) => value === null)
-  const seconds = invoice.finished_at && (Date.parse(invoice.finished_at) - Date.parse(invoice.created_at)) / 1000
+  // After a failed Read again the times are those of the read that failed.
+  const seconds = invoice.status === 'done' && invoice.finished_at && (Date.parse(invoice.finished_at) - Date.parse(invoice.created_at)) / 1000
 
   const show = (key: string) => {
     setTab('fields')
@@ -506,12 +508,35 @@ function Result({ invoice, result, from, base, boxes, onSelect, onChooseCell, on
   )
 }
 
-function Failed({ invoice }: { invoice: Invoice }) {
+function useRetry(id: string) {
   const client = useQueryClient()
-  const retry = useMutation({
-    mutationFn: () => post<Invoice>(`${INVOICES}/${invoice.id}/retry`),
-    onSuccess: (next) => client.setQueryData(invoiceKey(invoice.id), next),
+  return useMutation({
+    mutationFn: () => post<Invoice>(`${INVOICES}/${id}/retry`),
+    onSuccess: (next) => client.setQueryData(invoiceKey(id), next),
   })
+}
+
+/** Above the earlier result when a Read again failed (BUG-013). Only the client can try again. */
+function RereadFailed({ invoice, canRetry }: { invoice: Invoice; canRetry: boolean }) {
+  const retry = useRetry(invoice.id)
+  return (
+    <div className="mb-6 space-y-3">
+      <Problem>
+        The last reading failed: {invoice.failure_reason ?? 'No reason was given.'} The earlier reading is shown, and you can still edit it.
+        {retry.error && ` ${messageFor(retry.error)}`}
+      </Problem>
+      {canRetry && (
+        <Button variant="quiet" busy={retry.isPending} onClick={() => retry.mutate()}>
+          {!retry.isPending && <RotateCw aria-hidden className="size-4" />}
+          Try again
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function Failed({ invoice }: { invoice: Invoice }) {
+  const retry = useRetry(invoice.id)
   return (
     <div className="animate-rise">
       <div role="status">
