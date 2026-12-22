@@ -98,8 +98,7 @@ check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
     the current data for good.
   - "INCOMPLETE" means part of the data is there: do not start the stack. Remove the same two
     volumes and restore again. If it stops without "restore: done", treat it the same way.
-- A run killed hard (`kill -9`, power loss) can leave a `.tmp-*` folder in the volume. It is no
-  backup and nothing removes it: `docker compose run --rm --entrypoint ls restore -A /backups`
+- A run killed hard (`kill -9`, power loss) can leave a `.tmp-*` folder; the next run removes it.
 - Container logs are limited to 5 files of 10 MB per container.
 
 ## Layout

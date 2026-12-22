@@ -1,7 +1,7 @@
 """Removing old backups, the one exception to ADR-0019 (ADR-0024, AC3)."""
 
 import pytest
-from conftest import Box
+from conftest import STARTED, Box
 
 LIB = ". /opt/backup/lib.sh; "
 
@@ -108,3 +108,27 @@ def test_a_backup_from_the_future_stops_pruning_and_the_new_one_stays(box: Box) 
     assert result.output.splitlines()[-1] == "backup: failed step=prune"
     assert "pruned" not in result.output
     assert len(box.folders()) == 3
+
+
+@pytest.mark.parametrize("script", ["backup.sh", "premigrate.sh"])
+def test_a_run_removes_what_a_killed_one_left(box: Box, script: str) -> None:
+    make(box, ".tmp-nightly-aB3dEf", ".tmp-premigrate-aB3dEf", ".tmp-other-aB3dEf", "elsewhere")
+    box.sh(
+        "cd /backups && touch .tmp-nightly-aB3dEf/database.dump elsewhere/kept .tmp-nightly-afile1"
+        " && ln -s /backups/elsewhere .tmp-nightly-alink1"
+    )
+    # Not while another backup runs: the folder may be its own.
+    busy = "flock /backups/.lock sh -c 'touch /tmp/started; sleep 3' & "
+    assert "another backup" in box.sh(f"{busy}{STARTED}/opt/backup/backup.sh").output
+    assert ".tmp-nightly-aB3dEf" in box.folders(".tmp-*")
+
+    result = box.run(f"/opt/backup/{script}")
+
+    assert result.code == 0, result.output
+    assert result.output.splitlines()[:2] == [
+        "backup: removed unfinished name=.tmp-nightly-aB3dEf",
+        "backup: removed unfinished name=.tmp-premigrate-aB3dEf",
+    ]
+    left = [".tmp-nightly-afile1", ".tmp-nightly-alink1", ".tmp-other-aB3dEf"]
+    assert box.folders(".tmp-*") == left
+    assert box.sh("ls /backups/elsewhere").output == "kept"

@@ -11,6 +11,7 @@ if [ "$tables" -eq 0 ]; then
 fi
 
 lock_and_wait
+remove_unfinished
 # A failed or stopped run leaves nothing behind; after the rename there is nothing to remove.
 tmp=""
 trap 'rm -rf "$tmp"' EXIT

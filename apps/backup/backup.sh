@@ -6,6 +6,7 @@ set -u
 
 check_config
 lock_or_leave
+remove_unfinished
 
 # A failed or stopped run leaves nothing behind; after the rename there is nothing to remove.
 tmp=""

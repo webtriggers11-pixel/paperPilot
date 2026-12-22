@@ -27,7 +27,11 @@ REMOVES = re.compile(r"\b(rm|rmdir|unlink|shred|truncate)\b|-delete\b")
 BACKUP_REMOVALS = {
     "backup.sh": ["trap 'rm -rf \"$tmp\"' EXIT"],
     "premigrate.sh": ["trap 'rm -rf \"$tmp\"' EXIT"],
-    "lib.sh": ['rm -rf "${BACKUPS:?}/${1:?}" && log "pruned name=$1"'],
+    "lib.sh": [
+        # What a killed run left (ADR-0029, agreed by the human).
+        'rm -rf "${BACKUPS:?}/${dir##*/}" && log "removed unfinished name=${dir##*/}"',
+        'rm -rf "${BACKUPS:?}/${1:?}" && log "pruned name=$1"',
+    ],
 }
 
 

@@ -936,3 +936,10 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: ADR-0029. The push failed with 403: neither GitHub account on this machine can write to the repository.
 - By: human, agent
 - Tags: size=S
+
+## 2026-12-22 — BUG-015, BUG-016 — fixed, each from a failing test
+- What: BUG-015 only a line that is exactly `approve FEAT-NNN` in a prompt without an agent's, a session's, a task's or pasted text is recorded. BUG-016 a run that holds the lock removes unfinished folders of killed runs.
+- Evidence: red first: 11 hook checks, and test_a_run_removes_what_a_killed_one_left (2). Green after: hook tests, 19 affected backup tests, test_soft_delete (3).
+- Decisions: 8f9fdf8 was committed while one hook check was red (the hint for a near miss was tested on an item that is not waiting); the commit after it corrects the check. The command did not stop on the red result: a hit of L-004.
+- By: agent
+- Tags: lesson=L-004

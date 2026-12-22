@@ -185,6 +185,16 @@ backups_of() {
     done
 }
 
+# What a run cut off by a hard kill or a power cut left behind (ADR-0029). Only while holding the
+# lock: no other backup is running then, so no such folder has an owner.
+remove_unfinished() {
+    for dir in "$BACKUPS"/.tmp-nightly-?????? "$BACKUPS"/.tmp-premigrate-??????; do
+        if [ -d "$dir" ] && [ ! -L "$dir" ]; then
+            rm -rf "${BACKUPS:?}/${dir##*/}" && log "removed unfinished name=${dir##*/}"
+        fi
+    done
+}
+
 remove_backup() {
     rm -rf "${BACKUPS:?}/${1:?}" && log "pruned name=$1"
 }
