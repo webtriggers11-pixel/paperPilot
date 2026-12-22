@@ -833,3 +833,18 @@ Tags: V1:pass attempts=1 task=T1
 - Evidence: 43 backup tests. Live in the scratch project `paperpilot-drill`: first start skipped the pre-migrate backup and made a nightly one, `backup` healthy in 6 s; the next starts each made a `premigrate-*`; every container has driver local, 10m x 5.
 - Decisions: departures: `flock -w` does not exist in BusyBox, so the wait is `timeout 3600 flock`; the healthcheck has `start_interval` 5 s, or `up --wait` would take 5 minutes; the restore also refuses files the manifest does not name.
 - By: agent
+
+## 2026-12-22 — FEAT-006, FEAT-012, FEAT-013 — specs drafted and criticized
+- What: three specs written; the spec-critic found 13 blocking problems and all were folded in. The main ones: re-sending by age could pay twice (now only unconfirmed jobs), no way back for a forgotten admin password (operator command), mail could use up the members' reads (own share), uploads compared with Gmail imports in both directions.
+- Decisions: build order FEAT-013, FEAT-006, FEAT-012; open questions wait for the human
+- By: agent
+
+## 2026-12-22 — FEAT-006, FEAT-012, FEAT-013 — correction
+- What: the entry above says 13 blocking problems; the spec-critic listed 16 (5, 5 and 6)
+- By: agent
+
+## 2026-12-22 — BUG-012, BUG-013, BUG-014, FEAT-005 — first V3 run failed
+- What: V3 at c7e6589 failed in backend-test: 1 failed, 535 passed. test_invoice_edits.py still expected "being read again" for a failed invoice that was never read; BUG-013 answers "no result to edit". The test's expectation was changed, because the old message was untrue. Missed because only three backend test files were run after the fix.
+- Decisions: V3 runs again after the reviews, at the final commit
+- By: agent
+- Tags: V3:fail sha=c7e6589

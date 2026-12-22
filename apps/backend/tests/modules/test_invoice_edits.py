@@ -322,14 +322,19 @@ def test_who_may_edit(
     assert [e.actor_kind for e in history(db, invoice)] == ["user", "admin"]
 
 
-def test_only_a_done_invoice_can_be_edited(
+def test_an_invoice_without_a_result_cannot_be_edited(
     client: TestClient, member: Account, db: Session
 ) -> None:
-    for status in ("queued", "failed"):
+    refusals = {
+        "queued": "This invoice is being read again.",
+        # Never read: nothing is being read again, there is just nothing to edit (BUG-013).
+        "failed": "This invoice has no result to edit.",
+    }
+    for status, detail in refusals.items():
         invoice = make_invoice(db, member, status=status)
         response = patch(client, invoice, set_number("x"))
         assert response.status_code == 409
-        assert response.json()["detail"] == "This invoice is being read again."
+        assert response.json()["detail"] == detail
     assert patch(client, uuid4(), set_number("x")).status_code == 404
 
 
