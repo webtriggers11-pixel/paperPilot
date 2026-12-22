@@ -5,7 +5,7 @@ import json
 import re
 import time
 
-from conftest import Box
+from conftest import STARTED, Box
 
 PDF_A = b"%PDF-1.7\n" + bytes(range(256)) * 40 + b"\n%%EOF\n"
 PDF_B = b"%PDF-1.4\nanother invoice\n%%EOF\n"
@@ -104,9 +104,17 @@ def test_a_strange_file_name_fails_loudly_instead_of_being_skipped(box: Box) -> 
 
 
 def test_a_second_backup_leaves_while_one_is_running(box: Box) -> None:
-    result = box.sh("flock /backups/.lock sleep 3 & sleep 1; /opt/backup/backup.sh; echo exit=$?")
-    assert result.output.splitlines() == ["backup: another backup is running", "exit=0"]
-    assert box.folders() == []
+    # The first run itself holds the lock, all through its dump.
+    result = box.with_stub(
+        "pg_dump",
+        '[ ! -e /tmp/started ] || exec "$REAL" "$@"; touch /tmp/started; '
+        'until [ -e /tmp/second ]; do sleep 0.1; done; exec "$REAL" "$@"',
+        "/opt/backup/backup.sh & "
+        f"{STARTED}/opt/backup/backup.sh; echo exit=$?; touch /tmp/second; wait",
+    )
+    left, code, done = result.output.splitlines()
+    assert (left, code) == ("backup: another backup is running", "exit=0")
+    assert done.startswith("backup: done name=") and len(box.folders()) == 1
 
 
 def test_a_wrong_setting_is_refused_before_anything_is_touched(box: Box) -> None:
@@ -154,7 +162,7 @@ def test_a_stopped_run_leaves_nothing_behind(box: Box) -> None:
             tool,
             "touch /tmp/started; exec sleep 20",
             "/opt/backup/backup.sh & pid=$!; "
-            "while [ ! -e /tmp/started ]; do sleep 0.1; done; "
+            f"{STARTED}"
             "ls -d /backups/nightly-* 2>/dev/null; kill -TERM $pid; wait $pid; echo exit=$?",
         )
         assert result.output.splitlines() == ["backup: failed step=stopped", "exit=1"], tool
@@ -164,7 +172,7 @@ def test_a_stopped_run_leaves_nothing_behind(box: Box) -> None:
         "sha256sum",
         "[ ! -e /tmp/started ] || exec $REAL $*; touch /tmp/started; exec sleep 20",
         "/opt/backup/backup.sh & pid=$!; "
-        "while [ ! -e /tmp/started ]; do sleep 0.1; done; "
+        f"{STARTED}"
         "kill -TERM $pid; wait $pid; /opt/backup/backup.sh",
     )
     assert re.search(r"backup: done name=nightly-\S+ files=2$", result.output), result.output

@@ -2,9 +2,10 @@
 
 import json
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import Box
+from conftest import STARTED, Box
 from test_backup import SECRET
 
 DAY = 86400
@@ -49,9 +50,11 @@ def test_a_missing_or_old_backup_is_made_at_start_a_fresh_one_waits(box: Box) ->
     first = box.sh(FAST, env={"BACKUP_MAX_RUNS": "1"})
     assert first.output.startswith("backup: done"), first.output
     assert len(box.folders()) == 1
-    # Now there is a fresh one: it waits for the hour first.
-    second = box.sh(FAST, env={"BACKUP_MAX_RUNS": "1"})
-    assert second.output.splitlines()[0].startswith("slept="), second.output
+    # Now there is a fresh one: it waits for the hour first, here two to three hours away.
+    hour = (datetime.now(UTC) + timedelta(hours=3)).hour
+    env = {"BACKUP_MAX_RUNS": "1", "PAPERPILOT_BACKUP_HOUR": str(hour)}
+    waited = box.sh(FAST, env=env).output.splitlines()[0]
+    assert 3600 < int(waited.removeprefix("slept=")) <= 3 * 3600, waited
 
 
 def premigrate(box: Box, **env: str):
@@ -75,6 +78,16 @@ def test_a_migration_gets_a_dump_of_its_own(box: Box) -> None:
     assert box.root("ls /backups/last-success").code != 0  # it is no nightly backup
 
 
+def test_it_removes_those_older_than_30_days(box: Box) -> None:
+    old, recent = (
+        f"premigrate-{datetime.now(UTC) - timedelta(days=days):%Y%m%dT%H%M%SZ}" for days in (31, 29)
+    )
+    box.sh(f"mkdir /backups/{old} /backups/{recent}")
+    assert premigrate(box).code == 0
+    left = box.folders("premigrate-*")
+    assert len(left) == 2 and left[0] == recent
+
+
 def test_without_its_backup_the_migration_does_not_start(box: Box) -> None:
     result = premigrate(box, PGPASSWORD=SECRET)
     assert (result.code, result.output) == (1, "backup: failed step=check")
@@ -82,7 +95,10 @@ def test_without_its_backup_the_migration_does_not_start(box: Box) -> None:
 
 
 def test_it_waits_for_a_running_backup_instead_of_leaving(box: Box) -> None:
-    result = box.sh("flock /backups/.lock sleep 3 & sleep 1; /opt/backup/premigrate.sh")
+    result = box.sh(
+        "flock /backups/.lock sh -c 'touch /tmp/started; sleep 3; touch /tmp/released' & "
+        f"{STARTED}/opt/backup/premigrate.sh && ls /tmp/released"
+    )
     assert result.code == 0 and "done name=premigrate-" in result.output
     assert len(box.folders("premigrate-*")) == 1
 
@@ -98,9 +114,7 @@ def test_stopping_the_service_stops_its_backup_cleanly(box: Box) -> None:
     result = box.with_stub(
         "pg_dump",
         "touch /tmp/started; exec sleep 30",
-        "/opt/backup/schedule.sh & pid=$!; "
-        "while [ ! -e /tmp/started ]; do sleep 0.1; done; "
-        "kill -TERM $pid; wait $pid; echo exit=$?",
+        f"/opt/backup/schedule.sh & pid=$!; {STARTED}kill -TERM $pid; wait $pid; echo exit=$?",
     )
     assert result.output.splitlines() == ["backup: failed step=stopped", "exit=0"]
     assert box.folders(".tmp-*") == []
@@ -113,8 +127,7 @@ def test_a_stop_does_not_wait_for_a_leftover_tool(box: Box, script: str) -> None
     result = box.with_stub(
         "sha256sum",
         "touch /tmp/started; exec sleep 90",
-        "sh -c true; (while [ ! -e /tmp/started ]; do sleep 0.1; done; kill -TERM 1) & "
-        f"PATH=/tmp/bin:$PATH; exec /opt/backup/{script}",
+        f"sh -c true; ({STARTED}kill -TERM 1) & PATH=/tmp/bin:$PATH; exec /opt/backup/{script}",
     )
     assert result.output == "backup: failed step=stopped"
     assert time.monotonic() - began < 60

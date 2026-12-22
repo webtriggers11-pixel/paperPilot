@@ -21,6 +21,8 @@ NETWORK = "paperpilot-test_default"
 IMAGE = f"paperpilot-backup:test-{sha256(str(ROOT).encode()).hexdigest()[:8]}"
 SERVER = "postgresql+psycopg://test:test@127.0.0.1:5437"
 PASSWORD = "test"
+# Waits in a script until a stand-in for a tool has run `touch /tmp/started`, but not for ever.
+STARTED = "timeout 60 sh -c 'until [ -e /tmp/started ]; do sleep 0.1; done'; "
 
 
 @dataclass

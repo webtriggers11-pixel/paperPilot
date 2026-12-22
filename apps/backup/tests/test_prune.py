@@ -76,6 +76,7 @@ def test_an_unsafe_backup_folder_is_refused(box: Box) -> None:
     for case, setting in cases.items():
         result = box.sh(f"{setting}; {LIB} prune_nightly 1")
         assert result.code != 0 and "pruned" not in result.output, case
+        assert box.sh(f"{setting}; {LIB} prune_premigrate 1").code != 0, case
     assert box.folders() == [night(1), night(2)]
     refused = box.backup(INVOICE_DIR="/backups")
     assert (refused.code, refused.output) == (1, "backup: failed step=config")

@@ -912,3 +912,9 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: the test-auditor, due for an item of this size, runs now beside V3
 - By: code-reviewer, agent
 - Tags: V2:approve cats=error-handling,convention
+
+## 2026-12-22 — FEAT-005 — V2 test audit: request-changes, fixed
+- What: tests added or tightened for the compose targets, database and users (AC1, AC5, AC7), the time to the next backup (AC1), the 30 days of pre-migrate backups (AC7), the lock a running backup holds and the pre-migrate wait (AC9), every table seeded in the drill (AC6), the .env settings, a hidden file in the invoice folder, an unsafe folder for the pre-migrate pruning, and an end to every wait loop. No script changed.
+- Evidence: 63 backup tests pass. Ten breaks, the auditor's among them, were made one at a time: each turned its test red.
+- By: test-auditor, agent
+- Tags: V2:request-changes cats=missing-test,weak-test

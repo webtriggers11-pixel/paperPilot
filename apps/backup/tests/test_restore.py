@@ -32,6 +32,15 @@ INSERT INTO invoices (id, organization_id, uploaded_by, file_name, file_size, st
    '00000000-0000-7000-8000-000000000012', 'b.pdf', 10, 'queued', NULL, NULL, 'b.pdf');
 INSERT INTO audit_events (action, actor_id, request_id, details) VALUES
   ('invoice.done', NULL, 'request-1', '{"n": 1}');
+INSERT INTO invoice_edits (invoice_id, organization_id, actor_kind, actor_id, version, path,
+                           before, after) VALUES
+  ('00000000-0000-7000-8000-0000000000a1', '00000000-0000-7000-8000-000000000001', 'user',
+   '00000000-0000-7000-8000-000000000012', 2, 'fields.total', '"1"', '"₹ 1,200"');
+INSERT INTO mailboxes (id, organization_id, email, token_ciphertext, since, connected_by) VALUES
+  ('00000000-0000-7000-8000-0000000000b1', '00000000-0000-7000-8000-000000000001', 'in@x.test',
+   '\\x00ff10', now(), '00000000-0000-7000-8000-000000000011');
+INSERT INTO mail_seen_messages (mailbox_id, gmail_message_id) VALUES
+  ('00000000-0000-7000-8000-0000000000b1', 'message-1');
 """
 FILES = {
     "00000000-0000-7000-8000-0000000000a1.pdf": PDF_A,
@@ -106,7 +115,8 @@ def test_the_drill_every_row_and_file_comes_back(saved: tuple[Box, str], empty: 
     ]
 
     before = rows(source.database)
-    assert len(before["invoices"]) == 2 and len(before["audit_events"]) == 1
+    assert len(before["invoices"]) == 2
+    assert all(before.values()), "seed every table, or its loss would go unseen"
     assert rows(empty.database) == before
     assert empty.sha256s("/data/invoices") == {f: digest(data) for f, data in FILES.items()}
     owners = empty.root("stat -c '%u:%g %a' /data/invoices/*").output.splitlines()
@@ -153,11 +163,13 @@ def test_a_wrong_name_is_refused(saved: tuple[Box, str], empty: Box) -> None:
 
 
 def test_a_folder_with_files_is_refused(saved: tuple[Box, str], empty: Box) -> None:
-    empty.put_invoice("someone.pdf", PDF_A)
-    result = restore(empty, "--yes", saved[1])
-    assert result.code == 2 and "the invoice folder is not empty" in result.output
-    assert rows(empty.database) == {}
-    assert empty.root("ls -A /data/invoices").output == "someone.pdf"
+    for name in (".hidden", "someone.pdf"):
+        empty.put_invoice(name, PDF_A)
+        result = restore(empty, "--yes", saved[1])
+        assert result.code == 2 and "the invoice folder is not empty" in result.output
+        assert rows(empty.database) == {}
+        assert empty.root("ls -A /data/invoices").output == name
+        empty.root(f"rm /data/invoices/{name}")
 
 
 @pytest.mark.parametrize(
@@ -228,7 +240,7 @@ def wrapper(folder: Path, args: list[str]) -> tuple[int, list[str] | None]:
     return done.returncode, called.read_text().splitlines() if called.exists() else None
 
 
-def compose() -> dict:
+def compose(**settings: str) -> dict:
     """compose.yaml as Docker reads it, with made-up passwords and no .env."""
     secrets = ("POSTGRES_PASSWORD", "REDIS_PASSWORD", "RABBITMQ_PASSWORD", "SEED_ADMIN_PASSWORD")
     done = subprocess.run(
@@ -236,7 +248,7 @@ def compose() -> dict:
             *("docker", "compose", "--env-file", os.devnull, "--profile", "*"),
             *("-f", str(ROOT / "compose.yaml"), "config", "--format", "json"),
         ],
-        env={**os.environ, **dict.fromkeys(secrets, "x")},
+        env={**os.environ, **dict.fromkeys(secrets, "x"), **settings},
         capture_output=True,
         timeout=60,
         check=True,
@@ -253,8 +265,22 @@ def test_compose_limits_logs_and_wires_the_backups() -> None:
             "options": {"max-size": "10m", "max-file": "5"},
         }, name
 
-    def mounts(name: str) -> dict[str, bool]:
-        return {v["source"]: v.get("read_only", False) for v in services[name]["volumes"]}
+    def mounts(name: str) -> dict[tuple[str, str], bool]:
+        volumes = services[name]["volumes"]
+        return {(v["source"], v["target"]): v.get("read_only", False) for v in volumes}
+
+    backups, invoices = ("backups", "/backups"), ("invoices", "/data/invoices")
+    server = services["postgres"]["environment"]
+    for name in ("backup", "premigrate-backup", "restore"):
+        environment = services[name]["environment"]
+        assert environment["PGHOST"] == "postgres"
+        assert environment["PGUSER"] == server["POSTGRES_USER"]
+        assert environment["PGPASSWORD"] == server["POSTGRES_PASSWORD"]
+        assert environment["PGDATABASE"] == server["POSTGRES_DB"]
+    assert services["backend"]["volumes"][0]["source"] == "invoices"
+    assert "user" not in services["backup"] and "user" not in services["premigrate-backup"]
+    assert services["restore"]["user"] == "root"
+    assert services["restore"]["entrypoint"] == ["/opt/backup/restore.sh"]
 
     waits = services["migrate"]["depends_on"]["premigrate-backup"]
     assert waits["condition"] == "service_completed_successfully"
@@ -263,9 +289,11 @@ def test_compose_limits_logs_and_wires_the_backups() -> None:
     settings = services["backup"]["environment"]
     assert settings["PAPERPILOT_BACKUP_HOUR"] == "2"
     assert settings["PAPERPILOT_BACKUP_KEEP"] == "14"
-    assert mounts("backup") == {"backups": False, "invoices": True}
-    assert mounts("premigrate-backup") == {"backups": False}
-    assert mounts("restore") == {"backups": True, "invoices": False}
+    chosen = compose(BACKUP_HOUR="5", BACKUP_KEEP="3")["backup"]["environment"]
+    assert chosen["PAPERPILOT_BACKUP_HOUR"] == "5" and chosen["PAPERPILOT_BACKUP_KEEP"] == "3"
+    assert mounts("backup") == {backups: False, invoices: True}
+    assert mounts("premigrate-backup") == {backups: False}
+    assert mounts("restore") == {backups: True, invoices: False}
     assert services["restore"]["profiles"] == ["restore"]
     assert services["backup"]["healthcheck"]["test"] == ["CMD", "/opt/backup/healthcheck.sh"]
     # A missing backup never stops the app.
