@@ -862,3 +862,15 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: not done: L4 (a kill during pruning leaves a partial folder; restore refuses it), L5 (follows AC9), L6 (the schema has no sequences). Removing `.tmp-*` folders left by a hard kill widens the ADR-0024 exception: asked the human. Departures from the plan: the manifest has no format, kind or created; no umask, the folders are 0700.
 - By: code-reviewer, agent
 - Tags: V2:request-changes cats=correctness,missing-test,weak-test,error-handling
+
+## 2026-12-22 — BUG-012, BUG-013, BUG-014 — V2 approved
+- What: BUG-013 approved on the second review, all six findings resolved (36 vitest and 35 pytest tests of the affected files run by the reviewer). BUG-012 and BUG-014 were approved in the first. The security review of BUG-013 and V3 are still open.
+- By: code-reviewer
+- Tags: V2:approve cats=convention regression-guard:proven
+
+## 2026-12-22 — FEAT-005, BUG-013 — security review: approved, two low findings fixed
+- What: no finding above low; BUG-013 has none. Fixed: a link among the invoices fails the backup instead of being followed or skipped; a restore refuses links and names a backup never has. STACK.md says copies elsewhere must be encrypted and only trusted ones restored.
+- Evidence: the new tests failed without the fix (a link to the process environment was copied; both altered backups were restored) and pass with it.
+- Decisions: LOW 4 not done: one unexpected entry stops the nightly backup, which is planned and turns the healthcheck red
+- By: security-reviewer, agent
+- Tags: V2:approve cats=security

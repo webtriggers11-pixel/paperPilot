@@ -81,6 +81,8 @@ check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
 - `premigrate-backup` dumps the database before every migration and keeps those for 30 days. If it
   fails, `migrate` does not start. That dump is restored by hand with `pg_restore`.
 - **Backups stay on this machine.** They do not survive losing it: copy the volume elsewhere too.
+  Encrypt every copy and limit who can read it: it holds all invoices and password hashes. Restore
+  only a copy you trust; the checksums find damage, not tampering.
 - List them: `docker compose run --rm --entrypoint ls restore /backups`
 - Restore, only into an empty stack (new `postgres-data` and `invoices` volumes):
   `docker compose up -d postgres`, then `bash scripts/restore.sh nightly-<stamp>`, then

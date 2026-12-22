@@ -100,6 +100,11 @@ write_manifest() {
 verify_manifest() {
     dir=$1
     [ -f "$dir/manifest.json" ] || return 1
+    # Only plain files and folders, and only names a backup gives them: a copy may have been altered.
+    [ -z "$(find "$dir" ! -type f ! -type d)" ] || return 1
+    [ "$(grep -o '"name"' "$dir/manifest.json" | wc -l)" -eq "$(grep -cE \
+        '"name": "(database\.dump|files/[A-Za-z0-9_-][A-Za-z0-9._-]*)", "sha256": "[0-9a-f]{64}"' \
+        "$dir/manifest.json")" ] || return 1
     grep -q '"name": "database.dump", "sha256": "[0-9a-f]\{64\}"' "$dir/manifest.json" || return 1
     (cd "$dir" && sed -n 's/.*"name": "\([^"]*\)", "sha256": "\([0-9a-f]\{64\}\)".*/\2  \1/p' \
         manifest.json | sha256sum -c -s) || return 1

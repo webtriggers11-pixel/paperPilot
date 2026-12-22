@@ -19,6 +19,8 @@ dump "$tmp" || fail dump
 mkdir "$tmp/files" || fail files
 count=0
 for file in "$INVOICES"/* "$INVOICES"/.[!.]*; do
+    # A link could lead to anything the backup can read, or nowhere.
+    [ ! -L "$file" ] || fail files
     [ -e "$file" ] || continue
     name=${file##*/}
     case "$name" in

@@ -173,3 +173,10 @@ def test_a_hidden_file_among_the_invoices_fails_loudly(box: Box) -> None:
 def test_a_success_in_the_future_is_not_healthy(box: Box) -> None:
     box.sh("echo $(( $(date -u +%s) + 7200 )) > /backups/last-success")
     assert box.run("/opt/backup/healthcheck.sh").code != 0
+
+
+def test_a_link_among_the_invoices_is_not_followed(box: Box) -> None:
+    for target in ("/proc/self/environ", "/nowhere"):
+        box.root(f"ln -sf {target} /data/invoices/{A}")
+        assert box.backup().output == "backup: failed step=files", target
+        assert box.folders() == []

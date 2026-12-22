@@ -23,7 +23,7 @@ ADR-0025 refused edits on any invoice that is not `done`; ADR-0028 amends that. 
 
 ## Fix
 
-- **Commit:** 5f35718, bb1dd27 and the review fixes after them
+- **Commit:** 5f35718, bb1dd27, 29c1f7f
 - **Regression guard:** `test_read_again.py`, `InvoicePage.test.tsx` and `AdminInvoicePage.test.tsx` BUG-013
 - **Guard proven (V2):** yes, backend and frontend
 

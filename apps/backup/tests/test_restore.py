@@ -177,6 +177,28 @@ def test_a_damaged_backup_is_refused(saved: tuple[Box, str], empty: Box, damage:
     assert untouched(empty)
 
 
+@pytest.mark.parametrize(
+    ("name", "arrange"),
+    [
+        ("files/s.pdf", "ln -s /etc/alpine-release files/s.pdf"),
+        ("../../etc/alpine-release", "true"),
+    ],
+)
+def test_an_altered_backup_is_refused_though_its_manifest_agrees(
+    saved: tuple[Box, str], empty: Box, name: str, arrange: str
+) -> None:
+    folder = f"/backups/{saved[1]}"
+    # The same file in every container, so only the name or the link can be the reason.
+    digest = empty.root(f"cd {folder} && {arrange} && sha256sum {name}").output.split()[0]
+    manifest = empty.root(f"cat {folder}/manifest.json").output
+    entry = json.dumps({"name": name, "sha256": digest})
+    altered = manifest.replace('"files": [\n', f'"files": [\n{entry},\n')
+    assert altered != manifest
+    empty.run("sh", "-c", f"cat > {folder}/manifest.json", user="root", stdin=altered)
+    assert restore(empty, "--yes", saved[1]).code == 2
+    assert untouched(empty)
+
+
 @pytest.mark.parametrize("args", [[], ["../x"], ["premigrate-20260101T000000Z"], ["--yes"]])
 def test_the_wrapper_refuses_a_bad_name_without_docker(tmp_path: Path, args: list[str]) -> None:
     code, called = wrapper(tmp_path, args)
