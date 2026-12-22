@@ -23,10 +23,10 @@ ADR-0024 allows removing only a run's own unfinished folder. The human agreed to
 
 ## Fix
 
-- **Commit:** <hash — `fix(BUG-016): ...`>
-- **Regression guard:** <the failing test, now green, stays forever>
-- **Guard proven (V2):** <reviewer reverted the source fix → test went red: yes / why not>
+- **Commit:** 8232883 and the review fixes
+- **Regression guard:** `test_a_run_removes_what_a_killed_one_left`, `test_it_waits_for_a_running_backup_instead_of_leaving`
+- **Guard proven (V2):** yes
 
 ## Lesson
 
-<L-NNN in loop/LESSONS.md (new or hit) if an agent assumption caused this — or "none">
+none

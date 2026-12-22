@@ -41,6 +41,7 @@
 | BUG-014 | Invoice lists load every invoice's full result | done | P2 | 2026-12-22 | 2026-12-22 | loop/work/BUG-014-invoice-lists-load-results/ | — |
 | BUG-015 | The approval hook records an agent's message as the human's approval | in-progress | P1 | 2026-12-22 | — | loop/work/BUG-015-agent-message-recorded-as-approval/ | — |
 | BUG-016 | Backups cut off by a hard kill are never removed | in-progress | P2 | 2026-12-22 | — | loop/work/BUG-016-unfinished-backups-pile-up/ | ADR-0029 |
+| BUG-017 | An agent can forge a plan approval through Bash | triaged | P1 | 2026-12-22 | — | loop/work/BUG-017-approval-can-be-forged-in-bash/ | — |
 | FEAT-012 | Password change and reset, and sign-in limits that cannot lock an admin out | specced | P1 | 2026-12-22 | — | loop/work/FEAT-012-account-security/ | — |
 | FEAT-013 | Daily limit on paid reads, and a warning for duplicate uploads | specced | P1 | 2026-12-22 | — | loop/work/FEAT-013-read-limits-duplicates/ | — |
 

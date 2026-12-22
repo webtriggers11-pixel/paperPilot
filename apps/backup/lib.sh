@@ -189,8 +189,11 @@ backups_of() {
 # lock: no other backup is running then, so no such folder has an owner.
 remove_unfinished() {
     for dir in "$BACKUPS"/.tmp-nightly-?????? "$BACKUPS"/.tmp-premigrate-??????; do
-        if [ -d "$dir" ] && [ ! -L "$dir" ]; then
-            rm -rf "${BACKUPS:?}/${dir##*/}" && log "removed unfinished name=${dir##*/}"
+        if [ ! -d "$dir" ] || [ -L "$dir" ]; then continue; fi
+        if rm -rf "${BACKUPS:?}/${dir##*/}" 2>/dev/null; then
+            log "removed unfinished name=${dir##*/}"
+        else
+            log "could not remove unfinished name=${dir##*/}"
         fi
     done
 }

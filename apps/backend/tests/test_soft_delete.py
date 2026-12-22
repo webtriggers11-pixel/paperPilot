@@ -21,7 +21,8 @@ UNSAVED_IMPORT = {"modules/mailboxes/importer.py"}
 IMPORT_STORAGE = re.compile(r"^self\._storage\.delete\(invoice_id\)$")
 
 # The third (ADR-0024, approved with FEAT-005): the backup scripts remove old backups, and a run
-# removes its own unfinished folder. Never a record or an uploaded file.
+# removes its own unfinished folder and those of killed runs (ADR-0029). Never a record or an
+# uploaded file.
 BACKUP = APP.parents[1] / "backup"
 REMOVES = re.compile(r"\b(rm|rmdir|unlink|shred|truncate)\b|-delete\b")
 BACKUP_REMOVALS = {
@@ -29,7 +30,7 @@ BACKUP_REMOVALS = {
     "premigrate.sh": ["trap 'rm -rf \"$tmp\"' EXIT"],
     "lib.sh": [
         # What a killed run left (ADR-0029, agreed by the human).
-        'rm -rf "${BACKUPS:?}/${dir##*/}" && log "removed unfinished name=${dir##*/}"',
+        'if rm -rf "${BACKUPS:?}/${dir##*/}" 2>/dev/null; then',
         'rm -rf "${BACKUPS:?}/${1:?}" && log "pruned name=$1"',
     ],
 }

@@ -132,3 +132,13 @@ def test_a_run_removes_what_a_killed_one_left(box: Box, script: str) -> None:
     left = [".tmp-nightly-afile1", ".tmp-nightly-alink1", ".tmp-other-aB3dEf"]
     assert box.folders(".tmp-*") == left
     assert box.sh("ls /backups/elsewhere").output == "kept"
+
+
+def test_an_unfinished_folder_that_stays_is_reported(box: Box) -> None:
+    make(box, ".tmp-nightly-aB3dEf")
+    # Fails for that folder only: the run still removes its own with the same tool.
+    body = 'case "$*" in *aB3dEf*) exit 1 ;; esac; exec "$REAL" "$@"'
+    result = box.with_stub("rm", body, "/opt/backup/backup.sh")
+    assert result.code == 0, result.output
+    assert "backup: could not remove unfinished name=.tmp-nightly-aB3dEf" in result.output
+    assert len(box.folders()) == 1

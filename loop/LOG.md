@@ -943,3 +943,14 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: 8f9fdf8 was committed while one hook check was red (the hint for a near miss was tested on an item that is not waiting); the commit after it corrects the check. The command did not stop on the red result: a hit of L-004.
 - By: agent
 - Tags: lesson=L-004
+
+## 2026-12-22 — BUG-015, BUG-016 — V2 code review: request-changes, fixed
+- What: BUG-015 ignores system reminders too, says why an approval beside foreign text was not recorded, gives the hint for a named item in any open status, accepts backticks and Windows line ends. BUG-016 a test proves the pre-migrate run cleans up only once it holds the lock; a removal that fails is logged.
+- Evidence: both guards proven red by the reviewer. The new checks failed before the fixes; with the two lines of premigrate.sh swapped the lock test fails. V3 at 8232883 passed but is void after these changes.
+- By: code-reviewer, agent
+- Tags: V2:request-changes cats=correctness,weak-test,error-handling,security,convention regression-guard:proven
+
+## 2026-12-22 — BUG-017 — opened
+- What: the review of BUG-015 found that the Bash guard lets an agent forge an approval. Older than BUG-015. Changing the guard is a hook change: asked the human.
+- By: code-reviewer, agent
+- Tags: size=S

@@ -96,10 +96,13 @@ def test_without_its_backup_the_migration_does_not_start(box: Box) -> None:
 
 def test_it_waits_for_a_running_backup_instead_of_leaving(box: Box) -> None:
     result = box.sh(
-        "flock /backups/.lock sh -c 'touch /tmp/started; sleep 3; touch /tmp/released' & "
-        f"{STARTED}/opt/backup/premigrate.sh && ls /tmp/released"
+        # The running backup's own folder must be left alone while it holds the lock (ADR-0029).
+        "flock /backups/.lock sh -c 'mkdir /backups/.tmp-nightly-aB3dEf; touch /tmp/started; "
+        "sleep 3; ls -d /backups/.tmp-nightly-aB3dEf > /tmp/released' & "
+        f"{STARTED}/opt/backup/premigrate.sh && cat /tmp/released"
     )
     assert result.code == 0 and "done name=premigrate-" in result.output
+    assert result.output.splitlines()[-1] == "/backups/.tmp-nightly-aB3dEf"
     assert len(box.folders("premigrate-*")) == 1
 
 
