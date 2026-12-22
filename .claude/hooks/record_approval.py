@@ -23,9 +23,9 @@ import time
 sys.path.insert(0, os.path.dirname(__file__))
 from _common import framework_root, main_root, plan_hash, read_input, registry_rows  # noqa: E402
 
-COMMAND = re.compile(r"^[ \t]*approve[ \t]+(FEAT-\d{3})[ \t]*\.?[ \t]*$", re.I | re.M)
+COMMAND = re.compile(r"^[ \t]*`?approve[ \t]+(FEAT-\d{3})[ \t]*`?\.?[ \t]*\r?$", re.I | re.M)
 # What the harness puts around text the human did not type.
-NOT_TYPED = re.compile(r"<(agent-message|task-notification|cross-session-message|teammate-message|pasted_content)\b|"
+NOT_TYPED = re.compile(r"<(agent-message|task-notification|cross-session-message|teammate-message|system-reminder|pasted_content)\b|"
                        r"\[SYSTEM NOTIFICATION|^Another Claude session sent a message", re.I | re.M)
 MENTION = re.compile(r"\b(approv\w*|lgtm)\b", re.I)
 
@@ -36,6 +36,9 @@ def main():
     if not isinstance(prompt, str):
         return
     if NOT_TYPED.search(prompt):
+        if COMMAND.search(prompt):
+            print("[loop] No plan approval was recorded: this message holds text the human did not type. "
+                  "A human approves by sending `approve FEAT-NNN` as a message of its own.")
         return
     ids = sorted({m.upper() for m in COMMAND.findall(prompt)})
     if not ids and not MENTION.search(prompt):
@@ -46,7 +49,8 @@ def main():
     root = main_root(root)
     rows = registry_rows(root)
     if not ids:
-        waiting = [i for i, r in rows.items() if i.startswith("FEAT-") and r["status"] in ("triaged", "specced")]
+        named = {m.upper() for m in re.findall(r"\bFEAT-\d{3}\b", prompt, re.I)}
+        waiting = [i for i in sorted(named) if i in rows and rows[i]["status"] != "done"] or [i for i, r in rows.items() if i.startswith("FEAT-") and r["status"] in ("triaged", "specced")]
         if waiting:
             print("[loop] No plan approval was recorded. A plan is approved only by the human typing e.g. "
                   f"`approve {waiting[0]}` on a line of its own. (Spec approval needs no record.)")

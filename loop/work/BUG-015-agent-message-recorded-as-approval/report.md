@@ -24,10 +24,10 @@ None. Fix, agreed by the human on 2026-12-22 ("yes to all"): ignore prompts that
 
 ## Fix
 
-- **Commit:** <hash — `fix(BUG-015): ...`>
-- **Regression guard:** <the failing test, now green, stays forever>
-- **Guard proven (V2):** <reviewer reverted the source fix → test went red: yes / why not>
+- **Commit:** 8f9fdf8, ec148f9 and the review fixes
+- **Regression guard:** `.claude/hooks/test_hooks.py`, the approval checks
+- **Guard proven (V2):** yes
 
 ## Lesson
 
-<L-NNN in loop/LESSONS.md (new or hit) if an agent assumption caused this — or "none">
+none
