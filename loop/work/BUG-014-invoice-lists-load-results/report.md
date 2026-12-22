@@ -1,6 +1,6 @@
 # BUG-014 — Invoice lists load every invoice's full result
 
-**Status:** triaged · **Priority:** P2 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
+**Status:** in-progress · **Priority:** P2 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
 
 ## Observed vs expected
 
@@ -10,17 +10,16 @@
 
 ## Reproduction (the spec for this bug)
 
-- **Failing test:** <path/to/test — written BEFORE any fix; fails for the right reason>
-- **Reproduced on:** <date>
+- **Failing test:** `test_invoices.py::test_lists_do_not_read_the_results`: `invoices.result` was in the SELECT
+- **Reproduced on:** 2026-12-22
 
 ## Root cause
 
-<filled after diagnosis — the actual cause, not the symptom>
+`select(Invoice)` loads every column of the row; the lists show none of the heavy ones.
 
 ## Decision-log check
 
-<scanned loop/decisions/ — is this a symptom of a past decision / known revisit
-trigger? If yes: which ADR, and does fixing require superseding it?>
+None. ADR-0017 (cursor paging) is unchanged.
 
 ## Fix
 

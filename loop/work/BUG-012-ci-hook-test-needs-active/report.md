@@ -1,6 +1,6 @@
 # BUG-012 — CI always fails: a hook test needs the git-ignored loop/.active
 
-**Status:** triaged · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
+**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
 
 ## Observed vs expected
 
@@ -10,17 +10,16 @@
 
 ## Reproduction (the spec for this bug)
 
-- **Failing test:** <path/to/test — written BEFORE any fix; fails for the right reason>
-- **Reproduced on:** <date>
+- **Failing test:** `python3 .claude/hooks/test_hooks.py` in a fresh clone without `loop/.active`: 1 failure
+- **Reproduced on:** 2026-12-22
 
 ## Root cause
 
-<filled after diagnosis — the actual cause, not the symptom>
+The list of allowed commands was judged against this checkout. One writes into `apps/`, which the gate allows only with an active item, and `loop/.active` is git-ignored.
 
 ## Decision-log check
 
-<scanned loop/decisions/ — is this a symptom of a past decision / known revisit
-trigger? If yes: which ADR, and does fixing require superseding it?>
+None. Same family as BUG-001 (the hook tests leaned on their surroundings).
 
 ## Fix
 

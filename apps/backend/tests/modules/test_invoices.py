@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from pypdf import PdfWriter
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, sessionmaker
@@ -1346,3 +1346,30 @@ def test_a_late_duplicate_that_fails_for_a_while_keeps_the_saved_model(
     seen = admin_view(client, admin, invoice)
     assert seen["status"] == "done" and seen["model"] == FIRST
     assert seen["cost_usd"] == pytest.approx(2 * CHEAP + CAREFUL)
+
+
+def test_lists_do_not_read_the_results(
+    client: TestClient, member: Account, admin: Account, queue: Queue, app: FastAPI
+) -> None:
+    """BUG-014: a result can be hundreds of kB, and lists are asked for every 3 seconds."""
+    uploaded(client)
+    queue.run_all()
+    boss = new_browser(client)
+    sign_in(boss, "admin", admin)
+    statements: list[str] = []
+
+    def note(_c: object, _cursor: object, statement: str, *_: object) -> None:
+        statements.append(statement)
+
+    engine = app.state.infrastructure.database.sync_engine
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        assert client.get(f"{INVOICES}?search=paper").json()["total"] == 1
+        assert boss.get("/api/v1/admin/invoices").json()["total"] == 1
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+    selected = [s.split("FROM")[0] for s in statements if "FROM invoices" in s]
+    assert any("invoices.file_name" in columns for columns in selected)
+    for columns in selected:
+        assert "invoices.result" not in columns
+        assert "invoices.search_text" not in columns

@@ -13,6 +13,7 @@ from kombu.exceptions import OperationalError as QueueError
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, Date, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.core.http import Cursor, CursorPage, Database, Services, read_page
 from app.core.infrastructure import Infrastructure
@@ -278,6 +279,11 @@ def _matching(search: _Search, status: InvoiceStatus | None) -> list[ColumnEleme
     return matches
 
 
+# A list shows neither, and a result can be hundreds of kB (BUG-014). Reading one from a listed
+# invoice raises instead of quietly asking the database once a row.
+_LISTED = (defer(Invoice.result, raiseload=True), defer(Invoice.search_text, raiseload=True))
+
+
 @client_router.get("/invoices")
 async def list_invoices(
     member: Member,
@@ -286,8 +292,10 @@ async def list_invoices(
     search: Search,
     status: InvoiceStatus | None = None,
 ) -> CursorPage[InvoiceSummary]:
-    query = select(Invoice).where(
-        Invoice.organization_id == member.organization.id, *_matching(search, status)
+    query = (
+        select(Invoice)
+        .where(Invoice.organization_id == member.organization.id, *_matching(search, status))
+        .options(*_LISTED)
     )
     rows, after, total, limited = await read_page(db, query, Invoice.id, cursor)
     return CursorPage(
@@ -381,6 +389,7 @@ async def list_all_invoices(
         select(Invoice, Organization.name)
         .join(Organization, Organization.id == Invoice.organization_id)
         .where(*matches)
+        .options(*_LISTED)
     )
     rows, after, total, limited = await read_page(db, query, Invoice.id, cursor)
     items = [

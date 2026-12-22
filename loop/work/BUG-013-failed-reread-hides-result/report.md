@@ -1,6 +1,6 @@
 # BUG-013 — A failed Read again hides the reviewed result and refuses edits
 
-**Status:** triaged · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
+**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
 
 ## Observed vs expected
 
@@ -10,17 +10,16 @@
 
 ## Reproduction (the spec for this bug)
 
-- **Failing test:** <path/to/test — written BEFORE any fix; fails for the right reason>
-- **Reproduced on:** <date>
+- **Failing test:** `apps/backend/tests/modules/test_read_again.py` (409 instead of 200, twice); `InvoicePage.test.tsx` and `AdminInvoicePage.test.tsx` "BUG-013"
+- **Reproduced on:** 2026-12-22
 
 ## Root cause
 
-<filled after diagnosis — the actual cause, not the symptom>
+The page and `_edit` both took "not done" to mean "no result", but since ADR-0025 a failed Read again keeps the earlier one. `restart()` also cleared the page count, so edits naming a page would be refused.
 
 ## Decision-log check
 
-<scanned loop/decisions/ — is this a symptom of a past decision / known revisit
-trigger? If yes: which ADR, and does fixing require superseding it?>
+ADR-0025 is unchanged: the merge keeps the same entries. The status stays `failed`; showing it as `done` again would need a new column and a migration.
 
 ## Fix
 
