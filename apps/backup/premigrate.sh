@@ -11,12 +11,13 @@ if [ "$tables" -eq 0 ]; then
 fi
 
 lock_and_wait
+tmp=""
+trap stopped TERM INT HUP
 tmp=$(mktemp -d "$BACKUPS/.tmp-premigrate-XXXXXX") || fail temp
 trap 'rm -rf "$tmp"' EXIT
 
-pg_dump -Fc --no-password -f "$tmp/database.dump" >/dev/null 2>&1 || fail dump
-write_manifest "$tmp" 2>/dev/null || fail manifest
-lock_down "$tmp" || fail manifest
+dump "$tmp" || fail dump
+finish "$tmp" || fail manifest
 
 name="premigrate-$(stamp)"
 [ -e "$BACKUPS/$name" ] && fail rename

@@ -165,6 +165,9 @@ services:
   # One backup a day of the database and the PDFs, on this machine. Unhealthy after 26 h without one.
   backup:
     <<: *backup
+    command: ["/opt/backup/schedule.sh"]
+    # Time to stop a running backup and remove its unfinished folder.
+    stop_grace_period: 30s
     environment:
       <<: *backup-environment
       PAPERPILOT_BACKUP_HOUR: ${BACKUP_HOUR:-2}

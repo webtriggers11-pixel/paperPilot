@@ -84,3 +84,22 @@ def test_it_waits_for_a_running_backup_instead_of_leaving(box: Box) -> None:
     result = box.sh("flock /backups/.lock sleep 3 & sleep 1; /opt/backup/premigrate.sh")
     assert result.code == 0 and "done name=premigrate-" in result.output
     assert len(box.folders("premigrate-*")) == 1
+
+
+def test_a_failed_dump_stops_the_migration(box: Box) -> None:
+    for tool, step in (("pg_dump", "dump"), ("sha256sum", "manifest")):
+        result = box.with_stub(tool, "exit 1", "/opt/backup/premigrate.sh")
+        assert (result.code, result.output) == (1, f"backup: failed step={step}")
+        assert box.folders("premigrate-*") == [] and box.folders(".tmp-*") == []
+
+
+def test_stopping_the_service_stops_its_backup_cleanly(box: Box) -> None:
+    result = box.with_stub(
+        "pg_dump",
+        "touch /tmp/started; exec sleep 30",
+        "/opt/backup/schedule.sh & pid=$!; "
+        "while [ ! -e /tmp/started ]; do sleep 0.1; done; "
+        "kill -TERM $pid; wait $pid; echo exit=$?",
+    )
+    assert result.output.splitlines() == ["backup: failed step=stopped", "exit=0"]
+    assert box.folders(".tmp-*") == []

@@ -20,16 +20,27 @@ is_int() {
     case "$1" in '' | *[!0-9]*) return 1 ;; esac
 }
 
+# A whole number from 1, without leading zeros: the shell would read 010 as 8.
+is_count() {
+    is_int "$1" && case "$1" in 0*) return 1 ;; esac
+}
+
 # The settings are checked before anything is touched.
 check_config() {
     if ! is_int "$HOUR" || [ "$HOUR" -gt 23 ]; then fail config; fi
-    if ! is_int "$KEEP" || [ "$KEEP" -lt 1 ]; then fail config; fi
+    is_count "$KEEP" || fail config
     safe_backup_dir || fail config
+}
+
+# Opening it with exec would end the shell with an error of its own.
+open_lock() {
+    (: >>"$BACKUPS/.lock") 2>/dev/null || fail lock
+    exec 9>"$BACKUPS/.lock"
 }
 
 # One backup at a time (AC9). The nightly run leaves when another holds the lock.
 lock_or_leave() {
-    exec 9>"$BACKUPS/.lock" || fail lock
+    open_lock
     if ! flock -n 9; then
         log "another backup is running"
         exit 0
@@ -38,9 +49,30 @@ lock_or_leave() {
 
 # The pre-migrate backup waits instead: a nightly run must not let a migration go ahead unbacked.
 lock_and_wait() {
-    exec 9>"$BACKUPS/.lock" || fail lock
+    open_lock
     timeout 3600 flock 9 || fail lock # BusyBox's flock has no -w
 }
+
+# The shell acts on a signal only between commands, so a long one runs beside it: stopping the
+# container then ends the tool and removes the unfinished folder, instead of a kill leaving both.
+child=""
+beside() {
+    "$@" >/dev/null 2>&1 &
+    child=$!
+    wait "$child"
+    result=$?
+    child=""
+    return "$result"
+}
+
+stopped() {
+    trap '' TERM INT HUP
+    [ -z "$child" ] || kill "$child" 2>/dev/null
+    wait
+    "${1:-fail}" stopped
+}
+
+dump() { beside pg_dump -Fc --no-password -f "$1/database.dump"; }
 
 sha256() { sha256sum "$1" | cut -d' ' -f1; }
 
@@ -64,13 +96,27 @@ write_manifest() {
     } >"$dir/manifest.json"
 }
 
-# Every file the manifest names exists and matches; the dump must be named.
+# Every file the manifest names exists and matches, the dump is named, and so is every file.
 verify_manifest() {
     dir=$1
     [ -f "$dir/manifest.json" ] || return 1
     grep -q '"name": "database.dump", "sha256": "[0-9a-f]\{64\}"' "$dir/manifest.json" || return 1
     (cd "$dir" && sed -n 's/.*"name": "\([^"]*\)", "sha256": "\([0-9a-f]\{64\}\)".*/\2  \1/p' \
-        manifest.json | sha256sum -c -s)
+        manifest.json | sha256sum -c -s) || return 1
+    [ "$(manifest_files "$dir" | wc -l)" -eq "$(find "$dir/files" -mindepth 1 2>/dev/null | wc -l)" ]
+}
+
+# The last step before a backup gets its name: a restore would accept it, and it is on the disk.
+finish() {
+    write_manifest "$1" 2>/dev/null && lock_down "$1" && verify_manifest "$1" 2>/dev/null && sync
+}
+
+# Whether the last success is less than <seconds> old. One in the future proves nothing.
+succeeded_within() {
+    last=$(cat "$BACKUPS/last-success" 2>/dev/null)
+    is_int "$last" || return 1
+    age=$(($(date -u +%s) - last))
+    [ "$age" -ge 0 ] && [ "$age" -lt "$1" ]
 }
 
 # Folders 0700 and files 0600: a backup holds every organization's data (AC4).
@@ -128,10 +174,12 @@ remove_backup() {
     rm -rf "${BACKUPS:?}/${1:?}" && log "pruned name=$1"
 }
 
-# Keeps the newest <keep> nightly backups.
+# Keeps the newest <keep> nightly backups. [new] is the one just made: when another has a later
+# name the clock was wrong, "newest" means nothing, and nothing is removed.
 prune_nightly() {
-    safe_backup_dir && is_int "$1" && [ "$1" -ge 1 ] || return 1
+    safe_backup_dir && is_count "$1" || return 1
     names=$(backups_of nightly)
+    [ -z "${2:-}" ] || [ "$(echo "$names" | tail -n 1)" = "$2" ] || return 1
     extra=$(($(echo "$names" | wc -l) - $1))
     for name in $names; do
         [ "$extra" -gt 0 ] || break
@@ -142,7 +190,7 @@ prune_nightly() {
 
 # Removes pre-migrate backups older than <days> by their name, but never the newest one.
 prune_premigrate() {
-    safe_backup_dir && is_int "$1" && [ "$1" -ge 1 ] || return 1
+    safe_backup_dir && is_count "$1" || return 1
     cutoff=$(date -u -d "@$(($(date -u +%s) - $1 * 86400))" +%Y%m%d%H%M%S) || return 1
     names=$(backups_of premigrate)
     newest=$(echo "$names" | tail -n 1)

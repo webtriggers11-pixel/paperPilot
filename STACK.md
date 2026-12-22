@@ -86,6 +86,15 @@ check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
   `docker compose up -d postgres`, then `bash scripts/restore.sh nightly-<stamp>`, then
   `docker compose up -d`. It checks every file first and refuses (exit 2) when anything is not empty
   or does not match.
+  - A new server starts with empty volumes: copy the backup into its `backups` volume first.
+  - On a server that lost its data: **never `docker compose down -v`, it deletes the backups too.**
+    Run `docker compose down`, then
+    `docker volume rm paperpilot_postgres-data paperpilot_invoices`. This deletes what is left of
+    the current data for good.
+  - "INCOMPLETE" means part of the data is there: do not start the stack. Remove the same two
+    volumes and restore again. If it stops without "restore: done", treat it the same way.
+- A run killed hard (`kill -9`, power loss) can leave a `.tmp-*` folder in the volume. It is no
+  backup and nothing removes it: `docker compose run --rm --entrypoint ls restore -A /backups`
 - Container logs are limited to 5 files of 10 MB per container.
 
 ## Layout

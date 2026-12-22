@@ -855,3 +855,10 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: ADR-0028 (High, judgment call); lesson L-008
 - By: code-reviewer, agent
 - Tags: V2:request-changes cats=correctness,weak-test,adr-violation,missing-test,convention regression-guard:proven lesson=L-008
+
+## 2026-12-22 — FEAT-005 — V2 code review: request-changes, fixed
+- What: H1 a backup without usable checksums counted as good and older ones were pruned: every backup now passes the restore's own check and a sync before it gets its name. H2 a later-dated folder made a run prune its own backup: it now prunes nothing and fails. H3 tests for a failed dump, the commands and the defaults. M1 a stop signal ends the tool and removes the unfinished folder, grace period 30 s. M2 a restore that fails midway says INCOMPLETE. M3 the runbook warns against `down -v` and names the two volumes. M4 leading zeros are refused. M5 tests for a stop during the copy and a damaged copy. L1, L2, L3 fixed.
+- Evidence: 14 of the new or changed checks failed before the fixes; after them 55 backup tests and test_soft_delete (3) pass. Live in `paperpilot-drill`: backup healthy, and `docker stop` ends it at once.
+- Decisions: not done: L4 (a kill during pruning leaves a partial folder; restore refuses it), L5 (follows AC9), L6 (the schema has no sequences). Removing `.tmp-*` folders left by a hard kill widens the ADR-0024 exception: asked the human. Departures from the plan: the manifest has no format, kind or created; no umask, the folders are 0700.
+- By: code-reviewer, agent
+- Tags: V2:request-changes cats=correctness,missing-test,weak-test,error-handling

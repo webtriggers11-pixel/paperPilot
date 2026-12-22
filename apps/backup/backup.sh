@@ -7,29 +7,30 @@ set -u
 check_config
 lock_or_leave
 
+tmp=""
+trap stopped TERM INT HUP
 tmp=$(mktemp -d "$BACKUPS/.tmp-nightly-XXXXXX") || fail temp
 # A failed run leaves nothing behind; after the rename there is nothing left to remove.
 trap 'rm -rf "$tmp"' EXIT
 
 # The dump goes first: files only grow (ADR-0019), so every invoice in it already has its file.
-pg_dump -Fc --no-password -f "$tmp/database.dump" >/dev/null 2>&1 || fail dump
+dump "$tmp" || fail dump
 
 mkdir "$tmp/files" || fail files
 count=0
-for file in "$INVOICES"/*; do
+for file in "$INVOICES"/* "$INVOICES"/.[!.]*; do
     [ -e "$file" ] || continue
     name=${file##*/}
     case "$name" in
     *.part) continue ;; # an upload still being written
-    *[!A-Za-z0-9._-]*) fail files ;;
+    .* | *[!A-Za-z0-9._-]*) fail files ;;
     esac
     [ -f "$file" ] || fail files
-    cp "$file" "$tmp/files/$name" 2>/dev/null || fail files
+    beside cp "$file" "$tmp/files/$name" || fail files
     count=$((count + 1))
 done
 
-write_manifest "$tmp" 2>/dev/null || fail manifest
-lock_down "$tmp" || fail manifest
+finish "$tmp" || fail manifest
 
 name="nightly-$(stamp)"
 [ -e "$BACKUPS/$name" ] && fail rename
@@ -39,4 +40,4 @@ date -u +%s >"$BACKUPS/last-success" || fail rename
 chmod 600 "$BACKUPS/last-success"
 log "done name=$name files=$count"
 # The new backup stays, whatever becomes of the old ones.
-prune_nightly "$KEEP" || fail prune
+prune_nightly "$KEEP" "$name" || fail prune

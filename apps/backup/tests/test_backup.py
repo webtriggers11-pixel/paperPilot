@@ -110,7 +110,11 @@ def test_a_second_backup_leaves_while_one_is_running(box: Box) -> None:
 
 
 def test_a_wrong_setting_is_refused_before_anything_is_touched(box: Box) -> None:
-    for setting in ({"PAPERPILOT_BACKUP_KEEP": "0"}, {"PAPERPILOT_BACKUP_HOUR": "24"}):
+    for setting in (
+        {"PAPERPILOT_BACKUP_KEEP": "0"},
+        {"PAPERPILOT_BACKUP_KEEP": "010"},  # the shell would read it as 8
+        {"PAPERPILOT_BACKUP_HOUR": "24"},
+    ):
         result = box.backup(**setting)
         assert (result.code, result.output) == (1, "backup: failed step=config")
     assert box.folders() == []
@@ -124,3 +128,48 @@ def test_the_healthcheck_wants_a_backup_from_the_last_26_hours(box: Box) -> None
         assert (box.run(check).code == 0) is healthy, hours
     assert box.backup().code == 0
     assert box.run(check).code == 0
+
+
+def test_a_backup_without_checksums_is_no_backup_and_prunes_nothing(box: Box) -> None:
+    box.put_invoice(A, PDF_A)
+    box.sh("mkdir /backups/nightly-20260101T020000Z /backups/nightly-20260102T020000Z")
+    earlier = box.folders()
+    run = "/opt/backup/backup.sh"
+    env = {"PAPERPILOT_BACKUP_KEEP": "1"}
+    for body in ("exit 1", 'case "$1" in *.pdf) exit 1 ;; esac; exec "$REAL" "$@"'):
+        result = box.with_stub("sha256sum", body, run, env=env)
+        assert (result.code, result.output) == (1, "backup: failed step=manifest"), body
+        assert box.folders() == earlier
+        assert box.root("ls /backups/last-success").code != 0
+
+
+def test_a_stopped_run_leaves_nothing_behind(box: Box) -> None:
+    box.put_invoice(A, PDF_A)
+    box.put_invoice(B, PDF_B)
+    for tool in ("pg_dump", "cp"):
+        # Stopped while the tool works; nothing complete has a backup's name meanwhile.
+        result = box.with_stub(
+            tool,
+            "touch /tmp/started; exec sleep 3",
+            "/opt/backup/backup.sh & pid=$!; "
+            "while [ ! -e /tmp/started ]; do sleep 0.1; done; "
+            "ls -d /backups/nightly-* 2>/dev/null; kill -TERM $pid; wait $pid; echo exit=$?",
+        )
+        assert result.output.splitlines() == ["backup: failed step=stopped", "exit=1"], tool
+        assert box.folders() == [] and box.folders(".tmp-*") == []
+
+
+def test_a_folder_that_cannot_be_locked_says_so(box: Box) -> None:
+    box.root("touch /backups/.lock && chown root /backups/.lock && chmod 600 /backups/.lock")
+    result = box.backup()
+    assert (result.code, result.output) == (1, "backup: failed step=lock")
+
+
+def test_a_hidden_file_among_the_invoices_fails_loudly(box: Box) -> None:
+    box.put_invoice(".hidden.pdf", PDF_A)
+    assert box.backup().output == "backup: failed step=files"
+
+
+def test_a_success_in_the_future_is_not_healthy(box: Box) -> None:
+    box.sh("echo $(( $(date -u +%s) + 7200 )) > /backups/last-success")
+    assert box.run("/opt/backup/healthcheck.sh").code != 0

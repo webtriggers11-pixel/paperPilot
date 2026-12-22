@@ -5,24 +5,32 @@ here="$(dirname "$0")"
 . "$here/lib.sh"
 
 check_config
-trap 'exit 0' TERM INT
+# Stopping the service stops its backup or its sleep first.
+job=""
+stop() {
+    [ -z "$job" ] || kill "$job" 2>/dev/null
+    wait
+    exit 0
+}
+trap stop TERM INT HUP
 
 runs=0
 run() {
     # A failure is already logged; the next day tries again and earlier backups stay (AC2).
-    "$here/backup.sh" || true
+    "$here/backup.sh" &
+    job=$!
+    wait "$job" || true
     runs=$((runs + 1))
     # Only the tests set a limit.
     if [ "$runs" -ge "${BACKUP_MAX_RUNS:-0}" ] && [ "${BACKUP_MAX_RUNS:-0}" -gt 0 ]; then exit 0; fi
 }
 
 # Catch up at start, so a new stack is healthy and a machine that was off still gets its backup.
-last=$(cat "$BACKUPS/last-success" 2>/dev/null)
-if ! is_int "$last" || [ $(($(date -u +%s) - last)) -ge 86400 ]; then run; fi
+succeeded_within 86400 || run
 
 while :; do
-    # In the background, so that stopping the container does not wait for the sleep.
     sleep "$(seconds_until_hour "$HOUR" "$(date -u +%s)")" &
-    wait $!
+    job=$!
+    wait "$job"
     run
 done

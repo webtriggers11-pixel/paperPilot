@@ -99,7 +99,11 @@ def untouched(box: Box) -> bool:
 def test_the_drill_every_row_and_file_comes_back(saved: tuple[Box, str], empty: Box) -> None:
     source, name = saved
     result = restore(empty, "--yes", name)
-    assert (result.code, result.output) == (0, f"backup: restored name={name}")
+    assert result.code == 0
+    assert result.output.splitlines() == [
+        f"backup: restore: started name={name}",
+        f"backup: restore: done name={name}",
+    ]
 
     before = rows(source.database)
     assert len(before["invoices"]) == 2 and len(before["audit_events"]) == 1
@@ -110,6 +114,24 @@ def test_the_drill_every_row_and_file_comes_back(saved: tuple[Box, str], empty: 
     # A restored stack is not empty any more: a second restore changes nothing.
     again = restore(empty, "--yes", name)
     assert again.code == 2 and "the database is not empty" in again.output
+
+
+@pytest.mark.parametrize(
+    ("tool", "body", "step"),
+    [
+        ("cp", "exit 1", "files"),
+        ("cp", 'echo damaged > "$2"', "files"),
+        ("pg_restore", "exit 1", "database"),
+    ],
+)
+def test_a_restore_that_fails_midway_says_the_stack_is_incomplete(
+    saved: tuple[Box, str], empty: Box, tool: str, body: str, step: str
+) -> None:
+    command = f"/opt/backup/restore.sh --yes {saved[1]}"
+    result = empty.with_stub(tool, body, command, user="root", invoices_mode="rw")
+    assert result.code == 1
+    assert f"restore: INCOMPLETE, failed step={step}. Do not start the stack" in result.output
+    assert "restore: done" not in result.output
 
 
 def test_the_operator_types_the_name(saved: tuple[Box, str], empty: Box) -> None:
@@ -214,6 +236,11 @@ def test_compose_limits_logs_and_wires_the_backups() -> None:
 
     waits = services["migrate"]["depends_on"]["premigrate-backup"]
     assert waits["condition"] == "service_completed_successfully"
+    assert services["premigrate-backup"]["command"] == ["/opt/backup/premigrate.sh"]
+    assert services["backup"]["command"] == ["/opt/backup/schedule.sh"]
+    settings = services["backup"]["environment"]
+    assert settings["PAPERPILOT_BACKUP_HOUR"] == "2"
+    assert settings["PAPERPILOT_BACKUP_KEEP"] == "14"
     assert mounts("backup") == {"backups": False, "invoices": True}
     assert mounts("premigrate-backup") == {"backups": False}
     assert mounts("restore") == {"backups": True, "invoices": False}

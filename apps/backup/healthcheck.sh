@@ -3,7 +3,4 @@
 set -u
 . "$(dirname "$0")/lib.sh"
 
-[ -f "$BACKUPS/last-success" ] || exit 1
-last=$(cat "$BACKUPS/last-success")
-is_int "$last" || exit 1
-[ $(($(date -u +%s) - last)) -lt $((26 * 3600)) ]
+succeeded_within $((26 * 3600))

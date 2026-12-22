@@ -139,6 +139,15 @@ class Box:
         """Arranging and reading files as root, with the invoice volume writable."""
         return self.run("sh", "-c", script, user="root", invoices_mode="rw")
 
+    def with_stub(self, tool: str, body: str, command: str, **kwargs: object) -> Result:
+        """Runs a command with a stand-in for one tool; `$REAL` is the tool itself."""
+        return self.sh(
+            f"REAL=$(command -v {tool}); export REAL; mkdir /tmp/bin; "
+            f"printf '%s\\n' '#!/bin/sh' '{body}' > /tmp/bin/{tool}; "
+            f"chmod +x /tmp/bin/{tool}; PATH=/tmp/bin:$PATH {command}",
+            **kwargs,
+        )
+
     def backup(self, **env: str) -> Result:
         return self.run("/opt/backup/backup.sh", env=env)
 

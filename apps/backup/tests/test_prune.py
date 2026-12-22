@@ -57,7 +57,7 @@ def test_a_backup_run_prunes_after_it_succeeds_and_never_when_it_fails(box: Box)
     assert kept not in (night(1), night(2))
 
 
-@pytest.mark.parametrize("keep", ["0", "-1", "x", "''"])
+@pytest.mark.parametrize("keep", ["0", "-1", "x", "08", "''"])
 def test_a_wrong_number_to_keep_removes_nothing(box: Box, keep: str) -> None:
     make(box, night(1), night(2))
     assert box.sh(LIB + f"prune_nightly {keep}").code != 0
@@ -98,3 +98,12 @@ def test_the_newest_premigrate_backup_stays_however_old(box: Box) -> None:
     make(box, "premigrate-20250101T000000Z", "premigrate-20250201T000000Z")
     assert box.sh(LIB + "prune_premigrate 30").code == 0
     assert box.folders("premigrate-*") == ["premigrate-20250201T000000Z"]
+
+
+def test_a_backup_from_the_future_stops_pruning_and_the_new_one_stays(box: Box) -> None:
+    make(box, night(1), "nightly-20990101T000000Z")
+    result = box.backup(PAPERPILOT_BACKUP_KEEP="1")
+    assert result.code == 1
+    assert result.output.splitlines()[-1] == "backup: failed step=prune"
+    assert "pruned" not in result.output
+    assert len(box.folders()) == 3
