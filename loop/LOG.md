@@ -881,3 +881,21 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: the scratch projects `paperpilot-drill` and `paperpilot-drill2` are stopped; their volumes stay until the human agrees to remove them
 - By: code-reviewer, agent
 - Tags: V2:request-changes cats=correctness,error-handling
+
+## 2026-12-22 — BUG-012 — done
+- What: closed; V2 approved, V3 passed on HEAD. Note: CI on GitHub is confirmed only after a push
+- Evidence: VERIFY: PASS steps=13 mode=full shuffle=off / VERIFY: PASS steps=13 mode=full shuffle=on / V3: PASS sha=3e4b7dc counts=0 test,266 passed,28 passed,536 passed,60 passed
+- By: agent
+- Tags: V2:approve V3:pass sha=3e4b7dc
+
+## 2026-12-22 — BUG-013 — done
+- What: closed; V2 approved, V3 passed on HEAD. Note: lesson L-008, ADR-0028
+- Evidence: VERIFY: PASS steps=13 mode=full shuffle=off / VERIFY: PASS steps=13 mode=full shuffle=on / V3: PASS sha=3e4b7dc counts=0 test,266 passed,28 passed,536 passed,60 passed
+- By: agent
+- Tags: V2:approve V3:pass sha=3e4b7dc
+
+## 2026-12-22 — BUG-014 — done
+- What: closed; V2 approved, V3 passed on HEAD. Note: none
+- Evidence: VERIFY: PASS steps=13 mode=full shuffle=off / VERIFY: PASS steps=13 mode=full shuffle=on / V3: PASS sha=3e4b7dc counts=0 test,266 passed,28 passed,536 passed,60 passed
+- By: agent
+- Tags: V2:approve V3:pass sha=3e4b7dc

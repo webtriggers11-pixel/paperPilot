@@ -1,6 +1,6 @@
 # BUG-013 — A failed Read again hides the reviewed result and refuses edits
 
-**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
+**Status:** done · **Priority:** P1 · **Opened:** 2026-12-22 · **Closed:** 2026-12-22 · **Reporter:** agent (codebase review)
 
 ## Observed vs expected
 

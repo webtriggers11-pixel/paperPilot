@@ -1,6 +1,6 @@
 # BUG-014 — Invoice lists load every invoice's full result
 
-**Status:** in-progress · **Priority:** P2 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
+**Status:** done · **Priority:** P2 · **Opened:** 2026-12-22 · **Closed:** 2026-12-22 · **Reporter:** agent (codebase review)
 
 ## Observed vs expected
 

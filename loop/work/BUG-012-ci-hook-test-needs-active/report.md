@@ -1,6 +1,6 @@
 # BUG-012 — CI always fails: a hook test needs the git-ignored loop/.active
 
-**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent (codebase review)
+**Status:** done · **Priority:** P1 · **Opened:** 2026-12-22 · **Closed:** 2026-12-22 · **Reporter:** agent (codebase review)
 
 ## Observed vs expected
 
