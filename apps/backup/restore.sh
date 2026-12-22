@@ -49,6 +49,6 @@ done
 if [ -n "$(manifest_files "$from")" ]; then
     (cd "$INVOICES" && manifest_files "$from" | sha256sum -c -s) || incomplete files
 fi
-beside pg_restore --no-password --no-owner --no-privileges --exit-on-error --single-transaction \
+beside exec pg_restore --no-password --no-owner --no-privileges --exit-on-error --single-transaction \
     -d "$PGDATABASE" "$from/database.dump" || incomplete database
 log "restore: done name=$name"

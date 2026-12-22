@@ -874,3 +874,10 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: LOW 4 not done: one unexpected entry stops the nightly backup, which is planned and turns the healthcheck red
 - By: security-reviewer, agent
 - Tags: V2:approve cats=security
+
+## 2026-12-22 — FEAT-005 — V2 re-review: request-changes, fixed
+- What: N1 a huge BACKUP_KEEP overflowed and pruned every nightly backup (caused by the M4 fix): the setting is 1 to 9999 and the newest is never removed by the loop itself. N2 a stop during the checksums left the unfinished copy: that step stops like the others and frees the lock. Also: the trap is set before the temp folder is made, a too long hour is refused, STACK.md has the command that puts a backup on a new server.
+- Evidence: 4 checks failed before the fixes; after them 60 backup tests and test_soft_delete (3) pass. The runbook was followed in a second scratch project: copy, restore, start, healthy, second restore refused.
+- Decisions: the scratch projects `paperpilot-drill` and `paperpilot-drill2` are stopped; their volumes stay until the human agrees to remove them
+- By: code-reviewer, agent
+- Tags: V2:request-changes cats=correctness,error-handling

@@ -11,13 +11,14 @@ if [ "$tables" -eq 0 ]; then
 fi
 
 lock_and_wait
+# A failed or stopped run leaves nothing behind; after the rename there is nothing to remove.
 tmp=""
+trap 'rm -rf "$tmp"' EXIT
 trap stopped TERM INT HUP
 tmp=$(mktemp -d "$BACKUPS/.tmp-premigrate-XXXXXX") || fail temp
-trap 'rm -rf "$tmp"' EXIT
 
 dump "$tmp" || fail dump
-finish "$tmp" || fail manifest
+beside finish "$tmp" || fail manifest
 
 name="premigrate-$(stamp)"
 [ -e "$BACKUPS/$name" ] && fail rename

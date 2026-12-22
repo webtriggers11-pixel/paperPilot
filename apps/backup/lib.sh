@@ -20,13 +20,14 @@ is_int() {
     case "$1" in '' | *[!0-9]*) return 1 ;; esac
 }
 
-# A whole number from 1, without leading zeros: the shell would read 010 as 8.
+# 1 to 9999, without leading zeros: the shell would read 010 as 8, and a huge number as a negative.
 is_count() {
-    is_int "$1" && case "$1" in 0*) return 1 ;; esac
+    is_int "$1" && case "$1" in 0* | ?????*) return 1 ;; esac
 }
 
 # The settings are checked before anything is touched.
 check_config() {
+    case "$HOUR" in ???*) fail config ;; esac
     if ! is_int "$HOUR" || [ "$HOUR" -gt 23 ]; then fail config; fi
     is_count "$KEEP" || fail config
     safe_backup_dir || fail config
@@ -55,9 +56,15 @@ lock_and_wait() {
 
 # The shell acts on a signal only between commands, so a long one runs beside it: stopping the
 # container then ends the tool and removes the unfinished folder, instead of a kill leaving both.
+# A tool is given as `beside exec <tool>`, so that the signal reaches the tool itself.
 child=""
 beside() {
-    "$@" >/dev/null 2>&1 &
+    # Without the lock, which would else outlive a stopped run. `exec` closes it for good: with a
+    # plain redirection the shell keeps a copy.
+    (
+        exec >/dev/null 2>&1 9>&-
+        "$@"
+    ) &
     child=$!
     wait "$child"
     result=$?
@@ -72,7 +79,7 @@ stopped() {
     "${1:-fail}" stopped
 }
 
-dump() { beside pg_dump -Fc --no-password -f "$1/database.dump"; }
+dump() { beside exec pg_dump -Fc --no-password -f "$1/database.dump"; }
 
 sha256() { sha256sum "$1" | cut -d' ' -f1; }
 
@@ -184,10 +191,11 @@ remove_backup() {
 prune_nightly() {
     safe_backup_dir && is_count "$1" || return 1
     names=$(backups_of nightly)
-    [ -z "${2:-}" ] || [ "$(echo "$names" | tail -n 1)" = "$2" ] || return 1
+    newest=$(echo "$names" | tail -n 1)
+    [ -z "${2:-}" ] || [ "$newest" = "$2" ] || return 1
     extra=$(($(echo "$names" | wc -l) - $1))
     for name in $names; do
-        [ "$extra" -gt 0 ] || break
+        [ "$extra" -gt 0 ] && [ "$name" != "$newest" ] || break
         remove_backup "$name" || return 1
         extra=$((extra - 1))
     done

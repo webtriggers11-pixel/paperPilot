@@ -113,7 +113,9 @@ def test_a_wrong_setting_is_refused_before_anything_is_touched(box: Box) -> None
     for setting in (
         {"PAPERPILOT_BACKUP_KEEP": "0"},
         {"PAPERPILOT_BACKUP_KEEP": "010"},  # the shell would read it as 8
+        {"PAPERPILOT_BACKUP_KEEP": str(2**64 - 1)},  # and this as -1
         {"PAPERPILOT_BACKUP_HOUR": "24"},
+        {"PAPERPILOT_BACKUP_HOUR": "9" * 20},
     ):
         result = box.backup(**setting)
         assert (result.code, result.output) == (1, "backup: failed step=config")
@@ -146,17 +148,26 @@ def test_a_backup_without_checksums_is_no_backup_and_prunes_nothing(box: Box) ->
 def test_a_stopped_run_leaves_nothing_behind(box: Box) -> None:
     box.put_invoice(A, PDF_A)
     box.put_invoice(B, PDF_B)
-    for tool in ("pg_dump", "cp"):
+    for tool in ("pg_dump", "cp", "sha256sum"):
         # Stopped while the tool works; nothing complete has a backup's name meanwhile.
         result = box.with_stub(
             tool,
-            "touch /tmp/started; exec sleep 3",
+            "touch /tmp/started; exec sleep 20",
             "/opt/backup/backup.sh & pid=$!; "
             "while [ ! -e /tmp/started ]; do sleep 0.1; done; "
             "ls -d /backups/nightly-* 2>/dev/null; kill -TERM $pid; wait $pid; echo exit=$?",
         )
         assert result.output.splitlines() == ["backup: failed step=stopped", "exit=1"], tool
         assert box.folders() == [] and box.folders(".tmp-*") == []
+    # The lock is free again: nothing the stopped run started still holds it.
+    result = box.with_stub(
+        "sha256sum",
+        "[ ! -e /tmp/started ] || exec $REAL $*; touch /tmp/started; exec sleep 20",
+        "/opt/backup/backup.sh & pid=$!; "
+        "while [ ! -e /tmp/started ]; do sleep 0.1; done; "
+        "kill -TERM $pid; wait $pid; /opt/backup/backup.sh",
+    )
+    assert re.search(r"backup: done name=nightly-\S+ files=2$", result.output), result.output
 
 
 def test_a_folder_that_cannot_be_locked_says_so(box: Box) -> None:

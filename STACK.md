@@ -88,7 +88,10 @@ check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
   `docker compose up -d postgres`, then `bash scripts/restore.sh nightly-<stamp>`, then
   `docker compose up -d`. It checks every file first and refuses (exit 2) when anything is not empty
   or does not match.
-  - A new server starts with empty volumes: copy the backup into its `backups` volume first.
+  - A new server starts with empty volumes: put the backup in its `backups` volume first, from the
+    folder that holds it:
+    `docker compose run --rm --no-deps -u root -v "$PWD:/from:ro" --entrypoint sh backup -c 'cp -r /from/nightly-<stamp> /backups/ && chown -R postgres:postgres /backups'`
+    (run it in the project's folder, or give the folder's full path instead of `$PWD`).
   - On a server that lost its data: **never `docker compose down -v`, it deletes the backups too.**
     Run `docker compose down`, then
     `docker volume rm paperpilot_postgres-data paperpilot_invoices`. This deletes what is left of

@@ -57,7 +57,7 @@ def test_a_backup_run_prunes_after_it_succeeds_and_never_when_it_fails(box: Box)
     assert kept not in (night(1), night(2))
 
 
-@pytest.mark.parametrize("keep", ["0", "-1", "x", "08", "''"])
+@pytest.mark.parametrize("keep", ["0", "-1", "x", "08", "''", "9" * 19, str(2**64 - 1)])
 def test_a_wrong_number_to_keep_removes_nothing(box: Box, keep: str) -> None:
     make(box, night(1), night(2))
     assert box.sh(LIB + f"prune_nightly {keep}").code != 0

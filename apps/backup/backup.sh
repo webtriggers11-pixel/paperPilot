@@ -7,11 +7,11 @@ set -u
 check_config
 lock_or_leave
 
+# A failed or stopped run leaves nothing behind; after the rename there is nothing to remove.
 tmp=""
+trap 'rm -rf "$tmp"' EXIT
 trap stopped TERM INT HUP
 tmp=$(mktemp -d "$BACKUPS/.tmp-nightly-XXXXXX") || fail temp
-# A failed run leaves nothing behind; after the rename there is nothing left to remove.
-trap 'rm -rf "$tmp"' EXIT
 
 # The dump goes first: files only grow (ADR-0019), so every invoice in it already has its file.
 dump "$tmp" || fail dump
@@ -28,11 +28,11 @@ for file in "$INVOICES"/* "$INVOICES"/.[!.]*; do
     .* | *[!A-Za-z0-9._-]*) fail files ;;
     esac
     [ -f "$file" ] || fail files
-    beside cp "$file" "$tmp/files/$name" || fail files
+    beside exec cp "$file" "$tmp/files/$name" || fail files
     count=$((count + 1))
 done
 
-finish "$tmp" || fail manifest
+beside finish "$tmp" || fail manifest
 
 name="nightly-$(stamp)"
 [ -e "$BACKUPS/$name" ] && fail rename
