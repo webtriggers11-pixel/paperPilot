@@ -1,6 +1,7 @@
 """The daily loop and the backup before a migration (ADR-0024, AC1, AC2, AC7)."""
 
 import json
+import time
 
 import pytest
 from conftest import Box
@@ -102,4 +103,19 @@ def test_stopping_the_service_stops_its_backup_cleanly(box: Box) -> None:
         "kill -TERM $pid; wait $pid; echo exit=$?",
     )
     assert result.output.splitlines() == ["backup: failed step=stopped", "exit=0"]
+    assert box.folders(".tmp-*") == []
+
+
+@pytest.mark.parametrize("script", ["premigrate.sh", "schedule.sh"])
+def test_a_stop_does_not_wait_for_a_leftover_tool(box: Box, script: str) -> None:
+    # As the container's main process, as in Compose: what a stopped step started becomes its child.
+    began = time.monotonic()
+    result = box.with_stub(
+        "sha256sum",
+        "touch /tmp/started; exec sleep 90",
+        "sh -c true; (while [ ! -e /tmp/started ]; do sleep 0.1; done; kill -TERM 1) & "
+        f"PATH=/tmp/bin:$PATH; exec /opt/backup/{script}",
+    )
+    assert result.output == "backup: failed step=stopped"
+    assert time.monotonic() - began < 60
     assert box.folders(".tmp-*") == []

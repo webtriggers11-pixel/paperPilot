@@ -39,6 +39,7 @@
 | BUG-012 | CI always fails: a hook test needs the git-ignored loop/.active | done | P1 | 2026-12-22 | 2026-12-22 | loop/work/BUG-012-ci-hook-test-needs-active/ | — |
 | BUG-013 | A failed Read again hides the reviewed result and refuses edits | done | P1 | 2026-12-22 | 2026-12-22 | loop/work/BUG-013-failed-reread-hides-result/ | ADR-0028 |
 | BUG-014 | Invoice lists load every invoice's full result | done | P2 | 2026-12-22 | 2026-12-22 | loop/work/BUG-014-invoice-lists-load-results/ | — |
+| BUG-015 | The approval hook records an agent's message as the human's approval | triaged | P1 | 2026-12-22 | — | loop/work/BUG-015-agent-message-recorded-as-approval/ | — |
 | FEAT-012 | Password change and reset, and sign-in limits that cannot lock an admin out | triaged | P1 | 2026-12-22 | — | loop/work/FEAT-012-account-security/ | — |
 | FEAT-013 | Daily limit on paid reads, and a warning for duplicate uploads | triaged | P1 | 2026-12-22 | — | loop/work/FEAT-013-read-limits-duplicates/ | — |
 

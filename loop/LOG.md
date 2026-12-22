@@ -899,3 +899,16 @@ Tags: V1:pass attempts=1 task=T1
 - Evidence: VERIFY: PASS steps=13 mode=full shuffle=off / VERIFY: PASS steps=13 mode=full shuffle=on / V3: PASS sha=3e4b7dc counts=0 test,266 passed,28 passed,536 passed,60 passed
 - By: agent
 - Tags: V2:approve V3:pass sha=3e4b7dc
+
+## 2026-12-22 — BUG-015 — opened
+- What: the approval hook recorded a subagent's review verdict as the human's approval of FEAT-005. The entry of 2026-12-22 13:11 in APPROVALS.md is not the human's; the valid approval is that of 2026-12-12 for the same plan. Nothing was done because of it.
+- Decisions: the fix changes a protected hook, so it waits for the human's yes
+- By: agent
+- Tags: size=S
+
+## 2026-12-22 — FEAT-005 — V2 code review approved, two low findings fixed
+- What: approved at 3e4b7dc. Fixed after it: a stop waits only for the step itself, not for its leftovers; .env.example names the range of BACKUP_KEEP. V3 at 3e4b7dc is void for this item, so it runs again.
+- Evidence: the new test failed for schedule.sh before the fix (91 s) and passes with it. For premigrate.sh it passed before too: the reviewer's slow stop was not reproduced there.
+- Decisions: the test-auditor, due for an item of this size, runs now beside V3
+- By: code-reviewer, agent
+- Tags: V2:approve cats=error-handling,convention

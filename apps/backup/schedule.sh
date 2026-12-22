@@ -8,8 +8,10 @@ check_config
 # Stopping the service stops its backup or its sleep first.
 job=""
 stop() {
-    [ -z "$job" ] || kill "$job" 2>/dev/null
-    wait
+    if [ -n "$job" ]; then
+        kill "$job" 2>/dev/null
+        wait "$job" 2>/dev/null
+    fi
     exit 0
 }
 trap stop TERM INT HUP

@@ -74,8 +74,11 @@ beside() {
 
 stopped() {
     trap '' TERM INT HUP
-    [ -z "$child" ] || kill "$child" 2>/dev/null
-    wait
+    # Only for the step itself: a bare `wait` in a container's main process waits for its leftovers.
+    if [ -n "$child" ]; then
+        kill "$child" 2>/dev/null
+        wait "$child" 2>/dev/null
+    fi
     "${1:-fail}" stopped
 }
 
