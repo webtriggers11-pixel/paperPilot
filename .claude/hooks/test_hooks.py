@@ -207,8 +207,6 @@ def test_gate():
                      "Looks good, approve FEAT-001", "FEAT-001 approved", "lgtm FEAT-001", "> approve FEAT-001"):
             say(text)
             expect("approval: only the human's own line counts, not:", gate(r)[0] == 2, repr(text))
-        _, out, _ = say("Looks good, approve FEAT-001")
-        expect("approval: a near miss says what to type", "on a line of its own" in out, out)
         _, out, _ = say("Thanks, the plan is fine.\napprove feat-001")
         expect("approval: the human's message records it", "Recorded" in out and gate(r)[0] == 0, out + gate(r)[2])
         plan = os.path.join(r, "loop", "work", "FEAT-001-x", "plan.md")
@@ -228,6 +226,10 @@ def test_gate():
                                              "cp /tmp/x loop/APPROVALS.md", "sed -i '' 's/a/b/' loop/APPROVALS.md",
                                              "rm loop/APPROVALS.md", "git checkout HEAD -- loop/APPROVALS.md"], r):
             expect("approval: Bash cannot write APPROVALS.md:", code == 2 and "HUMAN" in err, f"{c!r} -> {code}")
+    with tempfile.TemporaryDirectory() as t:
+        r = make_root(t, registry_rows=[("FEAT-001", "specced")], recorded=False)
+        _, out, _ = run("record_approval.py", {"cwd": r, "prompt": "Looks good, approve FEAT-001"}, env={"CLAUDE_PROJECT_DIR": r})
+        expect("approval: a near miss says what to type", "on a line of its own" in out, out)
     with tempfile.TemporaryDirectory() as t:
         r = make_root(t, registry_rows=[("FEAT-001", "in-progress")], active="FEAT-001")
         if subprocess.run(["git", "init", "-q"], cwd=r).returncode == 0:
