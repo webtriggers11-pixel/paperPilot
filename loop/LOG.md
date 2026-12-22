@@ -821,3 +821,15 @@ Tags: V1:pass attempts=1 task=T1
 - Evidence: codebase review; the human said "fix all"; needs an approved plan before code
 - By: agent
 - Tags: size=L
+
+## 2026-12-22 — BUG-012, BUG-013, BUG-014 — fixed, each from a failing test
+- What: BUG-012 the hook tests judge the allowed commands in a project of their own with an active item. BUG-013 a failed Read again keeps the earlier result shown and editable, with the reason and Try again; the page count stays; the dialog says corrected line items are replaced. BUG-014 the lists defer `result` and `search_text`.
+- Evidence: red first: hook tests in a fresh clone (1 failure), test_read_again (2), frontend BUG-013 and AC20 (3), test_lists_do_not_read_the_results (1). All green after the fixes.
+- Decisions: none; BUG-013 leaves the status `failed`, because a restored `done` with a warning needs a new column and a migration (the human's call)
+- By: agent
+
+## 2026-12-22 — FEAT-005 — T2 to T6 done
+- What: pruning, restore and its drill, the daily loop, the pre-migrate backup, Compose wiring with log limits, docs. The approved plan (1030e1871d79) was followed.
+- Evidence: 43 backup tests. Live in the scratch project `paperpilot-drill`: first start skipped the pre-migrate backup and made a nightly one, `backup` healthy in 6 s; the next starts each made a `premigrate-*`; every container has driver local, 10m x 5.
+- Decisions: departures: `flock -w` does not exist in BusyBox, so the wait is `timeout 3600 flock`; the healthcheck has `start_interval` 5 s, or `up --wait` would take 5 minutes; the restore also refuses files the manifest does not name.
+- By: agent

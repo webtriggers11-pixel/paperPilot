@@ -30,9 +30,27 @@ x-mail-environment: &mail-environment
   # The API checks the "since" day against it too, so both read the same value.
   PAPERPILOT_MAILBOX_SINCE_DAYS: ${MAILBOX_SINCE_DAYS:-30}
 
+# Container logs may not fill the disk: at most 50 MB each.
+x-logging: &logging
+  driver: local
+  options: { max-size: 10m, max-file: "5" }
+
+# The backup scripts (ADR-0024). They reach the database through libpq's own variables.
+x-backup: &backup
+  build: apps/backup
+  logging: *logging
+  environment: &backup-environment
+    PGHOST: postgres
+    PGUSER: paperpilot
+    PGDATABASE: paperpilot
+    PGPASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+  depends_on:
+    postgres: { condition: service_healthy }
+
 # More workers of one kind: docker compose up -d --scale worker-extraction=3
 x-worker: &worker
   build: apps/backend
+  logging: *logging
   environment: &worker-environment
     <<: *backend-environment
   volumes: ["invoices:/data/invoices"]
@@ -45,6 +63,7 @@ x-worker: &worker
 services:
   frontend:
     build: apps/frontend
+    logging: *logging
     ports: ["127.0.0.1:3100:8080"]
     depends_on:
       backend: { condition: service_healthy }
@@ -57,6 +76,7 @@ services:
 
   backend:
     build: apps/backend
+    logging: *logging
     ports: ["127.0.0.1:8100:8000"]
     environment:
       <<: [*backend-environment, *mail-environment]
@@ -109,6 +129,7 @@ services:
   # Sends one check per due connector to mail.check. Needs no Google secret and no files.
   mail-scheduler:
     build: apps/backend
+    logging: *logging
     command: ["python", "-m", "app.mail_scheduler"]
     environment:
       <<: *backend-environment
@@ -122,6 +143,7 @@ services:
   # Runs once on every start: brings the tables up to date and creates missing first accounts.
   migrate:
     build: apps/backend
+    logging: *logging
     command: ["sh", "-c", "alembic upgrade head && python -m app.seed"]
     environment:
       <<: *backend-environment
@@ -129,10 +151,50 @@ services:
       PAPERPILOT_SEED_CLIENT_PASSWORD: ${SEED_CLIENT_PASSWORD:-}
     depends_on:
       postgres: { condition: service_healthy }
+      # No migration without a backup taken just before it.
+      premigrate-backup: { condition: service_completed_successfully }
+    restart: "no"
+
+  # Dumps the database before every migration; skipped while it has no tables.
+  premigrate-backup:
+    <<: *backup
+    command: ["/opt/backup/premigrate.sh"]
+    volumes: ["backups:/backups"]
+    restart: "no"
+
+  # One backup a day of the database and the PDFs, on this machine. Unhealthy after 26 h without one.
+  backup:
+    <<: *backup
+    environment:
+      <<: *backup-environment
+      PAPERPILOT_BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      PAPERPILOT_BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes: ["backups:/backups", "invoices:/data/invoices:ro"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "/opt/backup/healthcheck.sh"]
+      interval: 5m
+      timeout: 5s
+      retries: 1
+      # The first backup runs at start; asked often then, so `up --wait` does not wait 5 minutes.
+      start_period: 10m
+      start_interval: 5s
+    restart: unless-stopped
+
+  # Only through scripts/restore.sh, into an empty stack.
+  restore:
+    <<: *backup
+    profiles: ["restore"]
+    user: root
+    entrypoint: ["/opt/backup/restore.sh"]
+    volumes: ["backups:/backups:ro", "invoices:/data/invoices"]
     restart: "no"
 
   postgres:
     image: postgres:18-alpine
+    logging: *logging
     ports: ["127.0.0.1:5436:5432"]
     environment:
       POSTGRES_USER: paperpilot
@@ -148,6 +210,7 @@ services:
 
   redis:
     image: redis:8.8-alpine
+    logging: *logging
     ports: ["127.0.0.1:6381:6379"]
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\""]
     environment:
@@ -162,6 +225,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.4-management-alpine
+    logging: *logging
     # The data directory is named after the host, so a random one would lose the queues.
     hostname: rabbitmq
     ports: ["127.0.0.1:5674:5672", "127.0.0.1:15674:15672"]
@@ -181,3 +245,4 @@ volumes:
   redis-data:
   rabbitmq-data:
   invoices:
+  backups:

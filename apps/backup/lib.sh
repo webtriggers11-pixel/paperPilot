@@ -2,7 +2,7 @@
 # Never print a connection URL or a password: the tools' own error output is thrown away and a
 # failure is one line naming the step.
 
-BACKUPS="${BACKUP_DIR:-/backups}"
+BACKUPS="${BACKUP_DIR-/backups}"
 INVOICES="${INVOICE_DIR:-/data/invoices}"
 HOUR="${PAPERPILOT_BACKUP_HOUR:-2}"
 KEEP="${PAPERPILOT_BACKUP_KEEP:-14}"
@@ -24,6 +24,7 @@ is_int() {
 check_config() {
     if ! is_int "$HOUR" || [ "$HOUR" -gt 23 ]; then fail config; fi
     if ! is_int "$KEEP" || [ "$KEEP" -lt 1 ]; then fail config; fi
+    safe_backup_dir || fail config
 }
 
 # One backup at a time (AC9). The nightly run leaves when another holds the lock.
@@ -38,7 +39,7 @@ lock_or_leave() {
 # The pre-migrate backup waits instead: a nightly run must not let a migration go ahead unbacked.
 lock_and_wait() {
     exec 9>"$BACKUPS/.lock" || fail lock
-    flock -w 3600 9 || fail lock
+    timeout 3600 flock 9 || fail lock # BusyBox's flock has no -w
 }
 
 sha256() { sha256sum "$1" | cut -d' ' -f1; }
@@ -75,4 +76,80 @@ verify_manifest() {
 # Folders 0700 and files 0600: a backup holds every organization's data (AC4).
 lock_down() {
     find "$1" -type d -exec chmod 700 {} + && find "$1" -type f -exec chmod 600 {} +
+}
+
+# "<sha256>  <name>" of each invoice file in a backup's manifest, for sha256sum -c.
+manifest_files() {
+    sed -n 's/.*"name": "files\/\([^"]*\)", "sha256": "\([0-9a-f]\{64\}\)".*/\2  \1/p' "$1/manifest.json"
+}
+
+# How many tables the database has, PostgreSQL's own left out.
+count_tables() {
+    psql -XAtq --no-password -c "SELECT count(*) FROM information_schema.tables
+        WHERE table_schema NOT IN ('pg_catalog', 'information_schema')" 2>/dev/null
+}
+
+# Seconds from <now> (epoch) to the next <hour>:00 UTC; at the hour itself, a whole day.
+seconds_until_hour() {
+    hour=${1#0} # 08 would be read as octal
+    left=$((${hour:-0} * 3600 - $2 % 86400))
+    [ "$left" -gt 0 ] || left=$((left + 86400))
+    echo "$left"
+}
+
+# Removing old backups: the one exception to ADR-0019 (ADR-0024).
+
+# The backup folder is a real folder of its own: not empty, not /, not the invoice folder.
+safe_backup_dir() {
+    [ -n "$BACKUPS" ] || return 1
+    real=$(readlink -f "$BACKUPS") || return 1
+    case "$real" in '' | /) return 1 ;; esac
+    [ "$real" != "$(readlink -f "$INVOICES")" ]
+}
+
+# is_backup_name <kind> <name>: exactly <kind>-YYYYMMDDTHHMMSSZ.
+is_backup_name() {
+    case "$2" in
+    "$1"-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z) return 0 ;;
+    esac
+    return 1
+}
+
+# The backups of a kind, oldest first: real folders with an exact name, nothing else.
+backups_of() {
+    for dir in "$BACKUPS/$1"-*; do
+        if [ -d "$dir" ] && [ ! -L "$dir" ] && is_backup_name "$1" "${dir##*/}"; then
+            echo "${dir##*/}"
+        fi
+    done
+}
+
+remove_backup() {
+    rm -rf "${BACKUPS:?}/${1:?}" && log "pruned name=$1"
+}
+
+# Keeps the newest <keep> nightly backups.
+prune_nightly() {
+    safe_backup_dir && is_int "$1" && [ "$1" -ge 1 ] || return 1
+    names=$(backups_of nightly)
+    extra=$(($(echo "$names" | wc -l) - $1))
+    for name in $names; do
+        [ "$extra" -gt 0 ] || break
+        remove_backup "$name" || return 1
+        extra=$((extra - 1))
+    done
+}
+
+# Removes pre-migrate backups older than <days> by their name, but never the newest one.
+prune_premigrate() {
+    safe_backup_dir && is_int "$1" && [ "$1" -ge 1 ] || return 1
+    cutoff=$(date -u -d "@$(($(date -u +%s) - $1 * 86400))" +%Y%m%d%H%M%S) || return 1
+    names=$(backups_of premigrate)
+    newest=$(echo "$names" | tail -n 1)
+    for name in $names; do
+        [ "$name" != "$newest" ] || break
+        taken=$(echo "${name#premigrate-}" | tr -d TZ)
+        [ "$taken" -lt "$cutoff" ] || break
+        remove_backup "$name" || return 1
+    done
 }

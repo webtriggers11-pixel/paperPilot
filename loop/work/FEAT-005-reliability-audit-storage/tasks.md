@@ -55,7 +55,7 @@ against the `compose.test.yaml` PostgreSQL; Docker must be running.
   - covers: AC1 (backup content), AC2 (temp then rename, failure line, existing kept), AC4,
     AC9, AC10 (healthcheck)
 
-- [ ] T2: Pruner and the ADR-0019 exception.
+- [x] T2: Pruner and the ADR-0019 exception.
   - `bk/lib.sh`: `prune_nightly <keep>` and `prune_premigrate <days>` behind `safe_backup_dir`;
     `bk/backup.sh` calls `prune_nightly` after the rename (step `prune`).
   - `apps/backend/tests/test_soft_delete.py`: `test_backup_scripts_remove_only_old_backups`
@@ -78,7 +78,7 @@ against the `compose.test.yaml` PostgreSQL; Docker must be running.
   - parallel: yes
   - covers: AC3
 
-- [ ] T4: Restore and the restore drill.
+- [x] T4: Restore and the restore drill.
   - `bk/restore.sh` (container side, run as root): name checks, `verify_manifest`, database has no
     tables, invoice folder empty, typed confirmation unless `--yes`, copy files (owner 10001, 0644)
     and re-check SHA-256, `pg_restore --no-owner --no-privileges --exit-on-error
@@ -104,7 +104,7 @@ against the `compose.test.yaml` PostgreSQL; Docker must be running.
   - parallel: yes
   - covers: AC5, AC6
 
-- [ ] T5: Compose wiring and log rotation.
+- [x] T5: Compose wiring and log rotation.
   - `compose.yaml`: `x-logging` anchor on every service (including the `x-worker` anchor);
     services `backup` (schedule entrypoint, env, `backups` + read-only `invoices`, healthcheck,
     `start_period`, depends on postgres and migrate), `premigrate-backup` (one-off), `restore`
@@ -125,7 +125,7 @@ against the `compose.test.yaml` PostgreSQL; Docker must be running.
   - parallel: yes
   - covers: AC8, AC7 (wiring), AC10 (wiring)
 
-- [ ] T3: Schedule loop and pre-migrate backup.
+- [x] T3: Schedule loop and pre-migrate backup.
   - `bk/schedule.sh`: config check, catch-up run when `last-success` is missing or over 24 h old
     (Q3), sleep to the next `HOUR:00` UTC, run, ignore failure, loop; `BACKUP_MAX_RUNS` for tests.
   - `bk/premigrate.sh`: skip on no tables (log), wait for the lock, dump-only
@@ -147,7 +147,7 @@ against the `compose.test.yaml` PostgreSQL; Docker must be running.
   - parallel: no
   - covers: AC1 (daily at the hour), AC2 (tries again next day), AC7
 
-- [ ] T6: Docs and live checks (the orchestrator, after T3).
+- [x] T6: Docs and live checks (the orchestrator, after T3).
   - `STACK.md`: the `backup`, `premigrate-backup` and `restore` services; `BACKUP_HOUR` /
     `BACKUP_KEEP`; listing backups; the restore runbook (`docker compose up -d postgres` on an
     empty stack, `bash scripts/restore.sh nightly-…`, `docker compose up -d`); that backups stay

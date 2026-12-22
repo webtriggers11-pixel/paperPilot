@@ -4,7 +4,9 @@ same on macOS and on a Linux runner."""
 
 import subprocess
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,7 +17,8 @@ ROOT = BACKUP.parents[1]
 BACKEND = ROOT / "apps" / "backend"
 COMPOSE_FILE = ROOT / "compose.test.yaml"
 NETWORK = "paperpilot-test_default"
-IMAGE = "paperpilot-backup:test"
+# One image per checkout: a reviewer's worktree must not replace the scripts under test here.
+IMAGE = f"paperpilot-backup:test-{sha256(str(ROOT).encode()).hexdigest()[:8]}"
 SERVER = "postgresql+psycopg://test:test@127.0.0.1:5437"
 PASSWORD = "test"
 
@@ -42,24 +45,40 @@ def image() -> str:
     return IMAGE
 
 
-@pytest.fixture
-def database(image: str) -> Iterator[str]:
-    """A new database migrated with the backend's Alembic: the real schema."""
+@pytest.fixture(scope="session")
+def migrated(image: str) -> Iterator[str]:
+    """A database migrated once with the backend's Alembic; each test gets a copy of it."""
     from alembic import command
     from alembic.config import Config
+
+    with new_database("backup_template") as name:
+        config = Config(BACKEND / "alembic.ini")  # it puts the backend on the path itself
+        config.attributes["url"] = f"{SERVER}/{name}"
+        command.upgrade(config, "head")
+        yield name
+
+
+@contextmanager
+def new_database(prefix: str, template: str = "template1") -> Iterator[str]:
     from sqlalchemy import create_engine, text
 
-    name = f"backup_{uuid4().hex}"
+    name = f"{prefix}_{uuid4().hex}"
     server = create_engine(f"{SERVER}/test", isolation_level="AUTOCOMMIT")
     with server.connect() as connection:
-        connection.execute(text(f"CREATE DATABASE {name}"))
-    config = Config(BACKEND / "alembic.ini")  # it puts the backend on the path itself
-    config.attributes["url"] = f"{SERVER}/{name}"
-    command.upgrade(config, "head")
-    yield name
-    with server.connect() as connection:
-        connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
-    server.dispose()
+        connection.execute(text(f"CREATE DATABASE {name} TEMPLATE {template}"))
+    try:
+        yield name
+    finally:
+        with server.connect() as connection:
+            connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
+        server.dispose()
+
+
+@pytest.fixture
+def database(migrated: str) -> Iterator[str]:
+    """A new database with the real schema."""
+    with new_database("backup", migrated) as name:
+        yield name
 
 
 @pytest.fixture

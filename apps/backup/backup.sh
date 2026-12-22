@@ -38,3 +38,5 @@ tmp=""
 date -u +%s >"$BACKUPS/last-success" || fail rename
 chmod 600 "$BACKUPS/last-success"
 log "done name=$name files=$count"
+# The new backup stays, whatever becomes of the old ones.
+prune_nightly "$KEEP" || fail prune

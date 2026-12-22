@@ -20,6 +20,26 @@ STORAGE = re.compile(r"def delete\(self, invoice_id|storage\.delete, invoice\.id
 UNSAVED_IMPORT = {"modules/mailboxes/importer.py"}
 IMPORT_STORAGE = re.compile(r"^self\._storage\.delete\(invoice_id\)$")
 
+# The third (ADR-0024, approved with FEAT-005): the backup scripts remove old backups, and a run
+# removes its own unfinished folder. Never a record or an uploaded file.
+BACKUP = APP.parents[1] / "backup"
+REMOVES = re.compile(r"\b(rm|rmdir|unlink|shred|truncate)\b|-delete\b")
+BACKUP_REMOVALS = {
+    "backup.sh": ["trap 'rm -rf \"$tmp\"' EXIT"],
+    "premigrate.sh": ["trap 'rm -rf \"$tmp\"' EXIT"],
+    "lib.sh": ['rm -rf "${BACKUPS:?}/${1:?}" && log "pruned name=$1"'],
+}
+
+
+def test_backup_scripts_remove_only_old_backups() -> None:
+    found: dict[str, list[str]] = {}
+    for path in sorted(BACKUP.glob("*.sh")):
+        for line in path.read_text().splitlines():
+            code = line.split("#")[0] if line.lstrip().startswith("#") else line
+            if REMOVES.search(code):
+                found.setdefault(path.name, []).append(line.strip())
+    assert found == BACKUP_REMOVALS
+
 
 def test_no_endpoint_deletes(app: FastAPI) -> None:
     deleting = [

@@ -73,6 +73,21 @@ Rotating the key: move the old value to `MAILBOX_KEY_PREVIOUS`, put a new one in
 and restart `backend` and `worker-mail`. Tokens are re-encrypted with the new key at their next
 check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
 
+## Backups (FEAT-005, ADR-0024)
+
+- `backup` makes one backup a day at `BACKUP_HOUR` (UTC, default 2) and one at start when the last is
+  over 24 hours old: the database and every PDF, in the `backups` volume. It keeps the newest
+  `BACKUP_KEEP` (default 14). Without one for 26 hours, `docker compose ps` shows it unhealthy.
+- `premigrate-backup` dumps the database before every migration and keeps those for 30 days. If it
+  fails, `migrate` does not start. That dump is restored by hand with `pg_restore`.
+- **Backups stay on this machine.** They do not survive losing it: copy the volume elsewhere too.
+- List them: `docker compose run --rm --entrypoint ls restore /backups`
+- Restore, only into an empty stack (new `postgres-data` and `invoices` volumes):
+  `docker compose up -d postgres`, then `bash scripts/restore.sh nightly-<stamp>`, then
+  `docker compose up -d`. It checks every file first and refuses (exit 2) when anything is not empty
+  or does not match.
+- Container logs are limited to 5 files of 10 MB per container.
+
 ## Layout
 
 - `compose.yaml` — all services; `.env` holds the local passwords (never committed)
@@ -80,6 +95,7 @@ check. After every connector has been checked, remove `MAILBOX_KEY_PREVIOUS`.
 - `apps/backend/app/modules/<name>/` — one folder per module, its `router.py` included in `app/main.py`
 - `apps/backend/app/worker.py` — the background workers; queues are in `app/core/queue.py`
 - `apps/backend/app/mail_scheduler.py` — drains the dead-letter queue and fails the invoices of jobs RabbitMQ gave up on (ADR-0023), then sends a `mailboxes.check` job for each due Gmail connector (ADR-0021); keep it running even without Gmail
+- `apps/backup/` — the backup and restore scripts, run on the PostgreSQL image
 - `apps/backend/migrations/` — database changes, applied by the `migrate` container
 - `apps/backend/tests/` — mirrors `app/`; uses the throwaway PostgreSQL and Redis from `compose.test.yaml`, which the tests start themselves
 - `apps/frontend/src/` — tests sit next to the file they test; `api/client.ts` is the only place that calls `fetch`
