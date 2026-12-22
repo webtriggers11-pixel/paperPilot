@@ -2,10 +2,10 @@
 """UserPromptSubmit: record a plan approval that only the HUMAN can give.
 
 `**Approved by:**` in plan.md is a line the agent writes, so on its own it
-proves nothing. This hook fires on what the human types: a sentence that plainly says
-"approve" (approved / lgtm) and names a FEAT id — not a question, a negation, or
-an "if" — appends a record to
-loop/APPROVALS.md together with the hash of the plan as it is right now.
+proves nothing. This hook records only a line the human typed that is exactly
+`approve FEAT-NNN` (any case). Prompts that carry a message of an agent, another session or a
+background task, or pasted text, record nothing: they arrive through the same event (BUG-015).
+A record goes to loop/APPROVALS.md together with the hash of the plan as it is right now.
 gate_apps_edit.py requires a record whose hash matches the current plan.md, so:
 
 - the agent cannot approve its own plan (every tool write to APPROVALS.md is blocked);
@@ -23,20 +23,11 @@ import time
 sys.path.insert(0, os.path.dirname(__file__))
 from _common import framework_root, main_root, plan_hash, read_input, registry_rows  # noqa: E402
 
-APPROVE = re.compile(r"\b(approve|approved|approving|lgtm)\b", re.I)
-# A sentence that negates, conditions, or asks is not an approval ("haven't approved", "if I approve", "approve?").
-HEDGE = re.compile(r"\b(not|no|never|without|before|until|unless|if|whether|when|should|would|could|can|cannot|"
-                   r"\w+n['’]?t)\b", re.I)
-PLAN_ID = re.compile(r"\bFEAT-\d{3}\b", re.I)
-
-
-def approving_sentences(prompt):
-    """The sentences of the prompt that plainly approve something."""
-    out = []
-    for sentence in re.findall(r"[^.!?\n]+[.!?]?", prompt):
-        if APPROVE.search(sentence) and not sentence.rstrip().endswith("?") and not HEDGE.search(sentence):
-            out.append(sentence)
-    return out
+COMMAND = re.compile(r"^[ \t]*approve[ \t]+(FEAT-\d{3})[ \t]*\.?[ \t]*$", re.I | re.M)
+# What the harness puts around text the human did not type.
+NOT_TYPED = re.compile(r"<(agent-message|task-notification|cross-session-message|teammate-message|pasted_content)\b|"
+                       r"\[SYSTEM NOTIFICATION|^Another Claude session sent a message", re.I | re.M)
+MENTION = re.compile(r"\b(approv\w*|lgtm)\b", re.I)
 
 
 def main():
@@ -44,10 +35,11 @@ def main():
     prompt = data.get("prompt")
     if not isinstance(prompt, str):
         return
-    said = approving_sentences(prompt)
-    if not said:
+    if NOT_TYPED.search(prompt):
         return
-    ids = sorted({m.upper() for s in said for m in PLAN_ID.findall(s)})  # the ID must be in the approving sentence
+    ids = sorted({m.upper() for m in COMMAND.findall(prompt)})
+    if not ids and not MENTION.search(prompt):
+        return
     root = framework_root(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
     if not root:
         return
@@ -56,8 +48,8 @@ def main():
     if not ids:
         waiting = [i for i, r in rows.items() if i.startswith("FEAT-") and r["status"] in ("triaged", "specced")]
         if waiting:
-            print("[loop] No plan approval was recorded: the message names no item. A plan is approved only by the "
-                  f"human typing e.g. `approve {waiting[0]}`. (Spec approval needs no record.)")
+            print("[loop] No plan approval was recorded. A plan is approved only by the human typing e.g. "
+                  f"`approve {waiting[0]}` on a line of its own. (Spec approval needs no record.)")
         return
     try:
         who = subprocess.run(["git", "config", "user.name"], cwd=root, capture_output=True, text=True,

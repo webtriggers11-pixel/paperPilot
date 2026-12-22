@@ -1,6 +1,6 @@
 # FEAT-012 — Password change and reset, and sign-in limits that cannot lock an admin out
 
-**Status:** triaged · **Priority:** P1 · **Size:** L · **Owner:** Nishant Shedage · **Opened:** 2026-12-22
+**Status:** specced · **Priority:** P1 · **Size:** L · **Owner:** Nishant Shedage · **Opened:** 2026-12-22
 
 ## Problem / Why
 
@@ -33,6 +33,8 @@ while someone trying one password on many emails is never slowed down.
 - Logging blocked tries and network addresses in the activity log (FEAT-007).
 
 ## Open questions (agent must ask, never assume)
+
+All proposals below were accepted by the human on 2026-12-22 ("yes to all").
 
 - Two-step sign-in for admins: now or later? → proposed: later, as its own item; it needs a database change and a recovery path.
 - Must a person choose their own password after an admin set one? → proposed: no; it needs a database change.

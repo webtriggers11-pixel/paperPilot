@@ -1,6 +1,6 @@
 # FEAT-006 — Stuck invoices recover by themselves, and queue and worker health is visible
 
-**Status:** triaged · **Priority:** P1 · **Size:** L · **Owner:** Nishant Shedage · **Opened:** 2026-12-12
+**Status:** specced · **Priority:** P1 · **Size:** L · **Owner:** Nishant Shedage · **Opened:** 2026-12-12
 
 ## Problem / Why
 
@@ -34,6 +34,8 @@ Jobs that RabbitMQ gives up on are already failed with a reason (BUG-008, ADR-00
 - Alerts by email or chat, metrics, dashboards, and restarting an unhealthy worker automatically.
 
 ## Open questions (agent must ask, never assume)
+
+All proposals below were accepted by the human on 2026-12-22 ("yes to all").
 
 - AC1 changes what people see: during a queue outage an invoice waits instead of failing. → proposed: yes.
 - AC2 needs a migration: one column for the send time. → proposed: yes.

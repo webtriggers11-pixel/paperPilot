@@ -930,3 +930,9 @@ Tags: V1:pass attempts=1 task=T1
 - Decisions: open for the human: removing `.tmp-*` folders left by a hard kill; copies off the machine belong to CHORE-002
 - By: agent
 - Tags: V2:approve V3:pass sha=c645980
+
+## 2026-12-22 — FEAT-006, FEAT-012, FEAT-013, BUG-015, BUG-016 — the human answered "yes to all"
+- What: all proposed answers to the open questions of the three specs are accepted (this is no plan approval); the hook change of BUG-015, the removal of unfinished backup folders (BUG-016, opened now), the removal of the scratch volumes (done) and the push are allowed.
+- Decisions: ADR-0029. The push failed with 403: neither GitHub account on this machine can write to the repository.
+- By: human, agent
+- Tags: size=S

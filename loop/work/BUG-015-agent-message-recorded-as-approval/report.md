@@ -1,6 +1,6 @@
 # BUG-015 — The approval hook records an agent's message as the human's approval
 
-**Status:** triaged · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent
+**Status:** in-progress · **Priority:** P1 · **Opened:** 2026-12-22 · **Reporter:** agent
 
 ## Observed vs expected
 
@@ -11,7 +11,7 @@
 
 ## Reproduction (the spec for this bug)
 
-- **Failing test:** to be added to `.claude/hooks/test_hooks.py`, a protected file: needs the human's yes
+- **Failing test:** `.claude/hooks/test_hooks.py`, "only the human's own line counts": 11 checks failed
 - **Reproduced on:** seen live on 2026-12-22
 
 ## Root cause
@@ -20,7 +20,7 @@ The hook takes every UserPromptSubmit prompt for typed text. Messages of agents 
 
 ## Decision-log check
 
-None. Proposed fix: ignore prompts that hold an agent message, a task notification or a system reminder, and accept only a line that is the command itself (`approve FEAT-NNN`). The second part alone would have stopped this one; both together also stop a report that quotes the command.
+None. Fix, agreed by the human on 2026-12-22 ("yes to all"): ignore prompts that hold an agent message, a task notification or a system reminder, and accept only a line that is the command itself (`approve FEAT-NNN`). The second part alone would have stopped this one; both together also stop a report that quotes the command.
 
 ## Fix
 

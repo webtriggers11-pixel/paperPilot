@@ -29,7 +29,7 @@
 | BUG-008 | Invoices stay checking/extracting with no reason after a hard time limit, crash loop or DB error | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-008-invoices-stuck-without-reason/ | ADR-0022, ADR-0023 |
 | BUG-009 | An ambiguous upload commit can delete the PDF of a saved invoice | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-009-upload-file-deleted-after-commit/ | — |
 | BUG-010 | Gmail mail outside the window or behind a failing message is never imported, silently | done | P1 | 2026-12-12 | 2026-12-12 | loop/work/BUG-010-gmail-mail-silently-skipped/ | — |
-| FEAT-006 | Stuck-invoice recovery, admin Needs attention and worker health | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-006-self-healing-queue-health/ | — |
+| FEAT-006 | Stuck-invoice recovery, admin Needs attention and worker health | specced | P1 | 2026-12-12 | — | loop/work/FEAT-006-self-healing-queue-health/ | — |
 | FEAT-007 | Full audit trail: data access, lockouts, before/after, IP, edit-proof, filters and export | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-007-audit-trail/ | — |
 | FEAT-008 | Reasons for skipped Gmail attachments on the Mailboxes tab | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-008-gmail-skip-reasons/ | — |
 | FEAT-009 | S3 storage for invoice PDFs, with a copy tool | triaged | P1 | 2026-12-12 | — | loop/work/FEAT-009-s3-pdf-storage/ | — |
@@ -39,9 +39,10 @@
 | BUG-012 | CI always fails: a hook test needs the git-ignored loop/.active | done | P1 | 2026-12-22 | 2026-12-22 | loop/work/BUG-012-ci-hook-test-needs-active/ | — |
 | BUG-013 | A failed Read again hides the reviewed result and refuses edits | done | P1 | 2026-12-22 | 2026-12-22 | loop/work/BUG-013-failed-reread-hides-result/ | ADR-0028 |
 | BUG-014 | Invoice lists load every invoice's full result | done | P2 | 2026-12-22 | 2026-12-22 | loop/work/BUG-014-invoice-lists-load-results/ | — |
-| BUG-015 | The approval hook records an agent's message as the human's approval | triaged | P1 | 2026-12-22 | — | loop/work/BUG-015-agent-message-recorded-as-approval/ | — |
-| FEAT-012 | Password change and reset, and sign-in limits that cannot lock an admin out | triaged | P1 | 2026-12-22 | — | loop/work/FEAT-012-account-security/ | — |
-| FEAT-013 | Daily limit on paid reads, and a warning for duplicate uploads | triaged | P1 | 2026-12-22 | — | loop/work/FEAT-013-read-limits-duplicates/ | — |
+| BUG-015 | The approval hook records an agent's message as the human's approval | in-progress | P1 | 2026-12-22 | — | loop/work/BUG-015-agent-message-recorded-as-approval/ | — |
+| BUG-016 | Backups cut off by a hard kill are never removed | in-progress | P2 | 2026-12-22 | — | loop/work/BUG-016-unfinished-backups-pile-up/ | ADR-0029 |
+| FEAT-012 | Password change and reset, and sign-in limits that cannot lock an admin out | specced | P1 | 2026-12-22 | — | loop/work/FEAT-012-account-security/ | — |
+| FEAT-013 | Daily limit on paid reads, and a warning for duplicate uploads | specced | P1 | 2026-12-22 | — | loop/work/FEAT-013-read-limits-duplicates/ | — |
 
 ## Priority scale
 

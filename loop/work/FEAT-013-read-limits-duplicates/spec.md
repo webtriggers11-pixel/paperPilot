@@ -1,6 +1,6 @@
 # FEAT-013 — Daily limit on paid reads, and a warning for duplicate uploads
 
-**Status:** triaged · **Priority:** P1 · **Size:** L · **Owner:** Nishant Shedage · **Opened:** 2026-12-22
+**Status:** specced · **Priority:** P1 · **Size:** L · **Owner:** Nishant Shedage · **Opened:** 2026-12-22
 
 ## Problem / Why
 
@@ -32,6 +32,8 @@ uploaded twice is also read, paid for and listed twice, which risks paying a sup
 - Limits in money: one read can bill more than one AI call. A limit per user, or a different one per organization.
 
 ## Open questions (agent must ask, never assume)
+
+All proposals below were accepted by the human on 2026-12-22 ("yes to all").
 
 - 500 reads a day per organization, of which Gmail at most 300? → proposed: yes.
 - A migration: a table that counts reads per organization and day, and the hash allowed on uploads (today only on imports). → proposed: yes; FEAT-005 takes a backup before it.
